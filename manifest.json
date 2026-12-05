@@ -1,1 +1,39 @@
-{"background_color":"#FFFFFF","description":"Tu Recetario ÑamÑam - descubrir, compartir y guardar recetas.","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"https://namnamrecetas.netlify.app/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"https://namnamrecetas.netlify.app/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"192x192","src":"https://namnamrecetas.netlify.app/icon-192.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"https://namnamrecetas.netlify.app/icon-512.png","type":"image/png"}],"lang":"es","name":"ÑamÑam","orientation":"portrait","scope":"/","short_name":"ÑamÑam","start_url":"/","theme_color":"#9B2C6B"}
+{
+  "name": "ÑamÑam",
+  "short_name": "ÑamÑam",
+  "description": "Tu Recetario ÑamÑam - descubrir, compartir y guardar recetas.",
+  "id": "/",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF8F0",
+  "theme_color": "#9B2C6B",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
