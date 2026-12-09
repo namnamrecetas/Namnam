@@ -1,0 +1,12 @@
+# ÑamÑam — configuración de Netlify
+# La app llama a /api/importar y la función vive en netlify/functions/importar.js.
+# Sin esta redirección Netlify no sirve /api/importar y la importación da 404.
+
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/importar"
+  to = "/.netlify/functions/importar"
+  status = 200
