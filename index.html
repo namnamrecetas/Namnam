@@ -2752,7 +2752,38 @@ window.SUPABASE_KEY="sb_publishable_0uGGnhSNZ8u9OMUEglqbVw__e8T6zf0";
  return 5;
  }
  
- function buscarContenedorDespensa(){
+  function anadirADespensa(nombre){
+  try{
+   var cont = buscarContenedorDespensa();
+   if(!cont) return false;
+   var inpNombre = cont.querySelector('input[placeholder="Nombre"]');
+   if(!inpNombre) return false;
+   var grid = inpNombre.parentElement;
+   var inpCant = grid ? grid.querySelector('input[type="number"]') : null;
+   var sel = grid ? grid.querySelector('select') : null;
+   var btn = null;
+   var btns = cont.querySelectorAll('button');
+   for(var i=0;i<btns.length;i++){ if((btns[i].textContent||'').trim()==='Añadir'){ btn=btns[i]; break; } }
+   if(!btn) return false;
+   var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
+   setter.call(inpNombre, nombre);
+   inpNombre.dispatchEvent(new Event('input',{bubbles:true}));
+   if(inpCant){ setter.call(inpCant, '1'); inpCant.dispatchEvent(new Event('input',{bubbles:true})); }
+   if(sel){
+    var tieneUnidades = false;
+    for(var j=0;j<sel.options.length;j++){ if(sel.options[j].value==='unidades'){ tieneUnidades=true; break; } }
+    if(tieneUnidades){
+     var setterSel = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value').set;
+     setterSel.call(sel, 'unidades');
+     sel.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+   }
+   btn.click();
+   return true;
+  }catch(e){ return false; }
+ }
+ 
+function buscarContenedorDespensa(){
  // 1) primero por h1/h2/h3 como antes
  var hs=document.querySelectorAll('h1,h2,h3');
  for(var i=0;i<hs.length;i++){ if((hs[i].textContent||'').toLowerCase().indexOf('despensa')>=0) return hs[i].parentElement; }
@@ -2812,7 +2843,15 @@ window.SUPABASE_KEY="sb_publishable_0uGGnhSNZ8u9OMUEglqbVw__e8T6zf0";
     var azucar = nut['sugars_100g'] || '';
     var sal = nut['salt_100g'] || '';
     var nutriHtml = '<div style="margin-top:8px;background:#fff;border-radius:10px;padding:8px;font-size:13px;"><b>Info nutricional · por 100g</b><br>' + (kcal!=='' ? 'Calorías: '+Math.round(kcal)+' kcal · ' : '') + (prot!=='' ? 'Proteína: '+prot+'g · ' : '') + (carb!=='' ? 'Carbohidratos: '+carb+'g · ' : '') + (grasa!=='' ? 'Grasa: '+grasa+'g' : '') + '<br>' + (azucar!=='' ? 'Azúcar: '+azucar+'g · ' : '') + (sal!=='' ? 'Sal: '+sal+'g' : '') + '</div>';
-    res.innerHTML = '<div style="background:'+bg+';border-radius:12px;padding:10px;"><b style="color:'+color+';">Nota Ñam: '+nota+' / 10</b> · Nutri-Score: '+(nutri||'sin dato')+' · NOVA: '+(nova||'sin dato')+'<br><b>'+nombre+'</b> '+(marca?'· '+marca:'')+'<br><span style="font-size:13px;">'+alt+'</span>' + nutriHtml + '</div>';
+    res.innerHTML = '<div style="background:'+bg+';border-radius:12px;padding:10px;"><b style="color:'+color+';">Nota Ñam: '+nota+' / 10</b> · Nutri-Score: '+(nutri||'sin dato')+' · NOVA: '+(nova||'sin dato')+'<br><b>'+nombre+'</b> '+(marca?'· '+marca:'')+'<br><span style="font-size:13px;">'+alt+'</span>' + '<div class="namnam-pregunta" style="margin-top:10px;border-top:1px solid #F0DCC0;padding-top:10px;"><p style="font-weight:800;margin:0 0 8px;">¿Lo añado a tu despensa?</p><div style="display:flex;gap:8px;"><button type="button" class="namnam-add-pantry" style="background:#1E3A2F;color:#fff;border:none;padding:10px 16px;border-radius:12px;font-weight:800;cursor:pointer;">Sí, añadir</button><button type="button" class="namnam-no-pantry" style="background:#fff;color:#1E3A2F;border:1.5px solid #F0DCC0;padding:10px 16px;border-radius:12px;font-weight:800;cursor:pointer;">No</button></div></div>' + '</div>';
+   var btnSi = res.querySelector('.namnam-add-pantry');
+   var btnNo = res.querySelector('.namnam-no-pantry');
+   if(btnNo) btnNo.onclick = function(){ var p = res.querySelector('.namnam-pregunta'); if(p) p.remove(); };
+   if(btnSi) btnSi.onclick = function(){
+    var ok = anadirADespensa(nombre);
+    var p = res.querySelector('.namnam-pregunta');
+    if(p) p.innerHTML = ok ? '<b style="color:#1B5E20;">Añadido a tu despensa ✓</b>' : '<b style="color:#B71C1C;">No lo he podido añadir. Puedes añadirlo a mano en el formulario de arriba.</b>';
+   };
    }catch(e){ res.textContent='No he podido conectar con la lista. Inténtalo otra vez.'; }
    };
    
