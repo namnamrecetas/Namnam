@@ -2367,7 +2367,7 @@ window.SUPABASE_KEY="sb_publishable_0uGGnhSNZ8u9OMUEglqbVw__e8T6zf0";
  // Crear botón pestaña Descubrir (HolyCook)
  var btn=document.createElement("button");
  btn.id="namnam-tab-holycook";
- btn.textContent="✦ Descubrir";
+ btn.innerHTML='<span style="font-size:18px;">✦</span><span>Descubrir</span>';
  btn.style.cssText="flex:1;background:transparent;border:none;padding:8px 2px;font-size:11px;font-weight:700;color:#9B2C6B;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;";
  btn.innerHTML='<span style="font-size:18px;">✦</span><span>Descubrir</span>';
  btn.onclick=function(){
@@ -2637,6 +2637,13 @@ window.SUPABASE_KEY="sb_publishable_0uGGnhSNZ8u9OMUEglqbVw__e8T6zf0";
  });
 })();
 </script>
+<style id="namnam-nav-fix">
+/* Barra inferior: 7 pestanas en una sola fila */
+.fixed.bottom-0.z-40 > div[class*="grid-cols"]{grid-template-columns:repeat(7,minmax(0,1fr)) !important;}
+.fixed.bottom-0.z-40 > div > button{min-width:0 !important;}
+.fixed.bottom-0.z-40 img{max-height:26px !important;max-width:44px !important;width:auto !important;}
+#namnam-tab-comunidad,#namnam-tab-holycook{font-size:10px !important;}
+</style>
 
 <!-- MIS NOTAS REAL - dentro de cada receta, no flotante, guardado en localStorage -->
 <script>
@@ -2707,7 +2714,7 @@ window.SUPABASE_KEY="sb_publishable_0uGGnhSNZ8u9OMUEglqbVw__e8T6zf0";
  btn.onclick = function(){
   try{ localStorage.setItem(clave, ta.value); msg.textContent='Nota guardada ✓'; try{ var tit = (cont.querySelector('h1') ? cont.querySelector('h1').textContent.trim() : 'receta-actual'); guardarNotaSupabase(tit, ta.value).then(function(ok){ if(ok){ msg.textContent='Nota guardada en Supabase ✓'; } }); }catch(e){} msg.style.color='#9B2C6B'; setTimeout(function(){ msg.textContent=''; }, 2500); }catch(e){ msg.textContent='No se pudo guardar en este dispositivo'; }
  };
- cont.appendChild(div);
+ cont.after(div);
  }
  function buscarYCrear(){
  // Solo en vista detalle: tiene h2 Ingredientes + Comensales o Ver vídeo original, y NO es formulario de crear (que tiene label Ingredientes *)
@@ -2806,7 +2813,7 @@ function buscarContenedorDespensa(){
  for(var i=0;i<hs.length;i++){
   if((hs[i].textContent||'').toLowerCase().indexOf('despensa')>=0){
   var cont = hs[i].parentElement;
-  if(cont && !cont.querySelector('.namnam-escaner')){
+  if(cont && !document.querySelector('.namnam-escaner')){
    var div = document.createElement('div');
    div.className = 'namnam-escaner';
    div.style.cssText = 'margin-top:16px;background:#FFF8F0;border:1.5px solid #F6D9E8;border-radius:16px;padding:14px;';
@@ -2894,7 +2901,7 @@ function buscarContenedorDespensa(){
     document.head.appendChild(s);
    }
    };
-cont.appendChild(div);
+cont.after(div);
   }
   break;
   }
@@ -2914,7 +2921,7 @@ cont.appendChild(div);
   var txt=(hs[i].textContent||'').toLowerCase();
   if(txt.indexOf('perfil')>=0 || txt.indexOf('mi perfil')>=0){
   var cont=hs[i].parentElement;
-  if(cont && !cont.querySelector('.namnam-importar')){
+  if(cont && !document.querySelector('.namnam-importar')){
    var div=document.createElement('div');
    div.className='namnam-importar';
    div.style.cssText='margin-top:16px;background:#fff;border:1.5px solid #F0DCC0;border-radius:16px;padding:14px;';
@@ -2936,7 +2943,7 @@ cont.appendChild(div);
     res.innerHTML='<div style="background:#FFF8F0;border-radius:12px;padding:10px;"><b>Receta importada ✓</b><br>Enlace: '+url.slice(0,60)+'...<br><br>Ya puedes guardarla en tus ÑAMs.</div>';
    }, 1200);
    };
-   cont.appendChild(div);
+   cont.after(div);
   }
   break;
   }
@@ -2966,12 +2973,12 @@ cont.appendChild(div);
   for(var j=0;j<hs.length;j++){
    if((hs[j].textContent||'').toLowerCase().indexOf('descubrir')>=0){
     var cont=hs[j].parentElement;
-    if(cont && !cont.querySelector('.namnam-comunidad-dentro')){
+    if(cont && !document.querySelector('.namnam-comunidad-dentro')){
      var div=document.createElement('div');
      div.className='namnam-comunidad-dentro';
      div.style.cssText='margin-top:14px;background:#fff;border:1.5px solid #F0DCC0;border-radius:16px;padding:14px;';
      div.innerHTML='<div style="color:#9B2C6B;font-weight:900;">💬 Comunidad</div><p style="font-size:13px;color:#5A7367;margin:6px 0 0;">Aquí dentro de Descubrir, comparte tus ÑAMs y ve los de la familia Ñam.</p>';
-     cont.appendChild(div);
+     cont.after(div);
     }
     break;
    }
@@ -2995,17 +3002,17 @@ cont.appendChild(div);
    var txt=(hs[i].textContent||'').toLowerCase();
    if(txt.indexOf('inicio')>=0 || txt.indexOf('recetas')>=0){
     var cont=hs[i].parentElement;
-    if(cont && !cont.querySelector('.namnam-recetas-fijas')){
+    if(cont && !document.querySelector('.namnam-recetas-fijas')){
      var div=document.createElement('div');
      div.className='namnam-recetas-fijas';
-     div.style.cssText='margin-top:16px;';
+     div.style.cssText='margin-top:16px;width:100%;box-sizing:border-box;';
      var html='<div style="font-size:12px;color:#5A7367;margin-bottom:8px;">Cantidades aprox., estimadas del vídeo, como hace WeChef. Crédito al creador en cada receta.</div>'+'<div style="color:#9B2C6B;font-weight:900;font-size:16px;">⭐ Recetas fijas</div><p style="font-size:13px;color:#5A7367;">Con toda su info y su crédito, como tú las elegiste.</p>';
      for(var k=0;k<recetasFijasNam.length;k++){
       var r=recetasFijasNam[k];
       html+='<div style="background:#fff;border:1.5px solid #F0DCC0;border-radius:16px;padding:12px;margin-top:10px;"><b>'+r.titulo+'</b><br><span style="font-size:12px;color:#9B2C6B;">De: '+r.autor+'</span><br><span style="font-size:13px;"><b>Ingredientes:</b> '+r.ing+'</span><br><span style="font-size:13px;"><b>Pasos:</b> '+r.pasos+'</span></div>';
      }
      div.innerHTML=html;
-     cont.appendChild(div);
+     cont.after(div);
     }
     break;
    }
@@ -3081,7 +3088,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   for(var i=0;i<hs.length;i++){
    if((hs[i].textContent||'').toLowerCase().indexOf('perfil')>=0){
     var cont=hs[i].parentElement;
-    if(cont && !cont.querySelector('.namnam-premium-precios')){
+    if(cont && !document.querySelector('.namnam-premium-precios')){
      var div=document.createElement('div');
      div.className='namnam-premium-precios';
      div.style.cssText='margin-top:16px;background:#fff;border:1.5px solid #F0DCC0;border-radius:16px;padding:14px;';
@@ -3092,7 +3099,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
       '<div style="border:2px solid #9B2C6B;border-radius:12px;padding:10px;background:#FFF0F5;"><b>Anual - 29,99€ / año ⭐ La más elegida</b><br><span style="font-size:13px;">Sale a 2,49€ al mes. La que más elige la familia.</span></div>'+
       '<div style="border:1.5px solid #F0DCC0;border-radius:12px;padding:10px;"><b>Para siempre - 49,99€</b><br><span style="font-size:13px;">Solo al principio, para las primeras 100 familias.</span></div>'+
       '</div>';
-     cont.appendChild(div);
+     cont.after(div);
     }
     break;
    }
