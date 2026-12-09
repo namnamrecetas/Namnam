@@ -1,4 +1,4 @@
-const CACHE = 'namnam-v35';
+const CACHE = 'namnam-v36';
 const CORE = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).catch(()=>{})).then(()=>self.skipWaiting()));
@@ -9,6 +9,10 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  // La API (Supabase) y cualquier otro origen: siempre a la red, sin cachear.
+  // Antes el service worker guardaba la respuesta de recetas y servía datos viejos.
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(res => {
       const copy = res.clone();
