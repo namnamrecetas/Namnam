@@ -2984,7 +2984,7 @@ function buscarContenedorDespensa(){
   var enDespensa=false;
   document.querySelectorAll('h1').forEach(function(h){ if((h.textContent||'').trim()==='Despensa') enDespensa=true; });
   if(!enDespensa || !document.querySelector('input[placeholder="Nombre"]')){
-    var ex=document.querySelector('.namnam-escaner'); if(ex) ex.remove();
+    var ex=document.querySelector('.namnam-escaner'); if(ex){ try{ if(window.__namnamCerrarEscaner) window.__namnamCerrarEscaner(); }catch(e){} ex.remove(); }
     return;
   }
   var contDesp = buscarContenedorDespensa(); if(contDesp && !contDesp.querySelector('.namnam-escaner')){ /* se crea abajo con contDesp */ }
@@ -3042,43 +3042,256 @@ function buscarContenedorDespensa(){
    };
    
    // CÁMARA - escanear código de barras con la cámara trasera
+   // Arreglo 2026-12-11: antes se creaba Html5Qrcode con un id aleatorio que
+   // aún no existía en el DOM, así que el constructor fallaba antes de pedir
+   // la cámara. Ahora se usa primero BarcodeDetector (nativo en Chrome
+   // Android) y html5-qrcode queda como reserva, creado sobre el elemento
+   // real y esperando el rechazo de start() para mostrar el error correcto.
    var camBtn = div.querySelector('.namnam-cam-btn');
    var camBox = div.querySelector('.namnam-cam-box');
    var camReader = div.querySelector('.namnam-cam-reader');
    var camCerrar = div.querySelector('.namnam-cam-cerrar');
    var camScanner = null;
-   function cerrarCamara(){ try{ if(camScanner){ camScanner.clear(); } }catch(e){} if(camBox) camBox.style.display='none'; }
-   if(camCerrar) camCerrar.onclick = cerrarCamara;
-   if(camBtn) camBtn.onclick = function(){
-   if(camBox) camBox.style.display='block';
-   if(res) res.textContent='Abriendo cámara... permite el acceso a la cámara cuando te lo pida.';
-   // Cargar librería html5-qrcode solo cuando se usa la cámara
-   function arrancar(){
-    try{
-    camScanner = new Html5Qrcode("namnam-qr-"+Math.random().toString(36).slice(2));
-    // Html5Qrcode necesita un id, lo ponemos
-    camReader.id = camScanner._elementId || camReader.id;
-    // Si no tiene id, usar el que genera la librería
-    var readerId = camReader.id || 'namnam-qr-reader';
-    camReader.id = readerId;
-    var scanner = new Html5Qrcode(readerId);
+   var camStream = null;
+   var camTimer = null;
+   var camGeneracion = 0;
+   var camArrancando = false;
+   var camActiva = false;
+
+   function estadoCamara(estado){ div.setAttribute('data-namnam-estado-camara', estado); }
+   function pararStream(){
+    if(camTimer){ clearTimeout(camTimer); camTimer = null; }
+    if(camStream){
+     try{ camStream.getTracks().forEach(function(track){ track.stop(); }); }catch(e){}
+     camStream = null;
+    }
+    if(camReader) camReader.innerHTML = '';
+   }
+   async function cerrarCamara(){
+    camGeneracion++;
+    camArrancando = false;
+    camActiva = false;
+    pararStream();
+    var scanner = camScanner;
+    camScanner = null;
+    if(scanner){
+     try{ await scanner.stop(); }catch(e){}
+     try{ scanner.clear(); }catch(e){}
+    }
+    if(camBox) camBox.style.display = 'none';
+    estadoCamara('cerrada');
+   }
+   window.__namnamCerrarEscaner = cerrarCamara;
+   if(camCerrar) camCerrar.onclick = function(){
+    cerrarCamara();
+    if(res) res.textContent = 'Cámara cerrada. Puedes escribir el número a mano.';
+   };
+
+   function codigoLeido(decoded){
+    var code = String(decoded || '').replace(/[^0-9]/g, '');
+    if(code.length < 8) return false;
+    if(inp) inp.value = code;
+    if(res) res.textContent = 'Código leído: ' + code + ' - Buscando...';
+    cerrarCamara();
+    if(btn) btn.click();
+    return true;
+   }
+   function mensajeErrorCamara(e){
+    var nombre = e && e.name ? e.name : '';
+    if(!window.isSecureContext){
+     return 'La cámara necesita abrir ÑamÑam desde su dirección segura (https). Puedes escribir el número a mano, que también funciona.';
+    }
+    if(nombre === 'NotAllowedError' || nombre === 'SecurityError'){
+     return 'La cámara está bloqueada para esta web. En Chrome toca el candado junto a la dirección, entra en Ajustes del sitio y pon Cámara en Permitir. También puedes escribir el número a mano.';
+    }
+    if(nombre === 'NotFoundError' || nombre === 'OverconstrainedError'){
+     return 'No encuentro la cámara trasera de este móvil. Puedes escribir el número a mano, que también funciona.';
+    }
+    if(nombre === 'NotReadableError' || nombre === 'AbortError'){
+     return 'La cámara está ocupada por otra aplicación. Ciérrala e inténtalo otra vez, o escribe el número a mano.';
+    }
+    return 'Tu móvil no permite leer el código con la cámara desde aquí. Puedes escribir el número a mano, que también funciona.';
+   }
+   function esErrorDeCamara(e){
+    var nombre = e && e.name ? e.name : '';
+    return ['NotAllowedError','SecurityError','NotFoundError','OverconstrainedError','NotReadableError','AbortError'].indexOf(nombre) >= 0;
+   }
+
+   async function arrancarNativo(generacion){
+    if(!('BarcodeDetector' in window)){
+     var noSoportado = new Error('BarcodeDetector no disponible');
+     noSoportado.name = 'NotSupportedError';
+     throw noSoportado;
+    }
+    var formatosDeseados = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+    var formatos = formatosDeseados;
+    if(typeof BarcodeDetector.getSupportedFormats === 'function'){
+     var soportados = await BarcodeDetector.getSupportedFormats();
+     formatos = formatosDeseados.filter(function(formato){ return soportados.indexOf(formato) >= 0; });
+     if(!formatos.length){
+      var sinFormatos = new Error('BarcodeDetector sin formatos EAN/UPC');
+      sinFormatos.name = 'NotSupportedError';
+      throw sinFormatos;
+     }
+    }
+    var detector = new BarcodeDetector({ formats: formatos });
+    var stream = await navigator.mediaDevices.getUserMedia({
+     video: {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: 1280 },
+      height: { ideal: 720 }
+     },
+     audio: false
+    });
+    if(generacion !== camGeneracion){
+     try{ stream.getTracks().forEach(function(track){ track.stop(); }); }catch(e){}
+     return;
+    }
+    camStream = stream;
+    var video = document.createElement('video');
+    video.className = 'namnam-cam-video';
+    video.setAttribute('playsinline', '');
+    video.muted = true;
+    video.autoplay = true;
+    video.style.cssText = 'display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:12px;';
+    camReader.innerHTML = '';
+    camReader.appendChild(video);
+    video.srcObject = stream;
+    try{ await video.play(); }catch(e){}
+    if(generacion !== camGeneracion) return;
+    estadoCamara('nativo');
+    if(res) res.textContent = 'Cámara abierta. Apunta al código de barras.';
+
+    var fallosSeguidos = 0;
+    async function detectar(){
+     if(generacion !== camGeneracion || !camStream) return;
+     try{
+      if(video.readyState >= 2){
+       var codigos = await detector.detect(video);
+       for(var i = 0; i < codigos.length; i++){
+        if(codigoLeido(codigos[i].rawValue)) return;
+       }
+      }
+      fallosSeguidos = 0;
+     }catch(e){
+      fallosSeguidos++;
+      if(fallosSeguidos >= 8){
+       pararStream();
+       try{
+        await arrancarHtml5(generacion);
+       }catch(errorReserva){
+        if(generacion === camGeneracion){
+         camActiva = false;
+         estadoCamara('error');
+         if(res) res.textContent = mensajeErrorCamara(errorReserva);
+        }
+       }
+       return;
+      }
+     }
+     if(generacion === camGeneracion) camTimer = setTimeout(detectar, 120);
+    }
+    detectar();
+   }
+
+   function cargarHtml5(){
+    if(window.Html5Qrcode) return Promise.resolve();
+    if(window.__namnamHtml5QrcodePromise) return window.__namnamHtml5QrcodePromise;
+    window.__namnamHtml5QrcodePromise = new Promise(function(resolve, reject){
+     var script = document.createElement('script');
+     script.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+     script.onload = function(){
+      if(window.Html5Qrcode) resolve();
+      else reject(new Error('html5-qrcode no cargó'));
+     };
+     script.onerror = function(){ reject(new Error('No se pudo cargar html5-qrcode')); };
+     document.head.appendChild(script);
+    });
+    return window.__namnamHtml5QrcodePromise;
+   }
+
+   async function arrancarHtml5(generacion){
+    await cargarHtml5();
+    if(generacion !== camGeneracion) return;
+    if(!camReader.id){
+     camReader.id = 'namnam-qr-reader-' + Math.random().toString(36).slice(2);
+    }
+    camReader.innerHTML = '';
+    var opciones = { verbose: false, useBarCodeDetectorIfSupported: true };
+    if(window.Html5QrcodeSupportedFormats){
+     var nombres = ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E'];
+     var formatos = nombres
+      .map(function(nombre){ return window.Html5QrcodeSupportedFormats[nombre]; })
+      .filter(function(formato){ return formato !== undefined; });
+     if(formatos.length) opciones.formatsToSupport = formatos;
+    }
+    var scanner = new Html5Qrcode(camReader.id, opciones);
     camScanner = scanner;
-    scanner.start({facingMode:"environment"}, {fps:10, qrbox:{width:250, height:120}}, function(decoded){
-     if(inp) inp.value = decoded;
-     if(res) res.textContent='Código leído: '+decoded+' - Buscando...';
-     cerrarCamara();
-     if(btn) btn.click();
-    }, function(err){});
-    }catch(e){ if(res) res.textContent='Tu móvil no permite leer el código con la cámara desde aquí. Puedes escribir el número a mano, que también funciona.'; }
+    var ancho = camReader.clientWidth || 320;
+    await scanner.start(
+     { facingMode: 'environment' },
+     {
+      fps: 10,
+      qrbox: {
+       width: Math.max(220, Math.min(320, Math.floor(ancho * 0.92))),
+       height: 140
+      },
+      aspectRatio: 1.7777778,
+      disableFlip: false
+     },
+     function(decoded){ codigoLeido(decoded); },
+     function(){}
+    );
+    if(generacion !== camGeneracion){
+     try{ await scanner.stop(); }catch(e){}
+     try{ scanner.clear(); }catch(e){}
+     if(camScanner === scanner) camScanner = null;
+     return;
+    }
+    estadoCamara('html5-qrcode');
+    if(res) res.textContent = 'Cámara abierta. Apunta al código de barras.';
    }
-   if(window.Html5Qrcode){ arrancar(); }
-   else{
-    var s=document.createElement('script');
-    s.src='https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
-    s.onload=arrancar;
-    s.onerror=function(){ if(res) res.textContent='No pude cargar la cámara. Escribe el número a mano.'; };
-    document.head.appendChild(s);
-   }
+
+   if(camBtn) camBtn.onclick = async function(){
+    if(camArrancando || camActiva) return;
+    camArrancando = true;
+    camActiva = true;
+    var generacion = ++camGeneracion;
+    if(camBox) camBox.style.display = 'block';
+    if(res) res.textContent = 'Abriendo cámara... permite el acceso a la cámara cuando te lo pida.';
+    estadoCamara('abriendo');
+    try{
+     if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      var sinCamara = new Error('getUserMedia no disponible');
+      sinCamara.name = 'NotSupportedError';
+      throw sinCamara;
+     }
+     if('BarcodeDetector' in window){
+      try{
+       await arrancarNativo(generacion);
+      }catch(e){
+       if(generacion !== camGeneracion) return;
+       if(esErrorDeCamara(e)) throw e;
+       pararStream();
+       await arrancarHtml5(generacion);
+      }
+     }else{
+      await arrancarHtml5(generacion);
+     }
+    }catch(e){
+     if(generacion === camGeneracion){
+      pararStream();
+      if(camScanner){
+       try{ camScanner.clear(); }catch(errorLimpieza){}
+       camScanner = null;
+      }
+      camActiva = false;
+      estadoCamara('error');
+      if(res) res.textContent = mensajeErrorCamara(e);
+     }
+    }finally{
+     if(generacion === camGeneracion) camArrancando = false;
+    }
    };
 cont.after(div);
   }
