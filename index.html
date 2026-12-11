@@ -2163,46 +2163,216 @@ function wz(A,f){
     setTimeout(terminar,1500);
   }catch(err){hablar()}
 }
-function Ji(){return null}function et({user:A,onUpgrade:f,onRegister:n,onBack:e}){let[o,t]=X.useState(!1),v=i(mf,{children:["Con Premium puedes usar Subida masiva por URL, Modo Cocina y Despensa, y tener ",r(gA,{misSize:16,imgWidth:28,imgHeight:22,gap:4})," ilimitados."]});if(!A)return i("div",{className:"text-center",children:[r("h1",{className:"text-[26px] font-black text-[#1E3A2F]",children:"Esto es Premium"}),r("p",{className:"mt-2 font-extrabold text-[#1E3A2F]",children:"Regístrate para probar Premium"}),i("p",{className:"mt-2 leading-relaxed font-semibold",children:[v," ¿Quieres pasarte a Premium?"]}),r("p",{className:"mt-2 text-sm font-bold text-[#5A7367]",children:"El cambio de plan se hará cuando se pague la membresía, que tenemos que ver."}),i("div",{className:"mt-4 grid gap-2",children:[r("button",{type:"button",onClick:n,className:"w-full py-3.5 rounded-full bg-[#1E3A2F] font-black text-white",children:"Registrarme"}),r("button",{type:"button",onClick:e,className:"w-full py-3.5 rounded-full bg-white border border-[#F0DCC0] font-black text-[#1E3A2F]",children:"Volver"})]})]});return i("div",{className:"text-center",children:[r("h1",{className:"text-[26px] font-black text-[#1E3A2F]",children:"Esto es Premium"}),i("p",{className:"mt-2 leading-relaxed font-semibold",children:[v," ¿Quieres pasarte a Premium?"]}),r("p",{className:"mt-2 text-sm font-bold text-[#5A7367]",children:"El cambio de plan se hará cuando se pague la membresía, que tenemos que ver."}),o&&r("p",{role:"status",className:"mt-3 rounded-xl bg-[#FFF3B0] p-3 text-sm font-extrabold text-[#1E3A2F]",children:"El pago de membresía lo tenemos que ver, incluido el precio. Aquí no se cambia el plan con un botón."}),i("div",{className:"mt-4 grid gap-2",children:[r("button",{type:"button",onClick:()=>t(!0),className:"w-full py-3.5 rounded-full bg-[#1E3A2F] font-black text-white",children:"Ver cómo hacerme Premium"}),r("button",{type:"button",onClick:e,className:"w-full py-3.5 rounded-full bg-white border border-[#F0DCC0] font-black text-[#1E3A2F]",children:"Volver"})]})]})}function tl({recipe:A,user:f,pantryItems:n,onAuth:e,onGoProfile:o,onUpgradeToPremium:t,onBack:v,onToast:P}){let[z,w]=X.useState(0),[R,U]=X.useState(A?.servings||2),[H,g]=X.useState(5),[N,d]=X.useState(""),[y,l]=X.useState(!1),[F,K]=X.useState(!1),[B,c]=X.useState(!1),[b,O]=X.useState(!1),[j,q]=X.useState(!1),[T,fA]=X.useState(""),[uA,dA]=X.useState([]),jA=X.useRef([]);jA.current=uA;let h=X.useRef(null),rA=X.useRef(null),MA=async()=>{try{if(!h.current){let M=window.AudioContext||window.webkitAudioContext;if(!M)return d("Toca Iniciar para activar el sonido."),null;h.current=new M}if(h.current.state==="suspended")try{await h.current.resume()}catch{}return h.current}catch{return d("Toca Iniciar para activar el sonido."),null}},qA=(M=1)=>{let m=h.current;if(!m)return;try{for(let p=0;p<M;p++){let AA=m.createOscillator(),iA=m.createGain();AA.type="sine",AA.frequency.value=880,iA.gain.setValueAtTime(0.0001,m.currentTime+p*0.45),iA.gain.exponentialRampToValueAtTime(0.25,m.currentTime+p*0.45+0.02),iA.gain.exponentialRampToValueAtTime(0.0001,m.currentTime+p*0.45+0.3),AA.connect(iA),iA.connect(m.destination),AA.start(m.currentTime+p*0.45),AA.stop(m.currentTime+p*0.45+0.3)}}catch{}},DA=async()=>{if(!await MA()){d("Toca Iniciar para activar el sonido.");return}qA(1),d("Sonido de prueba enviado. Si no lo escuchas, sube el volumen y toca de nuevo.")},TA=(M)=>{d("¡Tiempo terminado!");try{if("navigator"in window&&navigator.vibrate)navigator.vibrate([200,100,200])}catch{}if(qA(3),wz("¡Tiempo terminado!",()=>d("¡Tiempo terminado!")),P)P("¡Tiempo terminado!")};X.useEffect(()=>{let M=setInterval(()=>{let m=Date.now(),p=jA.current.filter((AA)=>AA.state==="running"&&AA.endAt!==null&&m>=AA.endAt);if(p.length)dA((AA)=>AA.map((iA)=>p.some((eA)=>eA.id===iA.id)?{...iA,state:"finished",remainingMs:0,endAt:null}:iA)),p.forEach((AA)=>TA(AA));else dA((AA)=>{let iA=!1,eA=AA.map((WA)=>{if(WA.state==="running"&&WA.endAt!==null){let Af=Math.max(0,WA.endAt-m);if(Af!==WA.remainingMs)return iA=!0,{...WA,remainingMs:Af}}return WA});return iA?eA:AA})},250);return()=>clearInterval(M)},[]);let L=X.useRef(z);L.current=z;let zA=X.useRef(A);zA.current=A;let UA=X.useRef(null);X.useEffect(()=>{w(0),U(A?.servings||2)},[A?.id]),X.useEffect(()=>{try{navigator.wakeLock?.request("screen").catch(()=>{})}catch{}},[]),X.useEffect(()=>{let M=()=>{K(Boolean(document.fullscreenElement))};return document.addEventListener("fullscreenchange",M),()=>document.removeEventListener("fullscreenchange",M)},[]),X.useEffect(()=>()=>{try{if("speechSynthesis"in window)window.speechSynthesis.cancel()}catch{}try{UA.current?.stop()}catch{}},[]);let vA=()=>{try{if("speechSynthesis"in window)window.speechSynthesis.cancel()}catch{}try{UA.current?.stop()}catch{}l(!1),c(!1);try{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{})}catch{}v()},S=()=>{try{let M=rA.current;if(!M?.requestFullscreen){d("El navegador bloqueó la pantalla completa en esta vista previa por permisos. En Netlify con HTTPS sí pedirá permiso. Mientras tanto ya estás en pantalla completa dentro de la app.");return}let m=M.requestFullscreen();if(m&&typeof m.then==="function")m.then(()=>d("En pantalla completa del navegador.")).catch(()=>d("El navegador bloqueó la pantalla completa en esta vista previa por permisos. En Netlify con HTTPS sí pedirá permiso. Mientras tanto ya estás en pantalla completa dentro de la app."));else d("En pantalla completa del navegador.")}catch{d("El navegador bloqueó la pantalla completa en esta vista previa por permisos. En Netlify con HTTPS sí pedirá permiso. Mientras tanto ya estás en pantalla completa dentro de la app.")}},pf=()=>{try{if(document.fullscreenElement&&document.exitFullscreen){let M=document.exitFullscreen();if(M&&typeof M.catch==="function")M.catch(()=>{})}d("Has salido de la pantalla completa del navegador.")}catch{d("Has salido de la pantalla completa del navegador.")}};if(!A)return i("div",{className:"fixed inset-0 z-[9999] w-[100vw] h-[100dvh] overflow-y-auto bg-[#FFF7E6] pt-[max(1rem,var(--safe-area-inset-top))] pb-6",children:[r("div",{className:"bg-[#1E3A2F] text-white text-center font-black tracking-wide py-3 px-4",children:"MODO COCINA - PANTALLA COMPLETA"}),r("div",{className:"min-h-full flex items-center justify-center px-4",children:i("div",{className:"bg-white rounded-[24px] p-6 text-center max-w-[440px] w-full",children:[r("p",{className:"font-bold",children:"Elige una receta para cocinar."}),r("button",{onClick:v,className:"mt-4 bg-[#A8E6CF] px-6 py-3 rounded-full font-black",children:"Volver"})]})})]});if(!f)return i("div",{className:"fixed inset-0 z-[9999] w-[100vw] h-[100dvh] overflow-y-auto bg-[#FFF7E6] pt-[max(1rem,var(--safe-area-inset-top))] pb-6",children:[r("div",{className:"bg-[#1E3A2F] text-white text-center font-black tracking-wide py-3 px-4",children:"MODO COCINA - PANTALLA COMPLETA"}),r("div",{className:"min-h-full flex items-center justify-center px-4",children:r("div",{className:"bg-white rounded-[24px] p-6 max-w-[480px] w-full",children:r(et,{user:f,onUpgrade:t,onRegister:e,onBack:vA})})})]});if(f.plan==="Gratuito"&&!f.is_admin)return i("div",{className:"fixed inset-0 z-[9999] w-[100vw] h-[100dvh] overflow-y-auto bg-[#FFF7E6] pt-[max(1rem,var(--safe-area-inset-top))] pb-6",children:[r("div",{className:"bg-[#1E3A2F] text-white text-center font-black tracking-wide py-3 px-4",children:"MODO COCINA - PANTALLA COMPLETA"}),r("div",{className:"min-h-full flex items-center justify-center px-4",children:r("div",{className:"bg-white rounded-[24px] p-6 max-w-[480px] w-full",children:r(et,{user:f,onUpgrade:t,onRegister:e,onBack:vA})})})]});let J=R/A.servings,V=(M)=>{if(!("speechSynthesis"in window)||typeof window.speechSynthesis>"u"){d("Tu navegador no soporta lectura en voz alta, usa Chrome o Edge.");return}c(!0),d("Leyendo paso..."),wz(M,(m)=>{c(!1),d(m)})},s=()=>{try{if("speechSynthesis"in window)window.speechSynthesis.cancel()}catch{}c(!1),O(!1),d("Lectura detenida.")},aA=()=>{try{if("speechSynthesis"in window&&window.speechSynthesis.speaking){window.speechSynthesis.pause(),O(!0),c(!1),d("Lectura en pausa.");return}}catch{}d("Lectura en pausa.")},$A=()=>{try{if("speechSynthesis"in window)window.speechSynthesis.resume(),O(!1),c(!0),d("Leyendo paso...")}catch{}},mA=(M)=>{if(!M)return"";try{return new Date(M).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}catch{return""}},x=(M)=>{let m=zA.current;if(!m)return[];let p=kn(m.steps[M]||""),AA=m.ingredients.filter((iA)=>{let eA=kn(iA.name),WA=eA.endsWith("s")?eA.slice(0,-1):eA;return p.includes(eA)||p.includes(WA)||eA.split(" ").some((Af)=>Af.length>3&&p.includes(Af))});return AA.length?AA:m.ingredients},Z=()=>{let M=zA.current;if(!M)return;let m=Math.min(M.steps.length-1,L.current+1),AA=x(m).map((eA)=>eA.name).join(", "),iA=L.current>=M.steps.length-1?`Ya estás en el último paso. Ingredientes de este paso: ${AA}.`:`Ahora viene: ${M.steps[m]} Ingredientes: ${AA}.`;d(iA),fA("¿Qué ingrediente viene ahora?"),V(iA)},$=(M)=>{let m=Math.max(0,Math.ceil(M/1000));return`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`},E=async(M)=>{let m=Math.max(1,Math.round(M));if(g(m),!await MA())d("Toca Iniciar para activar el sonido.");let AA=m*60000,iA=Date.now()+Math.floor(Math.random()*1000),eA=`Temporizador ${m} min`;dA((Af)=>[...Af,{id:iA,label:eA,totalMs:AA,endAt:Date.now()+AA,remainingMs:AA,state:"running"}]);let WA=`Temporizador de ${m} minutos iniciado.`;if(d(WA),P)P(WA);V(WA)},k=(M)=>{dA((m)=>m.map((p)=>p.id===M&&p.state==="running"?{...p,state:"paused",remainingMs:Math.max(0,(p.endAt||Date.now())-Date.now()),endAt:null}:p)),d("Temporizador en pausa.")},YA=(M)=>{dA((m)=>m.map((p)=>p.id===M&&p.state==="paused"?{...p,state:"running",endAt:Date.now()+p.remainingMs}:p)),d("Temporizador en marcha.")},vf=(M)=>{dA((m)=>m.filter((p)=>p.id!==M)),d("Temporizador detenido.")},wA=uA.find((M)=>M.state!=="finished")||uA[uA.length-1],gn=(M)=>{let m=zA.current;if(!m)return;let p=Math.max(0,Math.min(m.steps.length-1,M));w(p),L.current=p,V(m.steps[p])},wf=()=>{try{UA.current?.stop()}catch{}UA.current=null,l(!1),d("Reconocimiento de voz detenido.")},rt=async()=>{d("Pidiendo permiso de micrófono…");try{if(!navigator.mediaDevices?.getUserMedia)throw Error("sin acceso al micrófono");let M=await navigator.mediaDevices.getUserMedia({audio:!0});try{M.getTracks().forEach((m)=>m.stop())}catch{}if(d("Micrófono permitido"),P)P("Micrófono permitido")}catch(M){d(`Error de micro: ${M?.message||"permiso denegado"}. Para permitirlo en Chrome: toca el candado junto a la dirección, entra en Ajustes del sitio y pon Micrófono en Permitir.`)}},Cf=async()=>{if(y){wf();return}let M=window.SpeechRecognition||window.webkitSpeechRecognition;if(!M){d("Tu navegador no soporta reconocimiento, usa Chrome en Android o escritorio con HTTPS.");return}let permisoConcedido=false;try{if(navigator.permissions&&navigator.permissions.query){let pq=await navigator.permissions.query({name:"microphone"});permisoConcedido=pq&&pq.state==="granted"}}catch(e){}if(!permisoConcedido){d("Pidiendo permiso de micrófono…");try{if(!navigator.mediaDevices?.getUserMedia)throw Error("sin acceso al micrófono");let p=await navigator.mediaDevices.getUserMedia({audio:!0});try{p.getTracks().forEach((AA)=>AA.stop())}catch{}}catch(p){d(`Error de micro: ${p?.message||"permiso denegado"}. Para permitirlo en Chrome: toca el candado junto a la dirección, entra en Ajustes del sitio y pon Micrófono en Permitir.`);return}}let m=new M;UA.current=m;m.lang="es-ES";m.continuous=!1;m.interimResults=!0;let ejecutado=!1,reintentado=!1;let procesar=(texto,esFinal)=>{let AA=zA.current;if(!AA||ejecutado)return;let iA=String(texto||"");if(!iA.trim())return;let eA=iA.toLowerCase();fA(iA);d(esFinal?`Último comando escuchado: ${iA}`:`Escuchando: ${iA} …`);let WA=eA.match(/temporizador(?:\s+de)?\s+(\d+)/)||eA.match(/(\d+)\s*minutos/);if(eA.includes("temporizador")&&WA){let Af=Number(WA[1]);ejecutado=!0;try{m.stop()}catch{};if(d("Has dicho: temporizador"),P)P("Has dicho: temporizador");E(Af);return}if(eA.includes("siguiente")){ejecutado=!0;try{m.stop()}catch{};if(d("Has dicho: siguiente paso"),P)P("Has dicho: siguiente paso");gn(L.current+1);return}if(eA.includes("anterior")||eA.includes("atrás")||eA.includes("atras")){ejecutado=!0;try{m.stop()}catch{};if(d("Has dicho: paso anterior"),P)P("Has dicho: paso anterior");gn(L.current-1);return}
-if(/cuant/.test(kn(iA))){
-  var qIngs=(AA.ingredients||[]),qPal=kn(iA).split(/\s+/);
-  var qStem=function(w){return w.endsWith("s")?w.slice(0,-1):w;};
-  var qMejor=null,qMejorLen=0;
-  qIngs.forEach(function(qg){
-    var qNom=kn(qg.name||"");
-    var qPartes=qNom.split(/\s+/).filter(function(w){return w.length>1;});
-    var qOk=false;
-    qPartes.forEach(function(nw){
-      var ns=qStem(nw);
-      qPal.forEach(function(pw){if(qStem(pw)===ns)qOk=true;});
+function Ji(){return null}function et({user:A,onUpgrade:f,onRegister:n,onBack:e}){let[o,t]=X.useState(!1),v=i(mf,{children:["Con Premium puedes usar Subida masiva por URL, Modo Cocina y Despensa, y tener ",r(gA,{misSize:16,imgWidth:28,imgHeight:22,gap:4})," ilimitados."]});if(!A)return i("div",{className:"text-center",children:[r("h1",{className:"text-[26px] font-black text-[#1E3A2F]",children:"Esto es Premium"}),r("p",{className:"mt-2 font-extrabold text-[#1E3A2F]",children:"Regístrate para probar Premium"}),i("p",{className:"mt-2 leading-relaxed font-semibold",children:[v," ¿Quieres pasarte a Premium?"]}),r("p",{className:"mt-2 text-sm font-bold text-[#5A7367]",children:"El cambio de plan se hará cuando se pague la membresía, que tenemos que ver."}),i("div",{className:"mt-4 grid gap-2",children:[r("button",{type:"button",onClick:n,className:"w-full py-3.5 rounded-full bg-[#1E3A2F] font-black text-white",children:"Registrarme"}),r("button",{type:"button",onClick:e,className:"w-full py-3.5 rounded-full bg-white border border-[#F0DCC0] font-black text-[#1E3A2F]",children:"Volver"})]})]});return i("div",{className:"text-center",children:[r("h1",{className:"text-[26px] font-black text-[#1E3A2F]",children:"Esto es Premium"}),i("p",{className:"mt-2 leading-relaxed font-semibold",children:[v," ¿Quieres pasarte a Premium?"]}),r("p",{className:"mt-2 text-sm font-bold text-[#5A7367]",children:"El cambio de plan se hará cuando se pague la membresía, que tenemos que ver."}),o&&r("p",{role:"status",className:"mt-3 rounded-xl bg-[#FFF3B0] p-3 text-sm font-extrabold text-[#1E3A2F]",children:"El pago de membresía lo tenemos que ver, incluido el precio. Aquí no se cambia el plan con un botón."}),i("div",{className:"mt-4 grid gap-2",children:[r("button",{type:"button",onClick:()=>t(!0),className:"w-full py-3.5 rounded-full bg-[#1E3A2F] font-black text-white",children:"Ver cómo hacerme Premium"}),r("button",{type:"button",onClick:e,className:"w-full py-3.5 rounded-full bg-white border border-[#F0DCC0] font-black text-[#1E3A2F]",children:"Volver"})]})]})}function tl({recipe:A,user:f,pantryItems:n,onAuth:e,onGoProfile:o,onUpgradeToPremium:t,onBack:v,onToast:P}){let[z,w]=X.useState(0),[R,U]=X.useState(A?.servings||2),[H,g]=X.useState(5),[N,d]=X.useState(""),[y,l]=X.useState(!1),[F,K]=X.useState(!1),[B,c]=X.useState(!1),[b,O]=X.useState(!1),[j,q]=X.useState(!1),[T,fA]=X.useState(""),[uA,dA]=X.useState([]),jA=X.useRef([]);jA.current=uA;let h=X.useRef(null),rA=X.useRef(null),MA=async()=>{try{if(!h.current){let M=window.AudioContext||window.webkitAudioContext;if(!M)return d("Toca Iniciar para activar el sonido."),null;h.current=new M}if(h.current.state==="suspended")try{await h.current.resume()}catch{}return h.current}catch{return d("Toca Iniciar para activar el sonido."),null}},qA=(M=1)=>{let m=h.current;if(!m)return;try{for(let p=0;p<M;p++){let AA=m.createOscillator(),iA=m.createGain();AA.type="sine",AA.frequency.value=880,iA.gain.setValueAtTime(0.0001,m.currentTime+p*0.45),iA.gain.exponentialRampToValueAtTime(0.25,m.currentTime+p*0.45+0.02),iA.gain.exponentialRampToValueAtTime(0.0001,m.currentTime+p*0.45+0.3),AA.connect(iA),iA.connect(m.destination),AA.start(m.currentTime+p*0.45),AA.stop(m.currentTime+p*0.45+0.3)}}catch{}},DA=async()=>{if(!await MA()){d("Toca Iniciar para activar el sonido.");return}qA(1),d("Sonido de prueba enviado. Si no lo escuchas, sube el volumen y toca de nuevo.")},TA=(M)=>{d("¡Tiempo terminado!");try{if("navigator"in window&&navigator.vibrate)navigator.vibrate([200,100,200])}catch{}if(qA(3),wz("¡Tiempo terminado!",()=>d("¡Tiempo terminado!")),P)P("¡Tiempo terminado!")};X.useEffect(()=>{let M=setInterval(()=>{let m=Date.now(),p=jA.current.filter((AA)=>AA.state==="running"&&AA.endAt!==null&&m>=AA.endAt);if(p.length)dA((AA)=>AA.map((iA)=>p.some((eA)=>eA.id===iA.id)?{...iA,state:"finished",remainingMs:0,endAt:null}:iA)),p.forEach((AA)=>TA(AA));else dA((AA)=>{let iA=!1,eA=AA.map((WA)=>{if(WA.state==="running"&&WA.endAt!==null){let Af=Math.max(0,WA.endAt-m);if(Af!==WA.remainingMs)return iA=!0,{...WA,remainingMs:Af}}return WA});return iA?eA:AA})},250);return()=>clearInterval(M)},[]);let L=X.useRef(z);L.current=z;let zA=X.useRef(A);zA.current=A;let UA=X.useRef(null);X.useEffect(()=>{w(0),U(A?.servings||2)},[A?.id]),X.useEffect(()=>{try{navigator.wakeLock?.request("screen").catch(()=>{})}catch{}},[]),X.useEffect(()=>{let M=()=>{K(Boolean(document.fullscreenElement))};return document.addEventListener("fullscreenchange",M),()=>document.removeEventListener("fullscreenchange",M)},[]),X.useEffect(()=>()=>{try{if("speechSynthesis"in window)window.speechSynthesis.cancel()}catch{}try{UA.current?.stop()}catch{}},[]);let vA=()=>{if(window.__namnamVozSesion)window.__namnamVozSesion.activa=false;try{if("speechSynthesis"in window)window.speechSynthesis.cancel()}catch{}try{UA.current?.stop()}catch{}l(!1),c(!1);try{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{})}catch{}v()},S=()=>{try{let M=rA.current;if(!M?.requestFullscreen){d("No se pudo poner la pantalla completa del navegador; sigues en pantalla completa dentro de la app.");return}let m=M.requestFullscreen();if(m&&typeof m.then==="function")m.then(()=>d("")).catch(()=>d("No se pudo poner la pantalla completa del navegador; sigues en pantalla completa dentro de la app."));else d("")}catch{d("No se pudo poner la pantalla completa del navegador; sigues en pantalla completa dentro de la app.")}},pf=()=>{try{if(document.fullscreenElement&&document.exitFullscreen){let M=document.exitFullscreen();if(M&&typeof M.catch==="function")M.catch(()=>{})}d("")}catch{d("")}};if(!A)return i("div",{className:"fixed inset-0 z-[9999] w-[100vw] h-[100dvh] overflow-y-auto bg-[#FFF7E6] pt-[max(1rem,var(--safe-area-inset-top))] pb-6",children:[r("div",{className:"bg-[#1E3A2F] text-white text-center font-black tracking-wide py-3 px-4",children:"MODO COCINA - PANTALLA COMPLETA"}),r("div",{className:"min-h-full flex items-center justify-center px-4",children:i("div",{className:"bg-white rounded-[24px] p-6 text-center max-w-[440px] w-full",children:[r("p",{className:"font-bold",children:"Elige una receta para cocinar."}),r("button",{onClick:v,className:"mt-4 bg-[#A8E6CF] px-6 py-3 rounded-full font-black",children:"Volver"})]})})]});if(!f)return i("div",{className:"fixed inset-0 z-[9999] w-[100vw] h-[100dvh] overflow-y-auto bg-[#FFF7E6] pt-[max(1rem,var(--safe-area-inset-top))] pb-6",children:[r("div",{className:"bg-[#1E3A2F] text-white text-center font-black tracking-wide py-3 px-4",children:"MODO COCINA - PANTALLA COMPLETA"}),r("div",{className:"min-h-full flex items-center justify-center px-4",children:r("div",{className:"bg-white rounded-[24px] p-6 max-w-[480px] w-full",children:r(et,{user:f,onUpgrade:t,onRegister:e,onBack:vA})})})]});if(f.plan==="Gratuito"&&!f.is_admin)return i("div",{className:"fixed inset-0 z-[9999] w-[100vw] h-[100dvh] overflow-y-auto bg-[#FFF7E6] pt-[max(1rem,var(--safe-area-inset-top))] pb-6",children:[r("div",{className:"bg-[#1E3A2F] text-white text-center font-black tracking-wide py-3 px-4",children:"MODO COCINA - PANTALLA COMPLETA"}),r("div",{className:"min-h-full flex items-center justify-center px-4",children:r("div",{className:"bg-white rounded-[24px] p-6 max-w-[480px] w-full",children:r(et,{user:f,onUpgrade:t,onRegister:e,onBack:vA})})})]});let J=R/A.servings,V=(M)=>{if(!("speechSynthesis"in window)||typeof window.speechSynthesis>"u"){d("Tu navegador no soporta lectura en voz alta, usa Chrome o Edge.");return}c(!0),d("Leyendo paso..."),wz(M,(m)=>{c(!1),d(m)})},s=()=>{try{if("speechSynthesis"in window)window.speechSynthesis.cancel()}catch{}c(!1),O(!1),d("Lectura detenida.")},aA=()=>{try{if("speechSynthesis"in window&&window.speechSynthesis.speaking){window.speechSynthesis.pause(),O(!0),c(!1),d("Lectura en pausa.");return}}catch{}d("Lectura en pausa.")},$A=()=>{try{if("speechSynthesis"in window)window.speechSynthesis.resume(),O(!1),c(!0),d("Leyendo paso...")}catch{}},mA=(M)=>{if(!M)return"";try{return new Date(M).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}catch{return""}},x=(M)=>{let m=zA.current;if(!m)return[];let p=kn(m.steps[M]||""),AA=m.ingredients.filter((iA)=>{let eA=kn(iA.name),WA=eA.endsWith("s")?eA.slice(0,-1):eA;return p.includes(eA)||p.includes(WA)||eA.split(" ").some((Af)=>Af.length>3&&p.includes(Af))});return AA.length?AA:m.ingredients},Z=()=>{let M=zA.current;if(!M)return;let m=Math.min(M.steps.length-1,L.current+1),AA=x(m).map((eA)=>eA.name).join(", "),iA=L.current>=M.steps.length-1?`Ya estás en el último paso. Ingredientes de este paso: ${AA}.`:`Ahora viene: ${M.steps[m]} Ingredientes: ${AA}.`;d(iA),fA("¿Qué ingrediente viene ahora?"),V(iA)},$=(M)=>{let m=Math.max(0,Math.ceil(M/1000));return`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`},E=async(M)=>{let m=Math.max(1,Math.round(M));if(g(m),!await MA())d("Toca Iniciar para activar el sonido.");let AA=m*60000,iA=Date.now()+Math.floor(Math.random()*1000),eA=`Temporizador ${m} min`;dA((Af)=>[...Af,{id:iA,label:eA,totalMs:AA,endAt:Date.now()+AA,remainingMs:AA,state:"running"}]);let WA=`Temporizador de ${m} minutos iniciado.`;if(d(WA),P)P(WA);V(WA)},k=(M)=>{dA((m)=>m.map((p)=>p.id===M&&p.state==="running"?{...p,state:"paused",remainingMs:Math.max(0,(p.endAt||Date.now())-Date.now()),endAt:null}:p)),d("Temporizador en pausa.")},YA=(M)=>{dA((m)=>m.map((p)=>p.id===M&&p.state==="paused"?{...p,state:"running",endAt:Date.now()+p.remainingMs}:p)),d("Temporizador en marcha.")},vf=(M)=>{dA((m)=>m.filter((p)=>p.id!==M)),d("Temporizador detenido.")},wA=uA.find((M)=>M.state!=="finished")||uA[uA.length-1],gn=(M)=>{let m=zA.current;if(!m)return;let p=Math.max(0,Math.min(m.steps.length-1,M));w(p),L.current=p,V(m.steps[p])},wf=()=>{if(window.__namnamVozSesion)window.__namnamVozSesion.activa=false;try{UA.current?.stop()}catch{}UA.current=null,l(!1),d("Reconocimiento de voz detenido.")},rt=async()=>{d("Pidiendo permiso de micrófono…");try{if(!navigator.mediaDevices?.getUserMedia)throw Error("sin acceso al micrófono");let M=await navigator.mediaDevices.getUserMedia({audio:!0});try{M.getTracks().forEach((m)=>m.stop())}catch{}if(d("Micrófono permitido"),P)P("Micrófono permitido")}catch(M){d(`Error de micro: ${M?.message||"permiso denegado"}. Para permitirlo en Chrome: toca el candado junto a la dirección, entra en Ajustes del sitio y pon Micrófono en Permitir.`)}},Cf=async()=>{
+  var sesion=window.__namnamVozSesion||(window.__namnamVozSesion={activa:false,ultimoHablado:"",hablandoHasta:0,ultimoDisparo:"",ultimoDisparoEn:0,esperandoFinal:false,esperandoFinalEn:0,erroresRed:0});
+  if(y||sesion.activa){sesion.activa=false;wf();return}
+  let M=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!M){d("Tu navegador no soporta reconocimiento, usa Chrome en Android o escritorio con HTTPS.");return}
+  let permisoConcedido=false;
+  try{if(navigator.permissions&&navigator.permissions.query){let pq=await navigator.permissions.query({name:"microphone"});permisoConcedido=pq&&pq.state==="granted"}}catch(e){}
+  if(!permisoConcedido){
+    d("Pidiendo permiso de micrófono…");
+    try{
+      if(!navigator.mediaDevices?.getUserMedia)throw Error("sin acceso al micrófono");
+      let p=await navigator.mediaDevices.getUserMedia({audio:!0});
+      try{p.getTracks().forEach((AA)=>AA.stop())}catch{}
+    }catch(p){
+      d("Error de micro: "+(p&&p.message?p.message:"permiso denegado")+". Para permitirlo en Chrome: toca el candado junto a la dirección, entra en Ajustes del sitio y pon Micrófono en Permitir.");
+      return;
+    }
+  }
+  let m=new M;
+  UA.current=m;
+  m.lang="es-ES";
+  m.continuous=true;
+  m.interimResults=true;
+  sesion.activa=true;
+  sesion.erroresRed=0;
+  sesion.esperandoFinal=false;
+  let norm=(t)=>{try{return kn(String(t||""))}catch(e){return String(t||"").toLowerCase()}};
+  let hablando=()=>{
+    try{
+      var ss=window.speechSynthesis;
+      if(ss&&(ss.speaking||ss.pending)){sesion.hablandoHasta=Date.now()+700;return true}
+    }catch(e){}
+    return Date.now()<sesion.hablandoHasta;
+  };
+  let decir=(texto,cb)=>{
+    sesion.ultimoHablado=norm(texto);
+    sesion.hablandoHasta=Date.now()+1500;
+    wz(texto,function(estado){
+      sesion.hablandoHasta=Date.now()+700;
+      if(cb)cb(estado);
     });
-    if(qOk&&qNom.length>qMejorLen){qMejor=qg;qMejorLen=qNom.length;}
-  });
-  if(qMejor){
-    ejecutado=!0;try{m.stop()}catch{};
-    var qCant=qMejor.quantity,qUni=qMejor.unit,qResp;
-    var qCap=function(n){return n.charAt(0).toUpperCase()+n.slice(1);};
-    var qPlural=function(n,q){
-      if(q===1){return n.endsWith("s")?n.slice(0,-1):n;}
-      if(n.endsWith("s"))return n;
-      if(/[aeiouáéíóú]$/.test(n))return n+"s";
-      return n+"es";
-    };
-    if(qCant==null||qUni==null){
-      qResp=qCap(qMejor.name)+", al gusto.";
-    }else{
-      var qNum=qCant*J;
-      if(qUni==="unidades"){
-        var qRed=Math.round(qNum*10)/10;
-        qResp=At(qRed,Number.isInteger(qRed)?0:1)+" "+qPlural(qMejor.name,qRed);
-      }else{
-        var qF=tt(qMejor.name,qNum,qUni);
-        qResp=qF.main+" de "+qMejor.name;
+  };
+  let pararSesion=(mensaje)=>{
+    sesion.activa=false;
+    try{m.stop()}catch(e){}
+    if(UA.current===m)UA.current=null;
+    l(false);
+    if(mensaje)d(mensaje);
+  };
+  let puedeDisparar=(clave)=>{
+    var ahora=Date.now();
+    if(sesion.ultimoDisparo===clave&&ahora-sesion.ultimoDisparoEn<1500)return false;
+    sesion.ultimoDisparo=clave;
+    sesion.ultimoDisparoEn=ahora;
+    return true;
+  };
+  let procesar=(texto,esFinal)=>{
+    let AA=zA.current;
+    if(!AA||!sesion.activa)return;
+    let iA=String(texto||"").trim();
+    if(!iA)return;
+    if(hablando())return;
+    let eNorm=norm(iA);
+    if(sesion.ultimoHablado&&eNorm.length>=4&&(sesion.ultimoHablado.indexOf(eNorm)>=0||eNorm.indexOf(sesion.ultimoHablado)>=0))return;
+    let eA=iA.toLowerCase();
+    fA(iA);
+    if(sesion.esperandoFinal&&Date.now()-sesion.esperandoFinalEn>4000)sesion.esperandoFinal=false;
+    if(!esFinal&&sesion.esperandoFinal)return;
+    if(/\b(para|detener|silencio|deja de escuchar|apaga el micro|apaga el micrófono)\b/.test(eNorm)){
+      if(esFinal||puedeDisparar("parar"))pararSesion("Voz parada. Toca ACTIVAR VOZ cuando quieras seguir.");
+      return;
+    }
+    if(eA.includes("siguiente")){
+      if(puedeDisparar("siguiente")){
+        sesion.esperandoFinal=!esFinal;
+        sesion.esperandoFinalEn=Date.now();
+        d("Has dicho: siguiente paso");
+        sesion.ultimoHablado=norm(AA.steps[Math.min(AA.steps.length-1,L.current+1)]||"");
+        sesion.hablandoHasta=Date.now()+1500;
+        gn(L.current+1);
+      }
+      return;
+    }
+    if(eA.includes("anterior")||eA.includes("atrás")||eA.includes("atras")){
+      if(puedeDisparar("anterior")){
+        sesion.esperandoFinal=!esFinal;
+        sesion.esperandoFinalEn=Date.now();
+        d("Has dicho: paso anterior");
+        sesion.ultimoHablado=norm(AA.steps[Math.max(0,L.current-1)]||"");
+        sesion.hablandoHasta=Date.now()+1500;
+        gn(L.current-1);
+      }
+      return;
+    }
+    if(!esFinal){d("Escuchando: "+iA+" …");return}
+    sesion.esperandoFinal=false;
+    d("Último comando escuchado: "+iA);
+    let WA=eA.match(/temporizador(?:\s+de)?\s+(\d+)/)||eA.match(/(\d+)\s*minutos/);
+    if(eA.includes("temporizador")&&WA){
+      let Af=Number(WA[1]);
+      d("Has dicho: temporizador");
+      if(P)P("Has dicho: temporizador");
+      E(Af);
+      return;
+    }
+    if(/cuant/.test(eNorm)){
+      var qIngs=(AA.ingredients||[]),qPal=eNorm.split(/\s+/);
+      var qStem=function(w){return w.endsWith("s")?w.slice(0,-1):w;};
+      var qMejor=null,qMejorLen=0;
+      qIngs.forEach(function(qg){
+        var qNom=kn(qg.name||"");
+        var qPartes=qNom.split(/\s+/).filter(function(w){return w.length>1;});
+        var qOk=false;
+        qPartes.forEach(function(nw){
+          var ns=qStem(nw);
+          qPal.forEach(function(pw){if(qStem(pw)===ns)qOk=true;});
+        });
+        if(qOk&&qNom.length>qMejorLen){qMejor=qg;qMejorLen=qNom.length;}
+      });
+      if(qMejor){
+        var qCant=qMejor.quantity,qUni=qMejor.unit,qResp;
+        var qCap=function(n){return n.charAt(0).toUpperCase()+n.slice(1);};
+        var qPlural=function(n,q){
+          if(q===1){return n.endsWith("s")?n.slice(0,-1):n;}
+          if(n.endsWith("s"))return n;
+          if(/[aeiouáéíóú]$/.test(n))return n+"s";
+          return n+"es";
+        };
+        if(qCant==null||qUni==null){
+          qResp=qCap(qMejor.name)+", al gusto.";
+        }else{
+          var qNum=qCant*J;
+          if(qUni==="unidades"){
+            var qRed=Math.round(qNum*10)/10;
+            qResp=At(qRed,Number.isInteger(qRed)?0:1)+" "+qPlural(qMejor.name,qRed);
+          }else{
+            var qF=tt(qMejor.name,qNum,qUni);
+            qResp=qF.main+" de "+qMejor.name;
+          }
+        }
+        d(qResp);
+        decir(qResp,function(estado){if(estado==="Lectura terminada.")d(qResp);});
+        return;
       }
     }
-    d(qResp);wz(qResp,function(m){if(m==="Lectura terminada.")d(qResp);});return;
+    if(eA.includes("ingrediente")||eA.includes("gramo")||eA.includes("cuánto")||eA.includes("cuanto")||eA.includes("echar")){
+      let listaIng=x(L.current).map((ing)=>{let f=tt(ing.name,ing.quantity*J,ing.unit);return ing.name+": "+f.main}).join(", ");
+      let respIng="Para este paso necesitas: "+listaIng+".";
+      d(respIng);
+      decir(respIng);
+      return;
+    }
+    if(eA.includes("repite")||eA.includes("repetir")||eA.includes("lee")||eA.includes("leer")){
+      d("Has dicho: "+iA);
+      if(P)P("Has dicho: "+iA);
+      sesion.ultimoHablado=norm(AA.steps[L.current]||"");
+      sesion.hablandoHasta=Date.now()+1500;
+      V(AA.steps[L.current]);
+      return;
+    }
+    if(iA.length>=4){
+      d("No te he entendido. Di: siguiente paso, anterior, repite, o pregúntame cantidades.");
+      decir("No te he entendido, di siguiente paso");
+    }
+  };
+  m.onresult=(p)=>{
+    let finalTxt="",interimTxt="";
+    for(let ri=p.resultIndex||0;ri<p.results.length;ri++){
+      let res=p.results[ri];
+      let tr=String(res[0].transcript||"");
+      if(res.isFinal)finalTxt+=tr;else interimTxt+=tr;
+    }
+    if(finalTxt.trim())procesar(finalTxt,true);
+    else if(interimTxt.trim())procesar(interimTxt,false);
+  };
+  m.onnomatch=()=>{};
+  m.onerror=(p)=>{
+    var _e=p&&p.error?p.error:"";
+    if(_e==="not-allowed"||_e==="permission-denied"||_e==="service-not-allowed"){
+      pararSesion("El micrófono está bloqueado para esta web. En Chrome: toca el candado junto a la dirección, entra en Ajustes del sitio y pon Micrófono en Permitir, y vuelve a probar.");
+    }else if(_e==="network"){
+      sesion.erroresRed++;
+      if(sesion.erroresRed>=3){
+        pararSesion("Error de voz: no hay conexión con el servicio de reconocimiento. Revisa internet y toca ACTIVAR VOZ para reintentarlo.");
+      }else{
+        d("Sin conexión con el reconocimiento de voz, reintentando…");
+      }
+    }else if(_e==="audio-capture"){
+      d("El micrófono estaba ocupado, reintentando…");
+    }
+  };
+  m.onend=()=>{
+    if(!sesion.activa||UA.current!==m){if(UA.current===m)l(false);return}
+    setTimeout(()=>{
+      if(!sesion.activa||UA.current!==m)return;
+      try{m.start()}catch(e){
+        setTimeout(()=>{if(sesion.activa&&UA.current===m){try{m.start()}catch(e2){}}},600);
+      }
+    },250);
+  };
+  m.onstart=()=>{l(true)};
+  l(true);
+  d("Escuchando… Di: siguiente paso, anterior, repite, o pregúntame cantidades. Di «para» o toca el botón para dejar de escuchar.");
+  try{m.start()}catch(p){
+    sesion.activa=false;
+    l(false);
+    d("Error de micro: "+(p&&p.message?p.message:"no se pudo escuchar")+". Si el permiso está denegado, en Chrome: candado junto a la dirección, Ajustes del sitio, Micrófono en Permitir.");
   }
-}if(eA.includes("ingrediente")||eA.includes("gramo")||eA.includes("cuánto")||eA.includes("cuanto")||eA.includes("echar")){ejecutado=!0;try{m.stop()}catch{};let listaIng=x(L.current).map((ing)=>{let f=tt(ing.name,ing.quantity*J,ing.unit);return ing.name+": "+f.main}).join(", ");let respIng="Para este paso necesitas: "+listaIng+".";d(respIng),V(respIng);return}if(eA.includes("repite")||eA.includes("repetir")||eA.includes("lee")||eA.includes("leer")){ejecutado=!0;try{m.stop()}catch{};if(d(`Has dicho: ${eA}`),P)P(`Has dicho: ${eA}`);V(AA.steps[L.current]);return}if(esFinal){d(`Has dicho: ${iA}`),V("No te he entendido, di siguiente paso")}};m.onresult=(p)=>{let finalTxt="",interimTxt="";for(let ri=0;ri<p.results.length;ri++){let res=p.results[ri];let tr=String(res[0].transcript||"");if(res.isFinal)finalTxt+=tr;else interimTxt+=tr}let texto=(finalTxt||interimTxt).trim();procesar(texto,!!finalTxt)};m.onnomatch=()=>{l(!1),d("No te he entendido. Di: siguiente paso, paso anterior, repite el paso, qué ingrediente o temporizador 10 minutos.")};m.onerror=(p)=>{l(!1);var _e=p?.error||"";if(_e==="not-allowed"||_e==="permission-denied"){d("El micrófono está bloqueado para esta web. En Chrome: toca el candado junto a la dirección, entra en Ajustes del sitio y pon Micrófono en Permitir, y vuelve a probar.")}else if(_e==="network"){d("Error de voz: no hay conexión con el servicio de reconocimiento. Revisa internet e inténtalo de nuevo.")}else if(_e==="no-speech"){d("No te he oído. Acércate al móvil y di el comando otra vez.")}else if(_e==="audio-capture"&&!reintentado){reintentado=!0;d("El micrófono estaba ocupado, reintentando…");setTimeout(()=>{try{m.start()}catch(e){}},150)}else{d("Error de micro: "+(p?.message||_e||"no se pudo escuchar")+". Prueba con el botón Probar micro.")}};m.onend=()=>{if(UA.current===m)l(!1)};m.onstart=()=>{l(!0),d("Escuchando... Di: siguiente paso o cuántas cebollas son")};d("Escuchando... Di: siguiente paso o cuántas cebollas son");try{m.start()}catch(p){l(!1),d(`Error de micro: ${p?.message||"no se pudo escuchar"}. Si el permiso está denegado, en Chrome: candado junto a la dirección, Ajustes del sitio, Micrófono en Permitir.`)}};return i("div",{ref:rA,"data-namnam-cocina":F?"fullscreen":"normal",className:F?"fixed inset-0 z-[9999] flex h-[100dvh] w-[100vw] flex-col overflow-hidden bg-[#FFF7E6] pt-[var(--safe-area-inset-top)] text-[#2F4A3E]":"fixed inset-0 z-[9999] flex h-[100dvh] w-[100vw] flex-col overflow-y-auto bg-[#FFF7E6] pt-[var(--safe-area-inset-top)] text-[#2F4A3E]",children:[i("div",{className:F?"hidden":"flex flex-wrap items-center justify-between gap-2 bg-[#1E3A2F] px-4 py-3 text-white",children:[r("p",{className:"text-[clamp(14px,3.5vw,18px)] font-black tracking-wide",children:"MODO COCINA - PANTALLA COMPLETA"}),r("button",{onClick:vA,className:"min-h-[48px] rounded-full bg-white px-5 py-2.5 font-black text-[#A12A6B]",children:"Salir"})]}),r("p",{className:F?"hidden":"bg-[#1E3A2F] px-4 pb-2 text-center text-[12px] font-bold text-[#A8E6CF]",children:F?"En pantalla completa del navegador.":"Ya estás en pantalla completa dentro de la app."}),i("div",{className:"flex w-full flex-1 flex-col px-4 pb-6 sm:px-6",children:[i("header",{className:"mt-4 flex flex-wrap items-center gap-3",children:[i("div",{className:"min-w-0 flex-1",children:[i("h1",{className:F?"hidden":"text-[clamp(24px,5vw,34px)] font-black leading-tight text-[#1E3A2F] [overflow-wrap:anywhere]",children:[A.emoji," ",A.title]}),i("p",{className:"mt-1 font-black text-[#1E3A2F]",style:F?{fontSize:"clamp(20px,5vw,28px)"}:undefined,children:F?["PASO ",z+1," de ",A.steps.length]:["Paso ",z+1," de ",A.steps.length," · ",Math.round((z+1)/A.steps.length*100),"%"]})]}),F?i("button",{onClick:Cf,className:"flex min-h-[52px] items-center gap-2 rounded-full bg-[#1E3A2F] px-5 py-3 font-black text-white",children:[r(Ze,{size:20})," ",y?"ESCUCHANDO…":"ACTIVAR VOZ"]}):i("button",{onClick:vA,className:"flex min-h-[52px] items-center gap-2 rounded-full border-2 border-[#E8A0C0] bg-white px-5 py-3 font-black text-[#A12A6B]",children:[r(In,{size:20})," Salir de Modo Cocina"]})]}),r("div",{className:"mt-3 h-3 overflow-hidden rounded-full bg-white",role:"progressbar","aria-valuenow":z+1,"aria-valuemin":1,"aria-valuemax":A.steps.length,"aria-label":`Paso ${z+1} de ${A.steps.length}`,children:r("div",{className:"h-full bg-[#A8E6CF] transition-all",style:{width:`${(z+1)/A.steps.length*100}%`}})}),i("section",{"data-namnam-paso-seccion":"1",className:"flex w-full flex-1 flex-col items-center justify-center py-10 text-center",style:{justifyContent:"flex-start",paddingTop:F?8:24,paddingBottom:F?8:24,paddingLeft:8,paddingRight:8,minHeight:0,overflow:"hidden"},children:[i("p",{className:F?"hidden":"font-hand font-bold leading-none text-[#A12A6B]",style:{fontSize:"clamp(30px,8vw,48px)"},children:["Paso ",z+1]}),r("p",{"data-namnam-paso":"1",className:"mt-6 w-full font-extrabold leading-snug text-[#1E3A2F] [overflow-wrap:anywhere]",style:{fontSize:F?"clamp(28px,8vw,44px)":"clamp(20px,5.5vw,28px)"},children:A.steps[z]}),z===A.steps.length-1&&r("p",{className:"mt-4 font-hand text-[30px] text-[#A12A6B]",children:"¡Listo!"}),T&&!F&&i("p",{className:"mt-5 w-full rounded-[20px] bg-white px-4 py-4 text-[22px] font-black text-[#1E3A2F] [overflow-wrap:anywhere]",children:["Último comando escuchado: ",T]}),i("div",{className:F?"hidden":"mt-8 w-full rounded-[24px] border border-[#F0DCC0] bg-white p-4 text-left",children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Ingredientes para este paso"}),i("p",{className:"mt-1 text-[12px] font-bold text-[#5A7367]",children:["Cantidades ajustadas a ",R," comensales · La receta original no se modifica"]}),r("div",{className:"mt-3",children:r(Xz,{ingredients:A.ingredients,pantryItems:n||[],factor:J})}),r("ul",{className:"mt-3 space-y-1.5",children:A.ingredients.map((M,m)=>r(Rz,{name:M.name,quantity:M.quantity*J,unit:M.unit,pantryItems:n||[]},m))}),Qi(A.ingredients,R,A.servings)&&r("p",{role:"alert",className:"mt-3 rounded-xl bg-[#F9D5E8] p-3 text-sm font-bold text-[#A12A6B] [overflow-wrap:anywhere]",children:Qi(A.ingredients,R,A.servings)})]})]}),i("section",{className:"rounded-[24px] border border-[#F0DCC0] bg-white p-4 sm:p-5",children:[i("div",{className:F?"grid gap-2 grid-cols-2":"grid gap-2 sm:grid-cols-3",children:[r("button",{disabled:z===0,onClick:()=>gn(z-1),className:F?"min-h-[60px] py-4 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black disabled:opacity-40":"min-h-[56px] py-4 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black disabled:opacity-40",style:F?{fontSize:18}:undefined,children:F?"← ANTERIOR":"Anterior"}),!F&&i("button",{onClick:()=>V(A.steps[z]),className:"min-h-[56px] py-4 rounded-full bg-[#CDEAF2] font-black flex items-center justify-center gap-2",children:[r(Le,{size:19})," Leer paso en voz alta"]}),r("button",{disabled:z===A.steps.length-1,onClick:()=>gn(z+1),className:F?"min-h-[60px] py-4 rounded-full bg-[#A8E6CF] font-black disabled:opacity-40":"min-h-[56px] py-4 rounded-full bg-[#A8E6CF] font-black disabled:opacity-40",style:F?{fontSize:18}:undefined,children:F?"SIGUIENTE →":"Siguiente"})]}),i("div",{className:F?"hidden":"mt-4 grid gap-4 sm:grid-cols-2",children:[i("div",{children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Comensales"}),i("div",{className:"mt-2 flex items-center justify-center gap-4",children:[r("button",{onClick:()=>U(Math.max(1,R-1)),className:"w-12 h-12 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] flex items-center justify-center","aria-label":"Menos comensales",children:r(qn,{})}),i("span",{className:"text-[24px] font-black",children:[R," comensales"]}),r("button",{onClick:()=>U(R+1),className:"w-12 h-12 rounded-full bg-[#A8E6CF] flex items-center justify-center","aria-label":"Más comensales",children:r(Ef,{})})]}),i("div",{className:"mt-4 grid grid-cols-2 gap-2",children:[r("button",{onClick:()=>V("Hola, ¿me escuchas?"),className:"py-3 rounded-full bg-white border-2 border-[#1E3A2F] font-black text-sm",children:"Probar voz"}),r("button",{onClick:s,className:"py-3 rounded-full bg-[#F9D5E8] text-[#A12A6B] font-black text-sm",children:"Detener lectura"})]}),i("button",{onClick:rt,className:"mt-2 w-full py-3 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black text-sm flex items-center justify-center gap-2",children:[r(Ze,{size:16})," Probar micro"]})]}),i("div",{children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Temporizador"}),i("div",{className:"mt-2 flex gap-2",children:[i("label",{className:"flex-1 font-bold text-sm",children:["Minutos",r("input",{type:"number",min:1,value:H,onChange:(M)=>g(Number(M.target.value)),className:"mt-1 w-full border border-[#F0DCC0] rounded-xl p-3"})]}),i("button",{onClick:()=>void E(H),className:"self-end px-4 py-3 rounded-full bg-[#A8E6CF] font-black flex items-center gap-1",children:[r(Io,{size:16})," Iniciar"]})]}),r("p",{className:"mt-2 text-center text-[34px] font-black text-[#1E3A2F] leading-none","aria-live":"polite",children:wA?$(wA.remainingMs):"00:00"}),r("p",{className:"mt-1 text-center text-sm font-bold",children:wA?`${wA.label} · ${wA.state==="running"?"En marcha":wA.state==="paused"?"En pausa":"Terminado"}`:"Sin temporizador activo"}),i("div",{className:"mt-2 grid grid-cols-2 gap-2",children:[i("button",{onClick:()=>{if(!wA)return;if(wA.state==="running")k(wA.id);else if(wA.state==="paused")YA(wA.id)},className:"py-2.5 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black flex items-center justify-center gap-1",children:[r(qo,{size:16})," ",wA?.state==="paused"?"Seguir":"Pausar"]}),i("button",{onClick:()=>{if(wA)vf(wA.id)},className:"py-2.5 rounded-full bg-[#F9D5E8] text-[#A12A6B] font-black flex items-center justify-center gap-1",children:[r(We,{size:15})," Detener"]})]}),r("button",{onClick:DA,className:"mt-2 w-full py-2.5 rounded-full bg-white border border-[#F0DCC0] font-black text-sm",children:"Probar sonido"}),uA.length>0&&r("ul",{className:"mt-3 space-y-2",children:uA.map((M)=>i("li",{className:"flex items-center justify-between gap-2 rounded-xl bg-[#FFF7E6] px-3 py-2 text-sm",children:[i("span",{className:"font-bold [overflow-wrap:anywhere]",children:[M.label," · ",$(M.remainingMs)," · ",M.state==="running"?"En marcha":M.state==="paused"?"En pausa":"Terminado"]}),i("span",{className:"flex shrink-0 gap-1",children:[r("button",{onClick:()=>M.state==="running"?k(M.id):M.state==="paused"?YA(M.id):void 0,disabled:M.state==="finished",className:"rounded-full bg-white border border-[#F0DCC0] px-3 py-1.5 font-black text-[12px] disabled:opacity-40",children:M.state==="paused"?"Seguir":"Pausar"}),r("button",{onClick:()=>vf(M.id),className:"rounded-full bg-[#F9D5E8] px-3 py-1.5 font-black text-[12px] text-[#A12A6B]",children:"Detener"})]})]},M.id))})]})]}),i("div",{className:F?"hidden":"mt-4 grid gap-2 sm:grid-cols-2",children:[B?i("button",{onClick:s,className:"min-h-[56px] py-3.5 rounded-full bg-[#A12A6B] text-white font-black flex items-center justify-center gap-2",children:[r(We,{size:18})," Detener lectura"]}):i("button",{onClick:()=>V(A.steps[z]),className:"min-h-[56px] py-3.5 rounded-full bg-[#1E3A2F] text-white font-black flex items-center justify-center gap-2",children:[r(Le,{size:18})," Leer paso en voz alta"]}),i("button",{onClick:Cf,className:"min-h-[56px] py-3.5 rounded-full bg-white border-2 border-[#1E3A2F] font-black flex items-center justify-center gap-2",children:[r(Ze,{size:18})," ",y?"Dejar de escuchar":"Escuchar órdenes"]})]}),i("div",{className:"mt-2 grid gap-2 sm:grid-cols-2",children:[!F?i("button",{onClick:S,className:"py-3.5 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black flex items-center justify-center gap-2",children:[r(Jo,{size:18})," Pantalla completa del navegador"]}):i("button",{onClick:pf,className:"py-3.5 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black flex items-center justify-center gap-2",children:[r(so,{size:18})," Salir de pantalla completa"]}),!F&&i("button",{onClick:vA,className:"py-3.5 rounded-full bg-white border-2 border-[#E8A0C0] text-[#A12A6B] font-black flex items-center justify-center gap-2",children:[r(In,{size:18})," Salir de Modo Cocina"]})]}),i("div",{role:"status",className:"mt-3 space-y-1 bg-[#FFF6E0] border border-[#F0DCC0] p-3 rounded-xl font-bold text-sm [overflow-wrap:anywhere]",children:[B&&r("p",{children:"Leyendo paso..."}),y&&r("p",{children:"Escuchando... Di: siguiente paso"}),T&&i("p",{children:["Último comando escuchado: ",T]}),N&&r("p",{children:N}),!B&&!y&&!N&&r("p",{children:"Di «siguiente paso», «paso anterior», «repite el paso», «qué ingrediente» o «temporizador 10 minutos»."})]})]}),r(Ji,{})]})]})}function rl({user:A,pantryItems:f,setPantryForUser:n,recipes:e,selectedRecipeId:o,setSelectedRecipeId:t,onAuth:v,onGoProfile:P,onUpgradeToPremium:z,onOpenDetail:w,shopping:R,setShopping:U,duplicate:H,setDuplicate:g,showToast:N,onBack:d}){let[y,l]=X.useState(""),[F,K]=X.useState(1),[B,c]=X.useState("g"),[b,O]=X.useState(null),[j,q]=X.useState(""),[T,fA]=X.useState(!1),[uA,dA]=X.useState(!1),[jA,h]=X.useState(""),[rA,MA]=X.useState(!1),[qA,DA]=X.useState(null),[TA,L]=X.useState([]),zA=X.useRef(null),UA=X.useRef(null);X.useEffect(()=>()=>{try{UA.current?.getTracks().forEach((x)=>x.stop())}catch{}},[]);let vA=()=>{try{UA.current?.getTracks().forEach((x)=>x.stop())}catch{}if(UA.current=null,zA.current)zA.current.srcObject=null;fA(!1)},S=async()=>{h(""),dA(!1);try{if(!navigator.mediaDevices?.getUserMedia)throw Error("no camera");let x=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});UA.current=x,fA(!0),setTimeout(()=>{if(zA.current)try{zA.current.srcObject=x,zA.current.play().catch(()=>{})}catch{}},50)}catch{fA(!1),dA(!0),h("No se pudo abrir la cámara. Revisa el permiso de cámara en el navegador y vuelve a tocar el botón.")}},pf=(x)=>{q(x),vA(),MA(!0),DA(null),L([]),window.setTimeout(()=>{MA(!1),DA({kind:"none",doubtful:!1}),L([])},1200)},J=()=>{let x=zA.current;if(!x)return;let Z=document.createElement("canvas"),$=x.videoWidth||640,E=x.videoHeight||480;Z.width=$,Z.height=E;let k=Z.getContext("2d");if(!k)return;k.drawImage(x,0,0,$,E),pf(Z.toDataURL("image/jpeg",0.85))},V=()=>{let x=TA.filter(($)=>$.name.trim());if(x.length===0){N("Escribe al menos un producto que ves en la foto");return}let Z=[...f];x.forEach(($,E)=>{let k={id:`p${Date.now()}${E}`,name:$.name.trim(),quantity:Number($.quantity)||0,unit:$.unit},YA=Z.find((vf)=>vf.name.toLowerCase()===k.name.toLowerCase()&&vf.unit===k.unit);if(YA)Z=Z.map((vf)=>vf.id===YA.id?{...vf,quantity:vf.quantity+k.quantity}:vf);else Z=[...Z,k]}),n(Z),L([]),q(""),DA(null),N(`${x.length} producto${x.length!==1?"s":""} guardado${x.length!==1?"s":""} en despensa`)};if(!A)return r("main",{className:"bg-white rounded-[24px] p-6 mt-4",children:r(et,{user:A,onUpgrade:z,onRegister:v,onBack:d})});if(A.plan==="Gratuito"&&!A.is_admin)return r("main",{className:"bg-white rounded-[24px] p-6 mt-4",children:r(et,{user:A,onUpgrade:z,onRegister:v,onBack:d})});let s=e.filter((x)=>Sn(x,A)),aA=s.find((x)=>x.id===o),$A=()=>{if(!y.trim()){N("Escribe el nombre del ingrediente");return}let x={id:`p${Date.now()}`,name:y.trim(),quantity:Number(F)||0,unit:B},Z=f.find(($)=>$.name.toLowerCase()===x.name.toLowerCase()&&$.unit===x.unit);if(Z){O(x),g(Z);return}n([...f,x]),l(""),N(`${x.name} añadido a tu despensa`)},mA=aA?aA.ingredients.map((x)=>{if(x.quantity==null||x.unit==null){let Z=f.some((E)=>E.name.toLowerCase()===x.name.toLowerCase());return{ing:x,have:Z?1:0,missing:Z?0:1,status:Z?"verde":"rojo"}}let Z=f.filter((E)=>E.name.toLowerCase()===x.name.toLowerCase()&&E.unit===x.unit).reduce((E,k)=>E+k.quantity,0),$=Math.max(0,x.quantity-Z);return{ing:x,have:Z,missing:$,status:Z>=x.quantity?"verde":Z>0?"amarillo":"rojo"}}):[];return i("main",{children:[r("div",{className:"mt-4",children:r("button",{onClick:d,className:"flex items-center gap-2 font-extrabold bg-white border border-[#F0DCC0] px-3 py-2 rounded-full",children:"Inicio"})}),r("h1",{className:"text-[30px] font-black text-[#1E3A2F] mt-3",children:"Despensa"}),r("p",{className:"font-semibold",children:"Todo lo que tienes, en un vistazo."}),i("div",{className:"bg-white rounded-[24px] p-4 mt-4 border border-[#F0DCC0]",children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Añadir a la despensa"}),i("div",{className:"grid grid-cols-[1fr_70px_110px] gap-2 mt-3",style:{gridTemplateColumns:"minmax(0,1fr) 70px 110px"},children:[r("input",{value:y,onChange:(x)=>l(x.target.value),placeholder:"Nombre",className:"border border-[#F0DCC0] rounded-xl p-3 min-w-0"}),r("input",{type:"number",value:F,onChange:(x)=>K(Number(x.target.value)),className:"border border-[#F0DCC0] rounded-xl p-3 min-w-0"}),r("select",{value:B,onChange:(x)=>c(x.target.value),className:"border border-[#F0DCC0] rounded-xl p-3 min-w-0",children:Ei.map((x)=>r("option",{children:x},x))})]}),r("button",{onClick:$A,className:"mt-3 w-full py-3 rounded-full bg-[#A8E6CF] font-black",children:"Añadir"})]}),i("section",{className:"bg-white rounded-[24px] p-4 mt-3 border border-[#F0DCC0]",children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Cámara"}),r("p",{className:"text-sm mt-1 font-semibold",children:"Una sola cámara: haz una foto a un producto, a una balda o a un ticket. No se inventa ningún producto."}),i("div",{className:"mt-3 rounded-[20px] border border-[#F0DCC0] bg-[#FFF7E6] p-3",style:{display:"flex",flexDirection:"column",alignItems:"stretch"},children:[i("button",{type:"button",onClick:()=>void S(),"aria-label":"Hacer foto a mi despensa",className:"bg-[#1E3A2F] text-white font-black",style:{display:"flex",flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,width:"100%",maxWidth:"100%",height:52,minHeight:52,margin:0,padding:"0 16px",borderRadius:9999,border:"none",lineHeight:1,transform:"none",position:"static",boxSizing:"border-box"},children:[r("span",{style:{display:"inline-flex",alignItems:"center",justifyContent:"center",width:20,height:20,flexShrink:0,lineHeight:0,margin:0,padding:0,transform:"none"},children:r(me,{size:20,strokeWidth:2,"aria-hidden":"true",style:{display:"block",margin:0,padding:0,transform:"none"}})}),r("span",{style:{display:"inline-block",lineHeight:1,whiteSpace:"nowrap"},children:"Hacer foto a mi despensa"})]}),T&&r("button",{type:"button",onClick:vA,className:"mt-2 w-full rounded-full bg-white border border-[#F0DCC0] font-black",style:{display:"flex",alignItems:"center",justifyContent:"center",height:52,minHeight:52,marginTop:8,padding:"0 16px",transform:"none",position:"static",boxSizing:"border-box"},children:"Cerrar cámara"}),jA&&r("p",{role:"alert",className:"mt-2 bg-[#F9D5E8] text-[#A12A6B] p-3 rounded-xl font-bold text-sm [overflow-wrap:anywhere]",children:jA}),T&&i("div",{className:"mt-3",children:[r("video",{ref:zA,autoPlay:!0,playsInline:!0,muted:!0,className:"w-full max-h-[280px] rounded-2xl bg-black object-cover"}),i("button",{type:"button",onClick:J,className:"mt-2 bg-[#A8E6CF] font-black",style:{display:"flex",flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,width:"100%",height:52,minHeight:52,margin:0,marginTop:8,padding:"0 16px",borderRadius:9999,border:"none",lineHeight:1,transform:"none",position:"static",boxSizing:"border-box"},children:[r("span",{style:{display:"inline-flex",alignItems:"center",justifyContent:"center",width:20,height:20,flexShrink:0,lineHeight:0,transform:"none"},children:r(me,{size:20,strokeWidth:2,"aria-hidden":"true",style:{display:"block",transform:"none"}})}),r("span",{style:{display:"inline-block",lineHeight:1},children:"Hacer foto"})]})]}),rA&&i("p",{role:"status",className:"mt-3 flex items-center gap-2 font-bold",children:[r("span",{"aria-hidden":"true",className:"inline-block h-5 w-5 animate-spin rounded-full border-2 border-[#1E3A2F] border-t-transparent"}),"Analizando foto..."]}),j&&!rA&&r("img",{src:j,alt:"Foto que acabas de hacer con la cámara",className:"mt-3 w-full max-h-[220px] rounded-2xl object-cover"}),qA&&!rA&&j&&i("div",{className:"mt-3",children:[r("p",{className:"font-bold",children:"No he podido leer la foto con seguridad. Revisa lo que propongo:"}),r("p",{className:"mt-1 text-sm font-semibold",children:"Escribe solo lo que ves en la foto. Corrige, completa o borra cada fila antes de guardar."}),TA.map((x,Z)=>i("div",{className:"grid grid-cols-[1fr_70px_110px_auto] gap-1.5 mt-2",children:[r("input",{value:x.name,onChange:($)=>L(TA.map((E,k)=>k===Z?{...E,name:$.target.value}:E)),placeholder:"Nombre","aria-label":"Nombre del producto de la foto",className:"border border-[#F0DCC0] rounded-xl p-3"}),r("input",{type:"number",value:x.quantity,onChange:($)=>L(TA.map((E,k)=>k===Z?{...E,quantity:Number($.target.value)}:E)),"aria-label":"Cantidad",className:"border border-[#F0DCC0] rounded-xl p-3"}),r("select",{value:x.unit,onChange:($)=>L(TA.map((E,k)=>k===Z?{...E,unit:$.target.value}:E)),"aria-label":"Unidad",className:"border border-[#F0DCC0] rounded-xl p-3",children:Ei.map(($)=>r("option",{children:$},$))}),r("button",{onClick:()=>L(TA.filter(($,E)=>E!==Z)),className:"p-2 bg-[#F9D5E8] rounded-xl text-[#A12A6B]","aria-label":"Borrar producto de la foto",children:r(Mf,{size:16})})]},Z)),i("button",{onClick:()=>L([...TA,{name:"",quantity:1,unit:"g",doubtful:!1}]),className:"mt-2 px-4 py-2 rounded-full bg-white border border-[#F0DCC0] font-extrabold text-sm flex items-center gap-1",children:[r(Ef,{size:16})," Añadir producto que ves en la foto"]}),r("button",{onClick:V,className:"mt-3 w-full py-3 rounded-full bg-[#A8E6CF] font-black",children:"Guardar en despensa"})]})]})]}),i("div",{className:"bg-white rounded-[24px] p-4 mt-3 border border-[#F0DCC0]",children:[i("h2",{className:"font-black text-[#1E3A2F]",children:["Mi despensa · ",f.length]}),f.length===0?r("p",{className:"text-sm mt-2 font-semibold",children:"Tu despensa está vacía. Añade harina, huevos, leche…"}):r("ul",{className:"mt-3 space-y-2",children:f.map((x)=>i("li",{className:"ing-row bg-[#FFF7E6] rounded-xl px-3 py-2 items-center",children:[i("span",{className:"flex items-center gap-2 min-w-0",children:[r("span",{className:"w-10 h-10 shrink-0 rounded-lg bg-white flex items-center justify-center text-[22px]","aria-hidden":"true",style:{display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,lineHeight:1,overflow:"hidden",transform:"none"},children:Z1(x.name)}),r("span",{className:"ing-name font-bold [overflow-wrap:anywhere]",children:x.name})]}),i("span",{className:"flex items-center gap-1.5",children:[r("button",{onClick:()=>n(f.map((Z)=>Z.id===x.id?{...Z,quantity:Math.max(0,Z.quantity-1)}:Z)),className:"w-8 h-8 rounded-full bg-white border border-[#F0DCC0] flex items-center justify-center","aria-label":`Quitar 1 ${x.name}`,children:r(qn,{size:15})}),i("b",{className:"min-w-[52px] text-center text-sm whitespace-nowrap",children:tt(x.name,x.quantity,x.unit).main}),r("button",{onClick:()=>n(f.map((Z)=>Z.id===x.id?{...Z,quantity:Z.quantity+1}:Z)),className:"w-8 h-8 rounded-full bg-[#A8E6CF] flex items-center justify-center","aria-label":`Añadir 1 ${x.name}`,children:r(Ef,{size:15})}),r("button",{onClick:()=>{n(f.filter((Z)=>Z.id!==x.id)),N(`${x.name} eliminado`)},className:"w-8 h-8 rounded-full bg-[#F9D5E8] text-[#A12A6B] flex items-center justify-center","aria-label":`Eliminar ${x.name}`,children:r(Mf,{size:15})})]})]},x.id))})]}),i("div",{className:"bg-white rounded-[24px] p-4 mt-3 border border-[#F0DCC0]",children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Comparar con una receta"}),i("label",{className:"block mt-3 font-bold text-sm",children:["Elige una receta",i("select",{value:o||"",onChange:(x)=>t(x.target.value||null),className:"mt-1 w-full border border-[#F0DCC0] rounded-xl p-3",children:[r("option",{value:"",children:"Sin receta seleccionada"}),s.map((x)=>i("option",{value:x.id,children:[x.emoji," ",x.title]},x.id))]})]}),aA?i(mf,{children:[i("p",{className:"mt-3 font-bold",children:["Comparación · ",aA.title]}),r("ul",{className:"mt-2 space-y-2",children:mA.map(({ing:x,have:Z,missing:$,status:E},k)=>i("li",{className:"ing-row px-3 py-2.5 rounded-xl text-sm border-0 shadow-none outline-none",style:{backgroundColor:E==="verde"?"#CFF0D4":E==="amarillo"?"#FFF3B0":"#FFD9D9",border:"none",boxShadow:"none",outline:"none"},children:[i("span",{className:"min-w-0",children:[r("b",{className:"ing-name block [overflow-wrap:anywhere]",style:E==="verde"?lf("#1B5E20"):E==="amarillo"?lf("#E67E00"):lf("#B71C1C"),children:x.name}),i("span",{className:"block text-[12px] font-semibold",style:E==="verde"?lf("#1B5E20"):E==="amarillo"?lf("#E67E00"):lf("#B71C1C"),children:["Necesitas ",tt(x.name,x.quantity,x.unit).main]})]}),r("span",{className:"font-black text-[12px] whitespace-nowrap self-start",style:E==="verde"?lf("#1B5E20"):E==="amarillo"?lf("#E67E00"):lf("#B71C1C"),children:E==="verde"?`Tienes ${Z} ✓`:E==="amarillo"?`Falta ${tt(x.name,$,x.unit).main}`:"No tienes"})]},k))}),r("button",{onClick:()=>{let x=mA.filter((Z)=>Z.missing>0).map((Z)=>({name:Z.ing.name,quantity:Z.missing,unit:Z.ing.unit||"unidades",bought:!1}));if(x.length===0){N("¡Lo tienes todo para esta receta!"),U([]);return}U(x),N("Lista de la compra creada")},className:"mt-3 w-full py-3 rounded-full bg-[#1E3A2F] text-white font-black",children:"Generar lista de la compra"}),R.length>0&&i("div",{className:"mt-4",children:[r("h3",{className:"font-black",children:"Lista de la compra"}),r("ul",{className:"mt-2 space-y-2",children:R.map((x,Z)=>i("li",{className:"ing-row bg-[#FFF7E6] px-3 py-2 rounded-xl items-center",children:[i("span",{className:"flex items-center gap-2 min-w-0",children:[r("input",{type:"checkbox",checked:x.bought,onChange:()=>{let $=R.map((E,k)=>k===Z?{...E,bought:!E.bought}:E);if(U($),!x.bought){let E=f.find((k)=>k.name.toLowerCase()===x.name.toLowerCase()&&k.unit===x.unit);if(E)n(f.map((k)=>k.id===E.id?{...k,quantity:k.quantity+x.quantity}:k));else n([...f,{id:`p${Date.now()}${Z}`,name:x.name,quantity:x.quantity,unit:x.unit}]);N(`${x.name} añadido a tu despensa`)}},className:"w-5 h-5 shrink-0 accent-[#1E3A2F]"}),r("span",{className:`ing-name ${x.bought?"line-through opacity-60":""}`,children:x.name})]}),i("span",{className:"flex items-center gap-2",children:[i("b",{className:"text-sm whitespace-nowrap",children:tt(x.name,x.quantity,x.unit).main}),r("span",{className:"text-[12px] font-bold whitespace-nowrap",children:x.bought?"Comprado ✓":"Pendiente"})]})]},Z))}),i("button",{onClick:()=>w(aA.id),className:"mt-3 w-full py-2.5 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black text-sm flex items-center justify-center gap-1",children:[r(po,{size:16})," Ver receta completa"]})]})]}):r("p",{className:"text-sm mt-2 font-semibold",children:"Elige una receta para ver qué tienes y qué te falta."})]}),H&&b&&r("div",{className:"fixed inset-0 z-[85] overflow-y-auto bg-black/40 pt-[max(1rem,var(--safe-area-inset-top))]",children:r("div",{className:"min-h-full flex items-center justify-center px-4",children:i("div",{className:"bg-white max-w-[440px] w-full rounded-[24px] p-5",children:[r("h2",{className:"text-[22px] font-black text-[#1E3A2F]",children:"¿Ya lo tienes?"}),i("p",{className:"mt-2 leading-relaxed",children:["Ya tienes ",r("b",{children:H.name}),". ¿Sumar la nueva cantidad a la existente o mantener la existente?"]}),i("div",{className:"grid gap-2 mt-4",children:[r("button",{onClick:()=>{n(f.map((x)=>x.id===H.id?{...x,quantity:x.quantity+b.quantity}:x)),g(null),O(null),l(""),N("Cantidad sumada a tu despensa")},className:"py-3 rounded-full bg-[#A8E6CF] font-black",children:"Sumar"}),r("button",{onClick:()=>{g(null),O(null),l(""),N("Se mantiene la cantidad existente")},className:"py-3 rounded-full bg-[#FFF7E6] border border-[#F0DCC0] font-black",children:"Mantener"})]})]})})})]})}Bz.createRoot(document.getElementById("root")).render(r(Hz.default.StrictMode,{children:r(qi,{})}));
+};
+  return i("div",{ref:rA,"data-namnam-cocina":F?"fullscreen":"normal",className:F?"fixed inset-0 z-[9999] flex h-[100dvh] w-[100vw] flex-col overflow-hidden bg-[#FFF7E6] pt-[var(--safe-area-inset-top)] text-[#2F4A3E]":"fixed inset-0 z-[9999] flex h-[100dvh] w-[100vw] flex-col overflow-y-auto bg-[#FFF7E6] pt-[var(--safe-area-inset-top)] text-[#2F4A3E]",children:[i("div",{className:F?"hidden":"flex flex-wrap items-center justify-between gap-2 bg-[#1E3A2F] px-4 py-3 text-white",children:[r("p",{className:"text-[clamp(14px,3.5vw,18px)] font-black tracking-wide",children:"MODO COCINA - PANTALLA COMPLETA"}),r("button",{onClick:vA,className:"min-h-[48px] rounded-full bg-white px-5 py-2.5 font-black text-[#A12A6B]",children:"Salir"})]}),r("p",{className:F?"hidden":"bg-[#1E3A2F] px-4 pb-2 text-center text-[12px] font-bold text-[#A8E6CF]",children:F?"En pantalla completa del navegador.":"Ya estás en pantalla completa dentro de la app."}),i("div",{className:F?"flex w-full flex-1 flex-col px-4 pb-2 sm:px-6":"flex w-full flex-1 flex-col px-4 pb-6 sm:px-6",children:[i("header",{className:F?"mt-1 flex flex-wrap items-center gap-3":"mt-4 flex flex-wrap items-center gap-3",children:[i("div",{className:"min-w-0 flex-1",children:[i("h1",{className:F?"hidden":"text-[clamp(24px,5vw,34px)] font-black leading-tight text-[#1E3A2F] [overflow-wrap:anywhere]",children:[A.emoji," ",A.title]}),i("p",{className:"mt-1 font-black text-[#1E3A2F]",style:F?{fontSize:"clamp(16px,4vw,20px)"}:undefined,children:F?["PASO ",z+1," de ",A.steps.length]:["Paso ",z+1," de ",A.steps.length," · ",Math.round((z+1)/A.steps.length*100),"%"]})]}),F?i("button",{onClick:Cf,className:"flex min-h-[40px] items-center gap-2 rounded-full bg-[#1E3A2F] px-4 py-2 text-sm font-black text-white",children:[r(Ze,{size:16})," ",y?"ESCUCHANDO…":"ACTIVAR VOZ"]}):i("button",{onClick:vA,className:"flex min-h-[52px] items-center gap-2 rounded-full border-2 border-[#E8A0C0] bg-white px-5 py-3 font-black text-[#A12A6B]",children:[r(In,{size:20})," Salir de Modo Cocina"]})]}),r("div",{className:"mt-2 overflow-hidden rounded-full bg-white",style:{height:6},role:"progressbar","aria-valuenow":z+1,"aria-valuemin":1,"aria-valuemax":A.steps.length,"aria-label":`Paso ${z+1} de ${A.steps.length}`,children:r("div",{className:"h-full bg-[#A8E6CF] transition-all",style:{width:`${(z+1)/A.steps.length*100}%`}})}),i("section",{"data-namnam-paso-seccion":"1",className:"flex w-full flex-1 flex-col items-center justify-center py-10 text-center",style:{justifyContent:"flex-start",paddingTop:F?8:24,paddingBottom:F?8:24,paddingLeft:8,paddingRight:8,minHeight:0,overflow:"hidden"},children:[i("p",{className:F?"hidden":"font-hand font-bold leading-none text-[#A12A6B]",style:{fontSize:"clamp(30px,8vw,48px)"},children:["Paso ",z+1]}),r("p",{"data-namnam-paso":"1",className:"mt-6 w-full font-extrabold leading-snug text-[#1E3A2F] [overflow-wrap:anywhere]",style:{fontSize:F?"clamp(28px,8vw,44px)":"clamp(20px,5.5vw,28px)"},children:A.steps[z]}),z===A.steps.length-1&&r("p",{className:"mt-4 font-hand text-[30px] text-[#A12A6B]",children:"¡Listo!"}),T&&!F&&i("p",{className:"mt-5 w-full rounded-[20px] bg-white px-4 py-4 text-[22px] font-black text-[#1E3A2F] [overflow-wrap:anywhere]",children:["Último comando escuchado: ",T]}),i("div",{className:F?"hidden":"mt-8 w-full rounded-[24px] border border-[#F0DCC0] bg-white p-4 text-left",children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Ingredientes para este paso"}),i("p",{className:"mt-1 text-[12px] font-bold text-[#5A7367]",children:["Cantidades ajustadas a ",R," comensales · La receta original no se modifica"]}),r("div",{className:"mt-3",children:r(Xz,{ingredients:A.ingredients,pantryItems:n||[],factor:J})}),r("ul",{className:"mt-3 space-y-1.5",children:A.ingredients.map((M,m)=>r(Rz,{name:M.name,quantity:M.quantity*J,unit:M.unit,pantryItems:n||[]},m))}),Qi(A.ingredients,R,A.servings)&&r("p",{role:"alert",className:"mt-3 rounded-xl bg-[#F9D5E8] p-3 text-sm font-bold text-[#A12A6B] [overflow-wrap:anywhere]",children:Qi(A.ingredients,R,A.servings)})]})]}),i("section",{className:F?"":"rounded-[24px] border border-[#F0DCC0] bg-white p-4 sm:p-5",children:[i("div",{className:F?"grid gap-2 grid-cols-2":"grid gap-2 sm:grid-cols-3",children:[r("button",{disabled:z===0,onClick:()=>gn(z-1),className:F?"min-h-[44px] py-2 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black disabled:opacity-40":"min-h-[56px] py-4 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black disabled:opacity-40",style:F?{fontSize:15}:undefined,children:F?"← ANTERIOR":"Anterior"}),!F&&i("button",{onClick:()=>V(A.steps[z]),className:"min-h-[56px] py-4 rounded-full bg-[#CDEAF2] font-black flex items-center justify-center gap-2",children:[r(Le,{size:19})," Leer paso en voz alta"]}),r("button",{disabled:z===A.steps.length-1,onClick:()=>gn(z+1),className:F?"min-h-[44px] py-2 rounded-full bg-[#A8E6CF] font-black disabled:opacity-40":"min-h-[56px] py-4 rounded-full bg-[#A8E6CF] font-black disabled:opacity-40",style:F?{fontSize:15}:undefined,children:F?"SIGUIENTE →":"Siguiente"})]}),i("div",{className:F?"hidden":"mt-4 grid gap-4 sm:grid-cols-2",children:[i("div",{children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Comensales"}),i("div",{className:"mt-2 flex items-center justify-center gap-4",children:[r("button",{onClick:()=>U(Math.max(1,R-1)),className:"w-12 h-12 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] flex items-center justify-center","aria-label":"Menos comensales",children:r(qn,{})}),i("span",{className:"text-[24px] font-black",children:[R," comensales"]}),r("button",{onClick:()=>U(R+1),className:"w-12 h-12 rounded-full bg-[#A8E6CF] flex items-center justify-center","aria-label":"Más comensales",children:r(Ef,{})})]}),i("div",{className:"mt-4 grid grid-cols-2 gap-2",children:[r("button",{onClick:()=>V("Hola, ¿me escuchas?"),className:"py-3 rounded-full bg-white border-2 border-[#1E3A2F] font-black text-sm",children:"Probar voz"}),r("button",{onClick:s,className:"py-3 rounded-full bg-[#F9D5E8] text-[#A12A6B] font-black text-sm",children:"Detener lectura"})]}),i("button",{onClick:rt,className:"mt-2 w-full py-3 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black text-sm flex items-center justify-center gap-2",children:[r(Ze,{size:16})," Probar micro"]})]}),i("div",{children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Temporizador"}),i("div",{className:"mt-2 flex gap-2",children:[i("label",{className:"flex-1 font-bold text-sm",children:["Minutos",r("input",{type:"number",min:1,value:H,onChange:(M)=>g(Number(M.target.value)),className:"mt-1 w-full border border-[#F0DCC0] rounded-xl p-3"})]}),i("button",{onClick:()=>void E(H),className:"self-end px-4 py-3 rounded-full bg-[#A8E6CF] font-black flex items-center gap-1",children:[r(Io,{size:16})," Iniciar"]})]}),r("p",{className:"mt-2 text-center text-[34px] font-black text-[#1E3A2F] leading-none","aria-live":"polite",children:wA?$(wA.remainingMs):"00:00"}),r("p",{className:"mt-1 text-center text-sm font-bold",children:wA?`${wA.label} · ${wA.state==="running"?"En marcha":wA.state==="paused"?"En pausa":"Terminado"}`:"Sin temporizador activo"}),i("div",{className:"mt-2 grid grid-cols-2 gap-2",children:[i("button",{onClick:()=>{if(!wA)return;if(wA.state==="running")k(wA.id);else if(wA.state==="paused")YA(wA.id)},className:"py-2.5 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black flex items-center justify-center gap-1",children:[r(qo,{size:16})," ",wA?.state==="paused"?"Seguir":"Pausar"]}),i("button",{onClick:()=>{if(wA)vf(wA.id)},className:"py-2.5 rounded-full bg-[#F9D5E8] text-[#A12A6B] font-black flex items-center justify-center gap-1",children:[r(We,{size:15})," Detener"]})]}),r("button",{onClick:DA,className:"mt-2 w-full py-2.5 rounded-full bg-white border border-[#F0DCC0] font-black text-sm",children:"Probar sonido"}),uA.length>0&&r("ul",{className:"mt-3 space-y-2",children:uA.map((M)=>i("li",{className:"flex items-center justify-between gap-2 rounded-xl bg-[#FFF7E6] px-3 py-2 text-sm",children:[i("span",{className:"font-bold [overflow-wrap:anywhere]",children:[M.label," · ",$(M.remainingMs)," · ",M.state==="running"?"En marcha":M.state==="paused"?"En pausa":"Terminado"]}),i("span",{className:"flex shrink-0 gap-1",children:[r("button",{onClick:()=>M.state==="running"?k(M.id):M.state==="paused"?YA(M.id):void 0,disabled:M.state==="finished",className:"rounded-full bg-white border border-[#F0DCC0] px-3 py-1.5 font-black text-[12px] disabled:opacity-40",children:M.state==="paused"?"Seguir":"Pausar"}),r("button",{onClick:()=>vf(M.id),className:"rounded-full bg-[#F9D5E8] px-3 py-1.5 font-black text-[12px] text-[#A12A6B]",children:"Detener"})]})]},M.id))})]})]}),i("div",{className:F?"hidden":"mt-4 grid gap-2 sm:grid-cols-2",children:[B?i("button",{onClick:s,className:"min-h-[56px] py-3.5 rounded-full bg-[#A12A6B] text-white font-black flex items-center justify-center gap-2",children:[r(We,{size:18})," Detener lectura"]}):i("button",{onClick:()=>V(A.steps[z]),className:"min-h-[56px] py-3.5 rounded-full bg-[#1E3A2F] text-white font-black flex items-center justify-center gap-2",children:[r(Le,{size:18})," Leer paso en voz alta"]}),i("button",{onClick:Cf,className:"min-h-[56px] py-3.5 rounded-full bg-white border-2 border-[#1E3A2F] font-black flex items-center justify-center gap-2",children:[r(Ze,{size:18})," ",y?"Dejar de escuchar":"Escuchar órdenes"]})]}),i("div",{className:F?"mt-1 flex justify-center":"mt-2 grid gap-2 sm:grid-cols-2",children:[!F?i("button",{onClick:S,className:"py-3.5 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black flex items-center justify-center gap-2",children:[r(Jo,{size:18})," Pantalla completa del navegador"]}):i("button",{onClick:pf,className:"px-4 py-1.5 rounded-full bg-transparent border border-[#F0DCC0] font-bold text-[#5A7367] flex items-center justify-center gap-1",style:{fontSize:13},children:[r(so,{size:14})," Salir de pantalla completa"]}),!F&&i("button",{onClick:vA,className:"py-3.5 rounded-full bg-white border-2 border-[#E8A0C0] text-[#A12A6B] font-black flex items-center justify-center gap-2",children:[r(In,{size:18})," Salir de Modo Cocina"]})]}),i("div",{role:"status",className:F?"mt-1 text-center font-bold text-[#5A7367] [overflow-wrap:anywhere]":"mt-3 space-y-1 bg-[#FFF6E0] border border-[#F0DCC0] p-3 rounded-xl font-bold text-sm [overflow-wrap:anywhere]",style:F?{fontSize:13}:undefined,children:[B&&r("p",{children:"Leyendo paso..."}),y&&r("p",{children:F?"Escuchando…":"Escuchando... Di: siguiente paso"}),T&&i("p",{children:["Último comando escuchado: ",T]}),N&&r("p",{children:N}),!F&&!B&&!y&&!N&&r("p",{children:"Di «siguiente paso», «paso anterior», «repite el paso», «qué ingrediente» o «temporizador 10 minutos»."})]})]}),r(Ji,{})]})]})}function rl({user:A,pantryItems:f,setPantryForUser:n,recipes:e,selectedRecipeId:o,setSelectedRecipeId:t,onAuth:v,onGoProfile:P,onUpgradeToPremium:z,onOpenDetail:w,shopping:R,setShopping:U,duplicate:H,setDuplicate:g,showToast:N,onBack:d}){let[y,l]=X.useState(""),[F,K]=X.useState(1),[B,c]=X.useState("g"),[b,O]=X.useState(null),[j,q]=X.useState(""),[T,fA]=X.useState(!1),[uA,dA]=X.useState(!1),[jA,h]=X.useState(""),[rA,MA]=X.useState(!1),[qA,DA]=X.useState(null),[TA,L]=X.useState([]),zA=X.useRef(null),UA=X.useRef(null);X.useEffect(()=>()=>{try{UA.current?.getTracks().forEach((x)=>x.stop())}catch{}},[]);let vA=()=>{try{UA.current?.getTracks().forEach((x)=>x.stop())}catch{}if(UA.current=null,zA.current)zA.current.srcObject=null;fA(!1)},S=async()=>{h(""),dA(!1);try{if(!navigator.mediaDevices?.getUserMedia)throw Error("no camera");let x=await window.__namnamAbrirCamaraFoto();UA.current=x,fA(!0),setTimeout(()=>{if(zA.current)try{zA.current.srcObject=x,zA.current.play().catch(()=>{})}catch{}},50)}catch{fA(!1),dA(!0),h("No se pudo abrir la cámara. Revisa el permiso de cámara en el navegador y vuelve a tocar el botón.")}},pf=(x)=>{q(x),vA(),MA(!0),DA(null),L([]),window.__namnamAnalizarFoto(x).then((res)=>{MA(!1),DA(res&&res.kind?res:{kind:"none",doubtful:!1}),L(res&&res.items?res.items:[])}).catch(()=>{MA(!1),DA({kind:"none",doubtful:!1}),L([])})},J=()=>{let x=zA.current;if(!x)return;let Z=document.createElement("canvas"),$=x.videoWidth||640,E=x.videoHeight||480;Z.width=$,Z.height=E;let k=Z.getContext("2d");if(!k)return;k.drawImage(x,0,0,$,E),pf(Z.toDataURL("image/jpeg",0.92))},V=()=>{let x=TA.filter(($)=>$.name.trim());if(x.length===0){N("Escribe al menos un producto que ves en la foto");return}let Z=[...f];x.forEach(($,E)=>{let k={id:`p${Date.now()}${E}`,name:$.name.trim(),quantity:Number($.quantity)||0,unit:$.unit},YA=Z.find((vf)=>vf.name.toLowerCase()===k.name.toLowerCase()&&vf.unit===k.unit);if(YA)Z=Z.map((vf)=>vf.id===YA.id?{...vf,quantity:vf.quantity+k.quantity}:vf);else Z=[...Z,k]}),n(Z),L([]),q(""),DA(null),N(`${x.length} producto${x.length!==1?"s":""} guardado${x.length!==1?"s":""} en despensa`)};if(!A)return r("main",{className:"bg-white rounded-[24px] p-6 mt-4",children:r(et,{user:A,onUpgrade:z,onRegister:v,onBack:d})});if(A.plan==="Gratuito"&&!A.is_admin)return r("main",{className:"bg-white rounded-[24px] p-6 mt-4",children:r(et,{user:A,onUpgrade:z,onRegister:v,onBack:d})});let s=e.filter((x)=>Sn(x,A)),aA=s.find((x)=>x.id===o),$A=()=>{if(!y.trim()){N("Escribe el nombre del ingrediente");return}let x={id:`p${Date.now()}`,name:y.trim(),quantity:Number(F)||0,unit:B},Z=f.find(($)=>$.name.toLowerCase()===x.name.toLowerCase()&&$.unit===x.unit);if(Z){O(x),g(Z);return}n([...f,x]),l(""),N(`${x.name} añadido a tu despensa`)},mA=aA?aA.ingredients.map((x)=>{if(x.quantity==null||x.unit==null){let Z=f.some((E)=>E.name.toLowerCase()===x.name.toLowerCase());return{ing:x,have:Z?1:0,missing:Z?0:1,status:Z?"verde":"rojo"}}let Z=f.filter((E)=>E.name.toLowerCase()===x.name.toLowerCase()&&E.unit===x.unit).reduce((E,k)=>E+k.quantity,0),$=Math.max(0,x.quantity-Z);return{ing:x,have:Z,missing:$,status:Z>=x.quantity?"verde":Z>0?"amarillo":"rojo"}}):[];return i("main",{children:[r("div",{className:"mt-4",children:r("button",{onClick:d,className:"flex items-center gap-2 font-extrabold bg-white border border-[#F0DCC0] px-3 py-2 rounded-full",children:"Inicio"})}),r("h1",{className:"text-[30px] font-black text-[#1E3A2F] mt-3",children:"Despensa"}),r("p",{className:"font-semibold",children:"Todo lo que tienes, en un vistazo."}),i("div",{className:"bg-white rounded-[24px] p-4 mt-4 border border-[#F0DCC0]",children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Añadir a la despensa"}),i("div",{className:"grid grid-cols-[1fr_70px_110px] gap-2 mt-3",style:{gridTemplateColumns:"minmax(0,1fr) 70px 110px"},children:[r("input",{value:y,onChange:(x)=>l(x.target.value),placeholder:"Nombre",className:"border border-[#F0DCC0] rounded-xl p-3 min-w-0"}),r("input",{type:"number",value:F,onChange:(x)=>K(Number(x.target.value)),className:"border border-[#F0DCC0] rounded-xl p-3 min-w-0"}),r("select",{value:B,onChange:(x)=>c(x.target.value),className:"border border-[#F0DCC0] rounded-xl p-3 min-w-0",children:Ei.map((x)=>r("option",{children:x},x))})]}),r("button",{onClick:$A,className:"mt-3 w-full py-3 rounded-full bg-[#A8E6CF] font-black",children:"Añadir"})]}),i("section",{className:"bg-white rounded-[24px] p-4 mt-3 border border-[#F0DCC0]",children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Cámara"}),r("p",{className:"text-sm mt-1 font-semibold",children:"Una sola cámara: haz una foto a un producto, a una balda o a un ticket. No se inventa ningún producto."}),i("div",{className:"mt-3 rounded-[20px] border border-[#F0DCC0] bg-[#FFF7E6] p-3",style:{display:"flex",flexDirection:"column",alignItems:"stretch"},children:[i("button",{type:"button",onClick:()=>void S(),"aria-label":"Hacer foto a mi despensa",className:"bg-[#1E3A2F] text-white font-black",style:{display:"flex",flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,width:"100%",maxWidth:"100%",height:52,minHeight:52,margin:0,padding:"0 16px",borderRadius:9999,border:"none",lineHeight:1,transform:"none",position:"static",boxSizing:"border-box"},children:[r("span",{style:{display:"inline-flex",alignItems:"center",justifyContent:"center",width:20,height:20,flexShrink:0,lineHeight:0,margin:0,padding:0,transform:"none"},children:r(me,{size:20,strokeWidth:2,"aria-hidden":"true",style:{display:"block",margin:0,padding:0,transform:"none"}})}),r("span",{style:{display:"inline-block",lineHeight:1,whiteSpace:"nowrap"},children:"Hacer foto a mi despensa"})]}),T&&r("button",{type:"button",onClick:vA,className:"mt-2 w-full rounded-full bg-white border border-[#F0DCC0] font-black",style:{display:"flex",alignItems:"center",justifyContent:"center",height:52,minHeight:52,marginTop:8,padding:"0 16px",transform:"none",position:"static",boxSizing:"border-box"},children:"Cerrar cámara"}),jA&&r("p",{role:"alert",className:"mt-2 bg-[#F9D5E8] text-[#A12A6B] p-3 rounded-xl font-bold text-sm [overflow-wrap:anywhere]",children:jA}),T&&i("div",{className:"mt-3",children:[r("video",{ref:zA,autoPlay:!0,playsInline:!0,muted:!0,className:"w-full rounded-2xl bg-black",style:{maxHeight:440,objectFit:"contain"}}),i("button",{type:"button",onClick:J,className:"mt-2 bg-[#A8E6CF] font-black",style:{display:"flex",flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,width:"100%",height:52,minHeight:52,margin:0,marginTop:8,padding:"0 16px",borderRadius:9999,border:"none",lineHeight:1,transform:"none",position:"static",boxSizing:"border-box"},children:[r("span",{style:{display:"inline-flex",alignItems:"center",justifyContent:"center",width:20,height:20,flexShrink:0,lineHeight:0,transform:"none"},children:r(me,{size:20,strokeWidth:2,"aria-hidden":"true",style:{display:"block",transform:"none"}})}),r("span",{style:{display:"inline-block",lineHeight:1},children:"Hacer foto"})]})]}),rA&&i("p",{role:"status",className:"mt-3 flex items-center gap-2 font-bold",children:[r("span",{"aria-hidden":"true",className:"inline-block h-5 w-5 animate-spin rounded-full border-2 border-[#1E3A2F] border-t-transparent"}),"Analizando foto..."]}),j&&!rA&&r("img",{src:j,alt:"Foto que acabas de hacer con la cámara",className:"mt-3 w-full rounded-2xl",style:{maxHeight:440,objectFit:"contain",background:"#FFF8F0"}}),qA&&!rA&&j&&i("div",{className:"mt-3",children:[r("p",{className:"font-bold",children:qA.kind==="none"?"No he podido leer la foto con seguridad. Revisa lo que propongo:":"Esto es lo que he leído en la foto. Revisa lo que propongo:"}),r("p",{className:"mt-1 text-sm font-semibold",children:qA.kind==="none"?"Escribe solo lo que ves en la foto. Corrige, completa o borra cada fila antes de guardar.":"Corrige, completa o borra cada fila antes de guardar. No se guarda nada sin que lo revises."}),TA.map((x,Z)=>i("div",{className:"grid grid-cols-[1fr_70px_110px_auto] gap-1.5 mt-2",children:[r("input",{value:x.name,onChange:($)=>L(TA.map((E,k)=>k===Z?{...E,name:$.target.value}:E)),placeholder:"Nombre","aria-label":"Nombre del producto de la foto",className:"border border-[#F0DCC0] rounded-xl p-3"}),r("input",{type:"number",value:x.quantity,onChange:($)=>L(TA.map((E,k)=>k===Z?{...E,quantity:Number($.target.value)}:E)),"aria-label":"Cantidad",className:"border border-[#F0DCC0] rounded-xl p-3"}),r("select",{value:x.unit,onChange:($)=>L(TA.map((E,k)=>k===Z?{...E,unit:$.target.value}:E)),"aria-label":"Unidad",className:"border border-[#F0DCC0] rounded-xl p-3",children:Ei.map(($)=>r("option",{children:$},$))}),r("button",{onClick:()=>L(TA.filter(($,E)=>E!==Z)),className:"p-2 bg-[#F9D5E8] rounded-xl text-[#A12A6B]","aria-label":"Borrar producto de la foto",children:r(Mf,{size:16})})]},Z)),i("button",{onClick:()=>L([...TA,{name:"",quantity:1,unit:"g",doubtful:!1}]),className:"mt-2 px-4 py-2 rounded-full bg-white border border-[#F0DCC0] font-extrabold text-sm flex items-center gap-1",children:[r(Ef,{size:16})," Añadir producto que ves en la foto"]}),r("button",{onClick:V,className:"mt-3 w-full py-3 rounded-full bg-[#A8E6CF] font-black",children:"Guardar en despensa"})]})]})]}),i("div",{className:"bg-white rounded-[24px] p-4 mt-3 border border-[#F0DCC0]",children:[i("h2",{className:"font-black text-[#1E3A2F]",children:["Mi despensa · ",f.length]}),f.length===0?r("p",{className:"text-sm mt-2 font-semibold",children:"Tu despensa está vacía. Añade harina, huevos, leche…"}):r("ul",{className:"mt-3 space-y-2",children:f.map((x)=>i("li",{className:"ing-row bg-[#FFF7E6] rounded-xl px-3 py-2 items-center",children:[i("span",{className:"flex items-center gap-2 min-w-0",children:[r("span",{className:"w-10 h-10 shrink-0 rounded-lg bg-white flex items-center justify-center text-[22px]","aria-hidden":"true",style:{display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,lineHeight:1,overflow:"hidden",transform:"none"},children:Z1(x.name)}),r("span",{className:"ing-name font-bold [overflow-wrap:anywhere]",children:x.name})]}),i("span",{className:"flex items-center gap-1.5",children:[r("button",{onClick:()=>n(f.map((Z)=>Z.id===x.id?{...Z,quantity:Math.max(0,Z.quantity-1)}:Z)),className:"w-8 h-8 rounded-full bg-white border border-[#F0DCC0] flex items-center justify-center","aria-label":`Quitar 1 ${x.name}`,children:r(qn,{size:15})}),i("b",{className:"min-w-[52px] text-center text-sm whitespace-nowrap",children:tt(x.name,x.quantity,x.unit).main}),r("button",{onClick:()=>n(f.map((Z)=>Z.id===x.id?{...Z,quantity:Z.quantity+1}:Z)),className:"w-8 h-8 rounded-full bg-[#A8E6CF] flex items-center justify-center","aria-label":`Añadir 1 ${x.name}`,children:r(Ef,{size:15})}),r("button",{onClick:()=>{n(f.filter((Z)=>Z.id!==x.id)),N(`${x.name} eliminado`)},className:"w-8 h-8 rounded-full bg-[#F9D5E8] text-[#A12A6B] flex items-center justify-center","aria-label":`Eliminar ${x.name}`,children:r(Mf,{size:15})})]})]},x.id))})]}),i("div",{className:"bg-white rounded-[24px] p-4 mt-3 border border-[#F0DCC0]",children:[r("h2",{className:"font-black text-[#1E3A2F]",children:"Comparar con una receta"}),i("label",{className:"block mt-3 font-bold text-sm",children:["Elige una receta",i("select",{value:o||"",onChange:(x)=>t(x.target.value||null),className:"mt-1 w-full border border-[#F0DCC0] rounded-xl p-3",children:[r("option",{value:"",children:"Sin receta seleccionada"}),s.map((x)=>i("option",{value:x.id,children:[x.emoji," ",x.title]},x.id))]})]}),aA?i(mf,{children:[i("p",{className:"mt-3 font-bold",children:["Comparación · ",aA.title]}),r("ul",{className:"mt-2 space-y-2",children:mA.map(({ing:x,have:Z,missing:$,status:E},k)=>i("li",{className:"ing-row px-3 py-2.5 rounded-xl text-sm border-0 shadow-none outline-none",style:{backgroundColor:E==="verde"?"#CFF0D4":E==="amarillo"?"#FFF3B0":"#FFD9D9",border:"none",boxShadow:"none",outline:"none"},children:[i("span",{className:"min-w-0",children:[r("b",{className:"ing-name block [overflow-wrap:anywhere]",style:E==="verde"?lf("#1B5E20"):E==="amarillo"?lf("#E67E00"):lf("#B71C1C"),children:x.name}),i("span",{className:"block text-[12px] font-semibold",style:E==="verde"?lf("#1B5E20"):E==="amarillo"?lf("#E67E00"):lf("#B71C1C"),children:["Necesitas ",tt(x.name,x.quantity,x.unit).main]})]}),r("span",{className:"font-black text-[12px] whitespace-nowrap self-start",style:E==="verde"?lf("#1B5E20"):E==="amarillo"?lf("#E67E00"):lf("#B71C1C"),children:E==="verde"?`Tienes ${Z} ✓`:E==="amarillo"?`Falta ${tt(x.name,$,x.unit).main}`:"No tienes"})]},k))}),r("button",{onClick:()=>{let x=mA.filter((Z)=>Z.missing>0).map((Z)=>({name:Z.ing.name,quantity:Z.missing,unit:Z.ing.unit||"unidades",bought:!1}));if(x.length===0){N("¡Lo tienes todo para esta receta!"),U([]);return}U(x),N("Lista de la compra creada")},className:"mt-3 w-full py-3 rounded-full bg-[#1E3A2F] text-white font-black",children:"Generar lista de la compra"}),R.length>0&&i("div",{className:"mt-4",children:[r("h3",{className:"font-black",children:"Lista de la compra"}),r("ul",{className:"mt-2 space-y-2",children:R.map((x,Z)=>i("li",{className:"ing-row bg-[#FFF7E6] px-3 py-2 rounded-xl items-center",children:[i("span",{className:"flex items-center gap-2 min-w-0",children:[r("input",{type:"checkbox",checked:x.bought,onChange:()=>{let $=R.map((E,k)=>k===Z?{...E,bought:!E.bought}:E);if(U($),!x.bought){let E=f.find((k)=>k.name.toLowerCase()===x.name.toLowerCase()&&k.unit===x.unit);if(E)n(f.map((k)=>k.id===E.id?{...k,quantity:k.quantity+x.quantity}:k));else n([...f,{id:`p${Date.now()}${Z}`,name:x.name,quantity:x.quantity,unit:x.unit}]);N(`${x.name} añadido a tu despensa`)}},className:"w-5 h-5 shrink-0 accent-[#1E3A2F]"}),r("span",{className:`ing-name ${x.bought?"line-through opacity-60":""}`,children:x.name})]}),i("span",{className:"flex items-center gap-2",children:[i("b",{className:"text-sm whitespace-nowrap",children:tt(x.name,x.quantity,x.unit).main}),r("span",{className:"text-[12px] font-bold whitespace-nowrap",children:x.bought?"Comprado ✓":"Pendiente"})]})]},Z))}),i("button",{onClick:()=>w(aA.id),className:"mt-3 w-full py-2.5 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-black text-sm flex items-center justify-center gap-1",children:[r(po,{size:16})," Ver receta completa"]})]})]}):r("p",{className:"text-sm mt-2 font-semibold",children:"Elige una receta para ver qué tienes y qué te falta."})]}),H&&b&&r("div",{className:"fixed inset-0 z-[85] overflow-y-auto bg-black/40 pt-[max(1rem,var(--safe-area-inset-top))]",children:r("div",{className:"min-h-full flex items-center justify-center px-4",children:i("div",{className:"bg-white max-w-[440px] w-full rounded-[24px] p-5",children:[r("h2",{className:"text-[22px] font-black text-[#1E3A2F]",children:"¿Ya lo tienes?"}),i("p",{className:"mt-2 leading-relaxed",children:["Ya tienes ",r("b",{children:H.name}),". ¿Sumar la nueva cantidad a la existente o mantener la existente?"]}),i("div",{className:"grid gap-2 mt-4",children:[r("button",{onClick:()=>{n(f.map((x)=>x.id===H.id?{...x,quantity:x.quantity+b.quantity}:x)),g(null),O(null),l(""),N("Cantidad sumada a tu despensa")},className:"py-3 rounded-full bg-[#A8E6CF] font-black",children:"Sumar"}),r("button",{onClick:()=>{g(null),O(null),l(""),N("Se mantiene la cantidad existente")},className:"py-3 rounded-full bg-[#FFF7E6] border border-[#F0DCC0] font-black",children:"Mantener"})]})]})})})]})}Bz.createRoot(document.getElementById("root")).render(r(Hz.default.StrictMode,{children:r(qi,{})}));
 </script>
 <script>
 // Parser de ingredientes de ÑamÑam (fix 2026-12-10): convierte las cadenas de
@@ -3096,8 +3266,20 @@ function buscarContenedorDespensa(){
     if(btn) btn.click();
     return true;
    }
+   function nombreDeError(e){
+    if(!e) return '';
+    if(e.name) return e.name;
+    var texto = String(e.message || e);
+    var conocidos = ['NotAllowedError','SecurityError','NotFoundError','OverconstrainedError','NotReadableError','AbortError','NotSupportedError'];
+    for(var i = 0; i < conocidos.length; i++){
+     if(texto.indexOf(conocidos[i]) >= 0) return conocidos[i];
+    }
+    if(/permission|denied|not allowed/i.test(texto)) return 'NotAllowedError';
+    return '';
+   }
    function mensajeErrorCamara(e){
-    var nombre = e && e.name ? e.name : '';
+    var nombre = nombreDeError(e);
+    var sufijo = nombre ? ' (' + nombre + ')' : '';
     if(!window.isSecureContext){
      return 'La cámara necesita abrir ÑamÑam desde su dirección segura (https). Puedes escribir el número a mano, que también funciona.';
     }
@@ -3105,16 +3287,37 @@ function buscarContenedorDespensa(){
      return 'La cámara está bloqueada para esta web. En Chrome toca el candado junto a la dirección, entra en Ajustes del sitio y pon Cámara en Permitir. También puedes escribir el número a mano.';
     }
     if(nombre === 'NotFoundError' || nombre === 'OverconstrainedError'){
-     return 'No encuentro la cámara trasera de este móvil. Puedes escribir el número a mano, que también funciona.';
+     return 'No encuentro la cámara trasera de este móvil' + sufijo + '. Puedes escribir el número a mano, que también funciona.';
     }
     if(nombre === 'NotReadableError' || nombre === 'AbortError'){
-     return 'La cámara está ocupada por otra aplicación. Ciérrala e inténtalo otra vez, o escribe el número a mano.';
+     return 'La cámara está ocupada por otra aplicación' + sufijo + '. Ciérrala e inténtalo otra vez, o escribe el número a mano.';
     }
-    return 'Tu móvil no permite leer el código con la cámara desde aquí. Puedes escribir el número a mano, que también funciona.';
+    return 'Tu móvil no permite leer el código con la cámara desde aquí' + sufijo + '. Puedes escribir el número a mano, que también funciona.';
    }
    function esErrorDeCamara(e){
-    var nombre = e && e.name ? e.name : '';
+    var nombre = nombreDeError(e);
     return ['NotAllowedError','SecurityError','NotFoundError','OverconstrainedError','NotReadableError','AbortError'].indexOf(nombre) >= 0;
+   }
+   // Pide la cámara con la petición más compatible posible: si las
+   // restricciones de resolución/orientación rechazan, se reintenta cada vez
+   // con menos exigencias. El permiso denegado no se reintenta.
+   async function pedirCamara(){
+    var intentos = [
+     { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+     { video: { facingMode: { ideal: 'environment' } }, audio: false },
+     { video: true, audio: false }
+    ];
+    var ultimoError = null;
+    for(var i = 0; i < intentos.length; i++){
+     try{
+      return await navigator.mediaDevices.getUserMedia(intentos[i]);
+     }catch(e){
+      ultimoError = e;
+      var nombre = nombreDeError(e);
+      if(nombre === 'NotAllowedError' || nombre === 'SecurityError') throw e;
+     }
+    }
+    throw ultimoError || new Error('sin cámara');
    }
 
    async function arrancarNativo(generacion){
@@ -3135,14 +3338,7 @@ function buscarContenedorDespensa(){
      }
     }
     var detector = new BarcodeDetector({ formats: formatos });
-    var stream = await navigator.mediaDevices.getUserMedia({
-     video: {
-      facingMode: { ideal: 'environment' },
-      width: { ideal: 1280 },
-      height: { ideal: 720 }
-     },
-     audio: false
-    });
+    var stream = await pedirCamara();
     if(generacion !== camGeneracion){
      try{ stream.getTracks().forEach(function(track){ track.stop(); }); }catch(e){}
      return;
@@ -3163,8 +3359,23 @@ function buscarContenedorDespensa(){
     if(res) res.textContent = 'Cámara abierta. Apunta al código de barras.';
 
     var fallosSeguidos = 0;
+    var inicioDeteccion = Date.now();
     async function detectar(){
      if(generacion !== camGeneracion || !camStream) return;
+     if(video.readyState < 2 && Date.now() - inicioDeteccion > 6000){
+      // La cámara nativa no da imagen: probar con la librería de reserva.
+      pararStream();
+      try{
+       await arrancarHtml5(generacion);
+      }catch(errorReserva){
+       if(generacion === camGeneracion){
+        camActiva = false;
+        estadoCamara('error');
+        if(res) res.textContent = mensajeErrorCamara(errorReserva);
+       }
+      }
+      return;
+     }
      try{
       if(video.readyState >= 2){
        var codigos = await detector.detect(video);
@@ -3197,15 +3408,46 @@ function buscarContenedorDespensa(){
    function cargarHtml5(){
     if(window.Html5Qrcode) return Promise.resolve();
     if(window.__namnamHtml5QrcodePromise) return window.__namnamHtml5QrcodePromise;
+    var urls = [
+     'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js',
+     'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'
+    ];
     window.__namnamHtml5QrcodePromise = new Promise(function(resolve, reject){
-     var script = document.createElement('script');
-     script.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
-     script.onload = function(){
-      if(window.Html5Qrcode) resolve();
-      else reject(new Error('html5-qrcode no cargó'));
-     };
-     script.onerror = function(){ reject(new Error('No se pudo cargar html5-qrcode')); };
-     document.head.appendChild(script);
+     var indice = 0;
+     function probar(){
+      if(indice >= urls.length){
+       window.__namnamHtml5QrcodePromise = null;
+       var error = new Error('No se pudo cargar el lector de códigos');
+       error.name = 'NotSupportedError';
+       reject(error);
+       return;
+      }
+      var script = document.createElement('script');
+      var terminado = false;
+      var limite = setTimeout(function(){
+       if(terminado) return;
+       terminado = true;
+       indice++;
+       probar();
+      }, 12000);
+      script.src = urls[indice];
+      script.onload = function(){
+       if(terminado) return;
+       terminado = true;
+       clearTimeout(limite);
+       if(window.Html5Qrcode) resolve();
+       else { indice++; probar(); }
+      };
+      script.onerror = function(){
+       if(terminado) return;
+       terminado = true;
+       clearTimeout(limite);
+       indice++;
+       probar();
+      };
+      document.head.appendChild(script);
+     }
+     probar();
     });
     return window.__namnamHtml5QrcodePromise;
    }
@@ -3225,23 +3467,44 @@ function buscarContenedorDespensa(){
       .filter(function(formato){ return formato !== undefined; });
      if(formatos.length) opciones.formatsToSupport = formatos;
     }
-    var scanner = new Html5Qrcode(camReader.id, opciones);
-    camScanner = scanner;
     var ancho = camReader.clientWidth || 320;
-    await scanner.start(
-     { facingMode: 'environment' },
-     {
-      fps: 10,
-      qrbox: {
-       width: Math.max(220, Math.min(320, Math.floor(ancho * 0.92))),
-       height: 140
-      },
-      aspectRatio: 1.7777778,
-      disableFlip: false
+    var configQr = {
+     fps: 10,
+     qrbox: {
+      width: Math.max(220, Math.min(320, Math.floor(ancho * 0.92))),
+      height: 140
      },
-     function(decoded){ codigoLeido(decoded); },
-     function(){}
-    );
+     aspectRatio: 1.7777778,
+     disableFlip: false
+    };
+    // Cascada: cámara trasera exacta, trasera preferida y, si no, la que haya.
+    var intentosCamara = [{ facingMode: 'environment' }, { facingMode: { ideal: 'environment' } }, {}];
+    var scanner = null;
+    var ultimoError = null;
+    for(var intento = 0; intento < intentosCamara.length; intento++){
+     if(generacion !== camGeneracion) return;
+     camReader.innerHTML = '';
+     scanner = new Html5Qrcode(camReader.id, opciones);
+     camScanner = scanner;
+     try{
+      await scanner.start(
+       intentosCamara[intento],
+       configQr,
+       function(decoded){ codigoLeido(decoded); },
+       function(){}
+      );
+      ultimoError = null;
+      break;
+     }catch(e){
+      ultimoError = e;
+      try{ await scanner.stop(); }catch(e2){}
+      try{ scanner.clear(); }catch(e2){}
+      if(camScanner === scanner) camScanner = null;
+      var nombreError = nombreDeError(e);
+      if(nombreError === 'NotAllowedError' || nombreError === 'SecurityError') throw e;
+     }
+    }
+    if(ultimoError) throw ultimoError;
     if(generacion !== camGeneracion){
      try{ await scanner.stop(); }catch(e){}
      try{ scanner.clear(); }catch(e){}
@@ -3499,17 +3762,36 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
 </script>
 
 
-<script id="namnam-v34-cache-buster">
+<script id="namnam-sw">
 (function(){
-  // Si el móvil tiene guardada la vieja, la borra y carga la nueva
-  if('serviceWorker' in navigator){
-    navigator.serviceWorker.getRegistrations().then(function(regs){
-      regs.forEach(function(r){ if((r.scope||'').indexOf('namnam')>=0 || true){ /* no borrar el nuevo, solo forzar update */ try{ r.update(); }catch(e){} } });
-    });
+  // Service worker (ronda 6, 2026-12-11): el index.html anterior nunca lo
+  // registraba; si el móvil tenía uno viejo registrado podía seguir sirviendo
+  // código antiguo. Ahora se registra, se busca actualización al abrir y,
+  // cuando la versión nueva toma el control, la página se recarga una sola
+  // vez para que Yani reciba siempre el código nuevo al reabrir.
+  if(!('serviceWorker' in navigator)) return;
+  var habiaControlador = !!navigator.serviceWorker.controller;
+  var recargado = false;
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === '1'; }catch(e){}
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if(habiaControlador && !recargado){
+      try{ sessionStorage.setItem('namnam-sw-recargado', '1'); }catch(e){}
+      location.reload();
+    }
+  });
+  function registrar(){
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function(reg){
+      try{ reg.update(); }catch(e){}
+    }).catch(function(){});
   }
-  // Borrar caché vieja namnam-v34 / v24 al abrir
+  if(document.readyState === 'complete') registrar();
+  else window.addEventListener('load', registrar);
   if('caches' in window){
-    caches.keys().then(function(keys){ keys.forEach(function(k){ if(k.indexOf('namnam-v34')>=0 || k.indexOf('namnam-v24')>=0){ caches.delete(k); } }); });
+    caches.keys().then(function(keys){
+      keys.forEach(function(k){
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v37'){ caches.delete(k); }
+      });
+    }).catch(function(){});
   }
 })();
 </script>
@@ -3776,11 +4058,12 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
 <script id="namnam-cocina-ajustar">
 // Ajuste del paso en Modo Cocina a pantalla completa (ronda 5, 2026-12-10):
 // la fuente se calcula POR PASO: cada paso se pone grande (máx. 48 px) y solo
-// se reduce si no cabe, y el paso se centra verticalmente. React vuelve a poner
+// se reduce si no cabe, y el paso se centra verticalmente. Ronda 6: sin
+// tarjeta de controles ni avisos, el paso domina y el máximo sube a 72 px. React vuelve a poner
 // el tamaño clamp cada vez que cambia el paso, así que este script re-aplica el
 // tamaño calculado y lo reintenta al cambiar de paso, al girar y al entrar/salir.
 (function(){
-  var obs=null,MAX=48,MIN=13,lastKey="",target=0;
+  var obs=null,MAX=72,MIN=13,lastKey="",target=0;
   function ajustar(){
     var sec=document.querySelector('[data-namnam-paso-seccion]');
     var p=document.querySelector('[data-namnam-paso]');
@@ -3826,25 +4109,199 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   else { document.addEventListener('DOMContentLoaded', function(){ setTimeout(ajustar,500); }); }
 })();
 </script>
+<script id="namnam-foto-despensa">
+(function(){
+  // Foto de la despensa (ronda 6, 2026-12-11): cámara con buena resolución,
+  // lectura del código de barras si sale en la foto (Open Food Facts) y, si
+  // no, OCR del texto de la etiqueta con Tesseract.js en el propio navegador.
+  // No se inventa ningún producto: solo se propone lo leído, para corregir.
+  window.__namnamAbrirCamaraFoto = async function(){
+    var intentos = [
+      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
+      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+      { video: { facingMode: { ideal: 'environment' } }, audio: false },
+      { video: true, audio: false }
+    ];
+    var ultimoError = null;
+    for(var i = 0; i < intentos.length; i++){
+      try{
+        return await navigator.mediaDevices.getUserMedia(intentos[i]);
+      }catch(e){
+        ultimoError = e;
+        if(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e;
+      }
+    }
+    throw ultimoError || new Error('sin cámara');
+  };
+
+  function cargarScript(urls){
+    return new Promise(function(resolve, reject){
+      var indice = 0;
+      function probar(){
+        if(indice >= urls.length){ reject(new Error('no se pudo cargar')); return; }
+        var script = document.createElement('script');
+        var terminado = false;
+        var limite = setTimeout(function(){
+          if(terminado) return;
+          terminado = true;
+          indice++;
+          probar();
+        }, 20000);
+        script.src = urls[indice];
+        script.onload = function(){
+          if(terminado) return;
+          terminado = true;
+          clearTimeout(limite);
+          resolve();
+        };
+        script.onerror = function(){
+          if(terminado) return;
+          terminado = true;
+          clearTimeout(limite);
+          indice++;
+          probar();
+        };
+        document.head.appendChild(script);
+      }
+      probar();
+    });
+  }
+
+  var promesaTesseract = null;
+  function cargarTesseract(){
+    if(window.Tesseract) return Promise.resolve();
+    if(!promesaTesseract){
+      promesaTesseract = cargarScript([
+        'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+        'https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js'
+      ]).then(function(){
+        if(!window.Tesseract) throw new Error('Tesseract no cargó');
+      }).catch(function(e){
+        promesaTesseract = null;
+        throw e;
+      });
+    }
+    return promesaTesseract;
+  }
+
+  async function leerCodigoDeFoto(dataUrl){
+    if(!('BarcodeDetector' in window) || typeof createImageBitmap !== 'function') return null;
+    var formatosDeseados = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+    var formatos = formatosDeseados;
+    if(typeof BarcodeDetector.getSupportedFormats === 'function'){
+      var soportados = await BarcodeDetector.getSupportedFormats();
+      formatos = formatosDeseados.filter(function(f){ return soportados.indexOf(f) >= 0; });
+      if(!formatos.length) return null;
+    }
+    var respuesta = await fetch(dataUrl);
+    var blob = await respuesta.blob();
+    var bitmap = await createImageBitmap(blob);
+    try{
+      var detector = new BarcodeDetector({ formats: formatos });
+      var codigos = await detector.detect(bitmap);
+      for(var i = 0; i < codigos.length; i++){
+        var codigo = String(codigos[i].rawValue || '').replace(/[^0-9]/g, '');
+        if(codigo.length >= 8) return codigo;
+      }
+      return null;
+    }finally{
+      if(bitmap && bitmap.close) bitmap.close();
+    }
+  }
+
+  async function buscarEnOpenFoodFacts(codigo){
+    var r = await fetch('https://world.openfoodfacts.org/api/v0/product/' + codigo + '.json');
+    var j = await r.json();
+    if(!j || j.status !== 1 || !j.product) return null;
+    var nombre = j.product.product_name_es || j.product.product_name || '';
+    var marca = j.product.brands || '';
+    nombre = String(nombre).trim();
+    if(!nombre) return null;
+    if(marca && nombre.toLowerCase().indexOf(String(marca).toLowerCase()) < 0){
+      nombre = nombre + ' ' + marca;
+    }
+    return nombre;
+  }
+
+  function limpiarLinea(texto){
+    var t = String(texto || '').replace(/\s+/g, ' ').trim();
+    t = t.replace(/^[\s\-–—·•|/\\]+/, '').replace(/[\s\-–—·•|/\\]+$/, '');
+    if(t.length > 3 && t === t.toUpperCase()){
+      t = t.charAt(0) + t.slice(1).toLowerCase();
+    }else if(t.length > 0){
+      t = t.charAt(0).toUpperCase() + t.slice(1);
+    }
+    return t;
+  }
+
+  async function ocrFoto(dataUrl){
+    await cargarTesseract();
+    var trabajo = window.Tesseract.recognize(dataUrl, 'spa', { logger: function(){} });
+    var limite = new Promise(function(resolve, reject){
+      setTimeout(function(){ reject(new Error('OCR demasiado lento')); }, 45000);
+    });
+    var resultado = await Promise.race([trabajo, limite]);
+    var lineas = (resultado && resultado.data && resultado.data.lines) || [];
+    var candidatas = [];
+    lineas.forEach(function(linea){
+      var texto = limpiarLinea(linea.text);
+      if(texto.length < 3 || texto.length > 60) return;
+      var letras = (texto.match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g) || []).length;
+      if(letras / texto.length < 0.55) return;
+      if(/www\.|https?:|@|\.(es|com|net|org)\b/i.test(texto)) return;
+      if(typeof linea.confidence === 'number' && linea.confidence < 35) return;
+      var alto = linea.bbox ? Math.max(0, linea.bbox.y1 - linea.bbox.y0) : 0;
+      candidatas.push({ texto: texto, alto: alto });
+    });
+    candidatas.sort(function(a, b){ return b.alto - a.alto; });
+    var vistos = {};
+    var items = [];
+    for(var i = 0; i < candidatas.length && items.length < 3; i++){
+      var clave = candidatas[i].texto.toLowerCase();
+      if(vistos[clave]) continue;
+      vistos[clave] = true;
+      items.push({ name: candidatas[i].texto, quantity: 1, unit: 'unidades', doubtful: false });
+    }
+    return items;
+  }
+
+  window.__namnamAnalizarFoto = async function(dataUrl){
+    try{
+      var codigo = await leerCodigoDeFoto(dataUrl);
+      if(codigo){
+        var nombre = await buscarEnOpenFoodFacts(codigo);
+        if(nombre){
+          return { kind: 'barcode', items: [{ name: nombre, quantity: 1, unit: 'unidades', doubtful: false }] };
+        }
+      }
+    }catch(e){}
+    try{
+      var items = await ocrFoto(dataUrl);
+      if(items && items.length) return { kind: 'ocr', items: items };
+    }catch(e){}
+    return { kind: 'none', doubtful: false };
+  };
+})();
+</script>
 <style id="namnam-cocina-sin-scroll">
 /* Modo Cocina a pantalla completa: sin scroll y caja de estado compacta. */
 [data-namnam-cocina="fullscreen"]{overflow:hidden !important;}
-[data-namnam-cocina="fullscreen"] > .flex-1{min-height:0 !important;overflow:hidden !important;padding-top:12px !important;padding-bottom:8px !important;}
+[data-namnam-cocina="fullscreen"] > .flex-1{min-height:0 !important;overflow:hidden !important;padding-top:6px !important;padding-bottom:6px !important;}
 [data-namnam-cocina="fullscreen"] > .flex-1 > header{margin-top:0 !important;}
 [data-namnam-cocina="fullscreen"] > .flex-1 > div:empty{display:none !important;}
-[data-namnam-cocina="fullscreen"] > .flex-1 > section:last-child{padding-top:8px !important;padding-bottom:8px !important;}
+[data-namnam-cocina="fullscreen"] > .flex-1 > section:last-child{padding-top:0 !important;padding-bottom:0 !important;}
 [data-namnam-cocina="fullscreen"] [data-namnam-paso]{margin-top:0 !important;}
 [data-namnam-cocina="fullscreen"] [data-namnam-paso-seccion]{padding-top:4px !important;padding-bottom:4px !important;justify-content:center !important;}
-[data-namnam-cocina="fullscreen"] [role="status"]{padding:8px 12px !important;font-size:12px !important;margin-top:8px !important;}
+[data-namnam-cocina="fullscreen"] [role="status"]{padding:2px 4px !important;font-size:13px !important;margin-top:4px !important;}
 /* En horizontal (pantalla baja) los controles no se compactaban y el paso solo
    tenía ~77 px: se compactan botones, caja de estado y márgenes, y el
    "¡Listo!" del último paso se hace más pequeño, para que el paso tenga hueco. */
 @media (max-height:520px){
-[data-namnam-cocina="fullscreen"] > .flex-1 > section:last-child{padding:6px 10px !important;}
-[data-namnam-cocina="fullscreen"] > .flex-1 > section:last-child button{min-height:40px !important;padding-top:6px !important;padding-bottom:6px !important;}
-[data-namnam-cocina="fullscreen"] > .flex-1 > section:last-child [role="status"]{padding:6px 10px !important;margin-top:6px !important;}
+[data-namnam-cocina="fullscreen"] > .flex-1 > section:last-child{padding:0 2px !important;}
+[data-namnam-cocina="fullscreen"] > .flex-1 > section:last-child button{min-height:38px !important;padding-top:4px !important;padding-bottom:4px !important;}
+[data-namnam-cocina="fullscreen"] > .flex-1 > section:last-child [role="status"]{padding:2px 4px !important;margin-top:2px !important;}
 [data-namnam-cocina="fullscreen"] > .flex-1 > section:last-child .mt-2{margin-top:4px !important;}
-[data-namnam-cocina="fullscreen"] > .flex-1 > .mt-3{margin-top:6px !important;}
+[data-namnam-cocina="fullscreen"] > .flex-1 > div[role="progressbar"]{margin-top:4px !important;}
 [data-namnam-cocina="fullscreen"] [data-namnam-paso-seccion] p.font-hand{font-size:20px !important;line-height:1.25 !important;margin-top:4px !important;}
 }
 </style>
