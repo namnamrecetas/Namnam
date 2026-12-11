@@ -2105,6 +2105,53 @@ button{
   }catch(e){}
 })();
 </script>
+<script id="namnam-voz-natural">
+(function(){
+  var elegida=null;
+  function puntos(v){
+    var nombre=String(v.name||''),lang=String(v.lang||'').toLowerCase().replace('_','-');
+    var n=nombre.toLowerCase(),p=0;
+    if(lang==='es-es')p+=100;else if(lang.indexOf('es')===0)p+=40;
+    if(/spanish|español|espanol/.test(n))p+=20;
+    if(/natural|neural|wavenet|studio|premium|enhanced|online/.test(n))p+=60;
+    if(/google/.test(n))p+=50;
+    if(/microsoft/.test(n)&&/natural|online/.test(n))p+=40;
+    if(/elvira|alba|lucia|lucía|monica|mónica|paulina|helena|sabina|marisol|laura/.test(n))p+=25;
+    if(v.localService===false)p+=10;
+    if(v.default)p+=5;
+    if(/compact|espeak|festival|robot/.test(n))p-=100;
+    if(/jorge|pablo|raul|raúl|diego|alvaro|álvaro/.test(n))p-=10;
+    return p;
+  }
+  window.namnamElegirVoz=function(){
+    try{
+      var voces=(window.speechSynthesis&&speechSynthesis.getVoices())||[];
+      if(!voces.length)return elegida;
+      var ordenadas=voces.slice().sort(function(a,b){return puntos(b)-puntos(a);});
+      elegida=puntos(ordenadas[0])>0?ordenadas[0]:null;
+      return elegida;
+    }catch(e){return elegida;}
+  };
+  window.namnamHablar=function(texto){
+    try{
+      if(!('speechSynthesis' in window))return false;
+      var u=new SpeechSynthesisUtterance(window.namnamVozTexto?window.namnamVozTexto(texto):texto);
+      u.lang='es-ES';u.rate=1;u.pitch=1;
+      var voz=window.namnamElegirVoz();
+      if(voz)u.voice=voz;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+      return true;
+    }catch(e){return false;}
+  };
+  try{
+    if('speechSynthesis' in window){
+      speechSynthesis.getVoices();
+      speechSynthesis.addEventListener('voiceschanged',function(){window.namnamElegirVoz();});
+    }
+  }catch(e){}
+})();
+</script>
 <script type="module">var n3=Object.create;var{getPrototypeOf:e3,defineProperty:ar,getOwnPropertyNames:o3}=Object;var t3=Object.prototype.hasOwnProperty;var Qf=(A,f,n)=>{n=A!=null?n3(e3(A)):{};let e=f||!A||!A.__esModule?ar(n,"default",{value:A,enumerable:!0}):n;for(let o of o3(A))if(!t3.call(e,o))ar(e,o,{get:()=>A[o],enumerable:!0});return e};var Dt=(A,f)=>()=>(f||A((f={exports:{}}).exports,f),f.exports);var r3=(A,f)=>{for(var n in f)ar(A,n,{get:f[n],enumerable:!0,configurable:!0,set:(e)=>f[n]=()=>e})};var v3=(A,f)=>()=>(A&&(f=A(A=0)),f);var Gn=Dt((U3)=>{var Ee=Symbol.for("react.element"),i3=Symbol.for("react.portal"),P3=Symbol.for("react.fragment"),u3=Symbol.for("react.strict_mode"),z3=Symbol.for("react.profiler"),F3=Symbol.for("react.provider"),l3=Symbol.for("react.context"),w3=Symbol.for("react.forward_ref"),K3=Symbol.for("react.suspense"),X3=Symbol.for("react.memo"),d3=Symbol.for("react.lazy"),dP=Symbol.iterator;function a3(A){if(A===null||typeof A!=="object")return null;return A=dP&&A[dP]||A["@@iterator"],typeof A==="function"?A:null}var cP={isMounted:function(){return!1},enqueueForceUpdate:function(){},enqueueReplaceState:function(){},enqueueSetState:function(){}},HP=Object.assign,BP={};function ne(A,f,n){this.props=A,this.context=f,this.refs=BP,this.updater=n||cP}ne.prototype.isReactComponent={};ne.prototype.setState=function(A,f){if(typeof A!=="object"&&typeof A!=="function"&&A!=null)throw Error("setState(...): takes an object of state variables to update or a function which returns an object of state variables.");this.updater.enqueueSetState(this,A,f,"setState")};ne.prototype.forceUpdate=function(A){this.updater.enqueueForceUpdate(this,A,"forceUpdate")};function UP(){}UP.prototype=ne.prototype;function cr(A,f,n){this.props=A,this.context=f,this.refs=BP,this.updater=n||cP}var Hr=cr.prototype=new UP;Hr.constructor=cr;HP(Hr,ne.prototype);Hr.isPureReactComponent=!0;var aP=Array.isArray,xP=Object.prototype.hasOwnProperty,Br={current:null},gP={key:!0,ref:!0,__self:!0,__source:!0};function DP(A,f,n){var e,o={},t=null,v=null;if(f!=null)for(e in f.ref!==void 0&&(v=f.ref),f.key!==void 0&&(t=""+f.key),f)xP.call(f,e)&&!gP.hasOwnProperty(e)&&(o[e]=f[e]);var P=arguments.length-2;if(P===1)o.children=n;else if(1<P){for(var z=Array(P),w=0;w<P;w++)z[w]=arguments[w+2];o.children=z}if(A&&A.defaultProps)for(e in P=A.defaultProps,P)o[e]===void 0&&(o[e]=P[e]);return{$$typeof:Ee,type:A,key:t,ref:v,props:o,_owner:Br.current}}function R3(A,f){return{$$typeof:Ee,type:A.type,key:f,ref:A.ref,props:A.props,_owner:A._owner}}function Ur(A){return typeof A==="object"&&A!==null&&A.$$typeof===Ee}function c3(A){var f={"=":"=0",":":"=2"};return"$"+A.replace(/[=:]/g,function(n){return f[n]})}var RP=/\/+/g;function Rr(A,f){return typeof A==="object"&&A!==null&&A.key!=null?c3(""+A.key):f.toString(36)}function Nt(A,f,n,e,o){var t=typeof A;if(t==="undefined"||t==="boolean")A=null;var v=!1;if(A===null)v=!0;else switch(t){case"string":case"number":v=!0;break;case"object":switch(A.$$typeof){case Ee:case i3:v=!0}}if(v)return v=A,o=o(v),A=e===""?"."+Rr(v,0):e,aP(o)?(n="",A!=null&&(n=A.replace(RP,"$&/")+"/"),Nt(o,f,n,"",function(w){return w})):o!=null&&(Ur(o)&&(o=R3(o,n+(!o.key||v&&v.key===o.key?"":(""+o.key).replace(RP,"$&/")+"/")+A)),f.push(o)),1;if(v=0,e=e===""?".":e+":",aP(A))for(var P=0;P<A.length;P++){t=A[P];var z=e+Rr(t,P);v+=Nt(t,f,n,z,o)}else if(z=a3(A),typeof z==="function")for(A=z.call(A),P=0;!(t=A.next()).done;)t=t.value,z=e+Rr(t,P++),v+=Nt(t,f,n,z,o);else if(t==="object")throw f=String(A),Error("Objects are not valid as a React child (found: "+(f==="[object Object]"?"object with keys {"+Object.keys(A).join(", ")+"}":f)+"). If you meant to render a collection of children, use an array instead.");return v}function Ot(A,f,n){if(A==null)return A;var e=[],o=0;return Nt(A,e,"","",function(t){return f.call(n,t,o++)}),e}function H3(A){if(A._status===-1){var f=A._result;f=f(),f.then(function(n){if(A._status===0||A._status===-1)A._status=1,A._result=n},function(n){if(A._status===0||A._status===-1)A._status=2,A._result=n}),A._status===-1&&(A._status=0,A._result=f)}if(A._status===1)return A._result.default;throw A._result}var IA={current:null},bt={transition:null},B3={ReactCurrentDispatcher:IA,ReactCurrentBatchConfig:bt,ReactCurrentOwner:Br};function OP(){throw Error("act(...) is not supported in production builds of React.")}U3.Children={map:Ot,forEach:function(A,f,n){Ot(A,function(){f.apply(this,arguments)},n)},count:function(A){var f=0;return Ot(A,function(){f++}),f},toArray:function(A){return Ot(A,function(f){return f})||[]},only:function(A){if(!Ur(A))throw Error("React.Children.only expected to receive a single React element child.");return A}};U3.Component=ne;U3.Fragment=P3;U3.Profiler=z3;U3.PureComponent=cr;U3.StrictMode=u3;U3.Suspense=K3;U3.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED=B3;U3.act=OP;U3.cloneElement=function(A,f,n){if(A===null||A===void 0)throw Error("React.cloneElement(...): The argument must be a React element, but you passed "+A+".");var e=HP({},A.props),o=A.key,t=A.ref,v=A._owner;if(f!=null){if(f.ref!==void 0&&(t=f.ref,v=Br.current),f.key!==void 0&&(o=""+f.key),A.type&&A.type.defaultProps)var P=A.type.defaultProps;for(z in f)xP.call(f,z)&&!gP.hasOwnProperty(z)&&(e[z]=f[z]===void 0&&P!==void 0?P[z]:f[z])}var z=arguments.length-2;if(z===1)e.children=n;else if(1<z){P=Array(z);for(var w=0;w<z;w++)P[w]=arguments[w+2];e.children=P}return{$$typeof:Ee,type:A.type,key:o,ref:t,props:e,_owner:v}};U3.createContext=function(A){return A={$$typeof:l3,_currentValue:A,_currentValue2:A,_threadCount:0,Provider:null,Consumer:null,_defaultValue:null,_globalName:null},A.Provider={$$typeof:F3,_context:A},A.Consumer=A};U3.createElement=DP;U3.createFactory=function(A){var f=DP.bind(null,A);return f.type=A,f};U3.createRef=function(){return{current:null}};U3.forwardRef=function(A){return{$$typeof:w3,render:A}};U3.isValidElement=Ur;U3.lazy=function(A){return{$$typeof:d3,_payload:{_status:-1,_result:A},_init:H3}};U3.memo=function(A,f){return{$$typeof:X3,type:A,compare:f===void 0?null:f}};U3.startTransition=function(A){var f=bt.transition;bt.transition={};try{A()}finally{bt.transition=f}};U3.unstable_act=OP;U3.useCallback=function(A,f){return IA.current.useCallback(A,f)};U3.useContext=function(A){return IA.current.useContext(A)};U3.useDebugValue=function(){};U3.useDeferredValue=function(A){return IA.current.useDeferredValue(A)};U3.useEffect=function(A,f){return IA.current.useEffect(A,f)};U3.useId=function(){return IA.current.useId()};U3.useImperativeHandle=function(A,f,n){return IA.current.useImperativeHandle(A,f,n)};U3.useInsertionEffect=function(A,f){return IA.current.useInsertionEffect(A,f)};U3.useLayoutEffect=function(A,f){return IA.current.useLayoutEffect(A,f)};U3.useMemo=function(A,f){return IA.current.useMemo(A,f)};U3.useReducer=function(A,f,n){return IA.current.useReducer(A,f,n)};U3.useRef=function(A){return IA.current.useRef(A)};U3.useState=function(A){return IA.current.useState(A)};U3.useSyncExternalStore=function(A,f,n){return IA.current.useSyncExternalStore(A,f,n)};U3.useTransition=function(){return IA.current.useTransition()};U3.version="18.3.1"});var CP=Dt((v4)=>{function gr(A,f){var n=A.length;A.push(f);A:for(;0<n;){var e=n-1>>>1,o=A[e];if(0<Gt(o,f))A[e]=f,A[n]=o,n=e;else break A}}function xf(A){return A.length===0?null:A[0]}function Ct(A){if(A.length===0)return null;var f=A[0],n=A.pop();if(n!==f){A[0]=n;A:for(var e=0,o=A.length,t=o>>>1;e<t;){var v=2*(e+1)-1,P=A[v],z=v+1,w=A[z];if(0>Gt(P,n))z<o&&0>Gt(w,P)?(A[e]=w,A[z]=n,e=z):(A[e]=P,A[v]=n,e=v);else if(z<o&&0>Gt(w,n))A[e]=w,A[z]=n,e=z;else break A}}return f}function Gt(A,f){var n=A.sortIndex-f.sortIndex;return n!==0?n:A.id-f.id}if(typeof performance==="object"&&typeof performance.now==="function")Dr=performance,v4.unstable_now=function(){return Dr.now()};else jt=Date,Or=jt.now(),v4.unstable_now=function(){return jt.now()-Or};var Dr,jt,Or,Wf=[],nn=[],r4=1,Kf=null,EA=3,Zt=!1,jn=!1,Qe=!1,bP=typeof setTimeout==="function"?setTimeout:null,GP=typeof clearTimeout==="function"?clearTimeout:null,NP=typeof setImmediate<"u"?setImmediate:null;typeof navigator<"u"&&navigator.scheduling!==void 0&&navigator.scheduling.isInputPending!==void 0&&navigator.scheduling.isInputPending.bind(navigator.scheduling);function Nr(A){for(var f=xf(nn);f!==null;){if(f.callback===null)Ct(nn);else if(f.startTime<=A)Ct(nn),f.sortIndex=f.expirationTime,gr(Wf,f);else break;f=xf(nn)}}function Gr(A){if(Qe=!1,Nr(A),!jn)if(xf(Wf)!==null)jn=!0,Mr(jr);else{var f=xf(nn);f!==null&&mr(Gr,f.startTime-A)}}function jr(A,f){jn=!1,Qe&&(Qe=!1,GP(Je),Je=-1),Zt=!0;var n=EA;try{Nr(f);for(Kf=xf(Wf);Kf!==null&&(!(Kf.expirationTime>f)||A&&!mP());){var e=Kf.callback;if(typeof e==="function"){Kf.callback=null,EA=Kf.priorityLevel;var o=e(Kf.expirationTime<=f);f=v4.unstable_now(),typeof o==="function"?Kf.callback=o:Kf===xf(Wf)&&Ct(Wf),Nr(f)}else Ct(Wf);Kf=xf(Wf)}if(Kf!==null)var t=!0;else{var v=xf(nn);v!==null&&mr(Gr,v.startTime-f),t=!1}return t}finally{Kf=null,EA=n,Zt=!1}}var Wt=!1,Mt=null,Je=-1,jP=5,MP=-1;function mP(){return v4.unstable_now()-MP<jP?!1:!0}function xr(){if(Mt!==null){var A=v4.unstable_now();MP=A;var f=!0;try{f=Mt(!0,A)}finally{f?pe():(Wt=!1,Mt=null)}}else Wt=!1}var pe;if(typeof NP==="function")pe=function(){NP(xr)};else if(typeof MessageChannel<"u")mt=new MessageChannel,br=mt.port2,mt.port1.onmessage=xr,pe=function(){br.postMessage(null)};else pe=function(){bP(xr,0)};var mt,br;function Mr(A){Mt=A,Wt||(Wt=!0,pe())}function mr(A,f){Je=bP(function(){A(v4.unstable_now())},f)}v4.unstable_IdlePriority=5;v4.unstable_ImmediatePriority=1;v4.unstable_LowPriority=4;v4.unstable_NormalPriority=3;v4.unstable_Profiling=null;v4.unstable_UserBlockingPriority=2;v4.unstable_cancelCallback=function(A){A.callback=null};v4.unstable_continueExecution=function(){jn||Zt||(jn=!0,Mr(jr))};v4.unstable_forceFrameRate=function(A){0>A||125<A?console.error("forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"):jP=0<A?Math.floor(1000/A):5};v4.unstable_getCurrentPriorityLevel=function(){return EA};v4.unstable_getFirstCallbackNode=function(){return xf(Wf)};v4.unstable_next=function(A){switch(EA){case 1:case 2:case 3:var f=3;break;default:f=EA}var n=EA;EA=f;try{return A()}finally{EA=n}};v4.unstable_pauseExecution=function(){};v4.unstable_requestPaint=function(){};v4.unstable_runWithPriority=function(A,f){switch(A){case 1:case 2:case 3:case 4:case 5:break;default:A=3}var n=EA;EA=A;try{return f()}finally{EA=n}};v4.unstable_scheduleCallback=function(A,f,n){var e=v4.unstable_now();switch(typeof n==="object"&&n!==null?(n=n.delay,n=typeof n==="number"&&0<n?e+n:e):n=e,A){case 1:var o=-1;break;case 2:o=250;break;case 5:o=1073741823;break;case 4:o=1e4;break;default:o=5000}return o=n+o,A={id:r4++,callback:f,priorityLevel:A,startTime:n,expirationTime:o,sortIndex:-1},n>e?(A.sortIndex=n,gr(nn,A),xf(Wf)===null&&A===xf(nn)&&(Qe?(GP(Je),Je=-1):Qe=!0,mr(Gr,n-e))):(A.sortIndex=o,gr(Wf,A),jn||Zt||(jn=!0,Mr(jr))),A};v4.unstable_shouldYield=mP;v4.unstable_wrapCallback=function(A){var f=EA;return function(){var n=EA;EA=f;try{return A.apply(this,arguments)}finally{EA=n}}}});var yi={};r3(yi,{version:()=>Vu,unstable_renderSubtreeIntoContainer:()=>qu,unstable_batchedUpdates:()=>su,unmountComponentAtNode:()=>Ju,render:()=>Qu,hydrateRoot:()=>pu,hydrate:()=>Eu,flushSync:()=>Yu,findDOMNode:()=>Tu,createRoot:()=>yu,createPortal:()=>hu,__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED:()=>Lu});function D(A){for(var f="https://reactjs.org/docs/error-decoder.html?invariant="+A,n=1;n<arguments.length;n++)f+="&args[]="+encodeURIComponent(arguments[n]);return"Minified React error #"+A+"; visit "+f+" for the full message or use the non-minified dev environment for full errors and additional helpful warnings."}function Jn(A,f){xe(A,f),xe(A+"Capture",f)}function xe(A,f){Xo[A]=f;for(A=0;A<f.length;A++)T7.add(f[A])}function O4(A){if(fv.call(WP,A))return!0;if(fv.call(ZP,A))return!1;if(D4.test(A))return WP[A]=!0;return ZP[A]=!0,!1}function N4(A,f,n,e){if(n!==null&&n.type===0)return!1;switch(typeof f){case"function":case"symbol":return!0;case"boolean":if(e)return!1;if(n!==null)return!n.acceptsBooleans;return A=A.toLowerCase().slice(0,5),A!=="data-"&&A!=="aria-";default:return!1}}function b4(A,f,n,e){if(f===null||typeof f>"u"||N4(A,f,n,e))return!0;if(e)return!1;if(n!==null)switch(n.type){case 3:return!f;case 4:return f===!1;case 5:return isNaN(f);case 6:return isNaN(f)||1>f}return!1}function _A(A,f,n,e,o,t,v){this.acceptsBooleans=f===2||f===3||f===4,this.attributeName=e,this.attributeNamespace=o,this.mustUseProperty=n,this.propertyName=A,this.type=f,this.sanitizeURL=t,this.removeEmptyString=v}function Sv(A){return A[1].toUpperCase()}function kv(A,f,n,e){var o=yA.hasOwnProperty(f)?yA[f]:null;if(o!==null?o.type!==0:e||!(2<f.length)||f[0]!=="o"&&f[0]!=="O"||f[1]!=="n"&&f[1]!=="N")b4(f,n,o,e)&&(n=null),e||o===null?O4(f)&&(n===null?A.removeAttribute(f):A.setAttribute(f,""+n)):o.mustUseProperty?A[o.propertyName]=n===null?o.type===3?!1:"":n:(f=o.attributeName,e=o.attributeNamespace,n===null?A.removeAttribute(f):(o=o.type,n=o===3||o===4&&n===!0?"":""+n,e?A.setAttributeNS(e,f,n):A.setAttribute(f,n)))}function se(A){if(A===null||typeof A!=="object")return null;return A=LP&&A[LP]||A["@@iterator"],typeof A==="function"?A:null}function $e(A){if(Cr===void 0)try{throw Error()}catch(n){var f=n.stack.trim().match(/\n( *(at )?)/);Cr=f&&f[1]||""}return`
 `+Cr+A}function Wr(A,f){if(!A||Zr)return"";Zr=!0;var n=Error.prepareStackTrace;Error.prepareStackTrace=void 0;try{if(f)if(f=function(){throw Error()},Object.defineProperty(f.prototype,"props",{set:function(){throw Error()}}),typeof Reflect==="object"&&Reflect.construct){try{Reflect.construct(f,[])}catch(w){var e=w}Reflect.construct(A,[],f)}else{try{f.call()}catch(w){e=w}A.call(f.prototype)}else{try{throw Error()}catch(w){e=w}A()}}catch(w){if(w&&e&&typeof w.stack==="string"){for(var o=w.stack.split(`
 `),t=e.stack.split(`
@@ -2158,9 +2205,9 @@ function wz(A,f){
       var decir=function(){
         try{
           var n=new SpeechSynthesisUtterance(A);
-          n.lang="es-ES";n.rate=0.95;n.pitch=1;
+          n.lang="es-ES";n.rate=1;n.pitch=1;
           var voces=synth.getVoices()||[];
-          var voz=voces.find((t)=>/es-es/i.test(t.lang||""))||voces.find((t)=>/es[-_]/i.test(t.lang||""))||voces.find((t)=>/spanish|español/i.test((t.name||"")+" "+(t.lang||"")));
+          var voz=(window.namnamElegirVoz&&window.namnamElegirVoz())||voces.find((t)=>/es-es/i.test(t.lang||""))||voces.find((t)=>/es[-_]/i.test(t.lang||""))||voces.find((t)=>/spanish|español/i.test((t.name||"")+" "+(t.lang||"")));
           if(voz)n.voice=voz;
           else if(voces.length)f?.("No hay ninguna voz en español instalada en este móvil. Se leerá con la voz disponible; para oírlo en español, instala una voz de Google (Ajustes > Idioma y entrada > Texto a voz).");
           else f?.("No hay ninguna voz instalada en este móvil. Instala una voz de Google (Ajustes > Idioma y entrada > Texto a voz) y vuelve a probar.");
@@ -2268,7 +2315,7 @@ function Ji(){return null}function et({user:A,onUpgrade:f,onRegister:n,onBack:e}
       gn(L.current-1);
     };
     let leerPaso=()=>{
-      var txtPaso="Paso "+(L.current+1)+" de "+AA.steps.length+": "+AA.steps[L.current];
+      var txtPaso="Venga, paso "+(L.current+1)+" de "+AA.steps.length+": "+AA.steps[L.current];
       d(txtPaso);
       decir(txtPaso,function(estado){if(estado==="Lectura terminada.")d(txtPaso);});
     };
@@ -2307,7 +2354,7 @@ function Ji(){return null}function et({user:A,onUpgrade:f,onRegister:n,onBack:e}
         return n+"es";
       };
       if(cant==null||uni==null){
-        resp=cap(ing.name)+", al gusto.";
+        resp="De "+ing.name+", al gusto, un toque y listo.";
       }else{
         var num=cant*J;
         if(uni==="unidades"){
@@ -2358,11 +2405,11 @@ function Ji(){return null}function et({user:A,onUpgrade:f,onRegister:n,onBack:e}
     d("Último comando escuchado: "+iA);
     // 0) Conversación normal: gracias y espera no cortan la escucha.
     if(/\bgracias\b/.test(eNorm)&&palabrasVoz.length<=5){
-      decirBreve("De nada. Sigo escuchando.");
+      decirBreve("¡De nada! Aquí sigo, tú a lo tuyo.");
       return;
     }
     if(/^(oye[, ]*)?(espera|aguanta|un momento|un segundo)\b/.test(eNorm)&&palabrasVoz.length<=5){
-      decirBreve("Vale, te espero. Sigues en el paso "+(L.current+1)+" de "+AA.steps.length+". Cuando quieras, dime sigue.");
+      decirBreve("Vale, te espero, sin prisa. Vas por el paso "+(L.current+1)+" de "+AA.steps.length+". Cuando estés, dime sigue y seguimos.");
       return;
     }
     // 1) Ingrediente concreto, también sin decir "cuánto": "y de sal?",
@@ -2411,7 +2458,7 @@ function Ji(){return null}function et({user:A,onUpgrade:f,onRegister:n,onBack:e}
     // 6) Ingredientes del paso o de la receta.
     if(eNorm.indexOf("ingrediente")>=0||eNorm.indexOf("gramo")>=0||eNorm.indexOf("echar")>=0||/que lleva|que necesito|que echo/.test(eNorm)){
       let listaIng=x(L.current).map((ing)=>{let f=tt(ing.name,ing.quantity*J,ing.unit);return ing.name+": "+f.main}).join(", ");
-      let respIng="Para este paso necesitas: "+listaIng+".";
+      let respIng="Para este paso te hace falta: "+listaIng+".";
       d(respIng);
       decir(respIng);
       return;
@@ -2423,7 +2470,7 @@ function Ji(){return null}function et({user:A,onUpgrade:f,onRegister:n,onBack:e}
     }
     // 8) No entendido: ayudar diciendo el paso actual y seguir escuchando.
     if(iA.length>=4){
-      let ayuda="No te he entendido. Estás en el paso "+(L.current+1)+" de "+AA.steps.length+": "+AA.steps[L.current]+" Di siguiente paso o anterior, o pregúntame cantidades.";
+      let ayuda="Uy, eso no te lo he pillado. Vas por el paso "+(L.current+1)+" de "+AA.steps.length+": "+AA.steps[L.current]+" Dime sigue, vuelve, o pregúntame cuánto va de algo.";
       d(ayuda);
       decir(ayuda,function(estado){if(estado==="Lectura terminada.")d(ayuda);});
     }
@@ -3894,10 +3941,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v44'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v45'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v44'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v45'); }catch(e){}
       location.reload();
     }
   });
@@ -3915,7 +3962,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v44'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v45'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -4938,32 +4985,32 @@ html,body{overflow-x:hidden !important;}
 
   var AYUDA=[
     {id:'importar',claves:['importar','importa','importo','importar una receta','importo una receta','enlace','link','tiktok','instagram','facebook','youtube','traer una receta','pegar una receta','subir una receta'],
-     respuesta:'Para importar, baja en esta pantalla hasta «Importar receta por enlace», pega el enlace completo y toca «Importar con Cuchara». Te lo digo claro: la función de importación todavía no está disponible, así que hoy no extrae la receta ni guarda nada falso.'},
+     respuesta:'Mira, baja un poco en esta pantalla hasta «Importar receta por enlace», pega ahí el enlace y toca «Importar con Cuchara». Y te lo digo sin rodeos: eso todavía no funciona, así que de momento no te traigo la receta ni te guardo nada inventado.'},
     {id:'modo-cocina',claves:['modo cocina','pantalla completa','cocinar paso','paso a paso','temporizador','temporizadores','cuenta atras'],
-     respuesta:'Abre una receta, toca «Modo Cocina» y después pantalla completa. Verás solo la instrucción grande. Puedes avanzar con los botones, pedir «temporizador cinco minutos» o activar la voz.'},
+     respuesta:'Abre la receta, toca «Modo Cocina» y pon la pantalla completa: te queda solo el paso, bien grande, sin líos. Avanzas con los botones o me hablas, como prefieras. Y si necesitas tiempo, dime «temporizador cinco minutos» y te aviso yo.'},
     {id:'voz',claves:['voz','microfono','micro','hablar','escucha','comandos','que puedo decir','no me entiende','no entiende'],
-     respuesta:'En Modo Cocina toca «ACTIVAR VOZ». Habla con naturalidad: «qué tengo que hacer», «sigue», «vuelve», «otra vez», «espera» o «¿y de sal?». Sigue escuchando hasta que digas «para».'},
+     respuesta:'En Modo Cocina toca «ACTIVAR VOZ» y háblame normal, como si estuviéramos las dos en la cocina: «qué tengo que hacer», «sigue», «vuelve», «otra vez», «espera» o «¿y de sal?». Te sigo escuchando hasta que me digas «para».'},
     {id:'despensa-escaner',claves:['despensa','escaner','codigo de barras','codigos de barras','camara de codigos','leer codigo','anadir producto','guardar producto'],
-     respuesta:'En «Despensa» puedes añadir productos a mano o escanear su código de barras con la cámara. Si lo reconoce, te preguntará si lo añade. Si la cámara falla, escribe el número a mano.'},
+     respuesta:'En «Despensa» lo apuntas a mano o me enseñas el código de barras con la cámara. Si lo reconozco, te pregunto si lo guardo. Y si la cámara se pone tonta, escribes el número y listo, también vale.'},
     {id:'foto',claves:['foto','etiqueta','reconocer producto','leer producto','fotografia','sacar una foto'],
-     respuesta:'En «Despensa», haz una foto de la etiqueta con buena luz. Cuchara busca un código en la foto o lee el texto y te propone el producto para que lo corrijas antes de guardar. Si no lo lee, te lo dice y lo añades a mano.'},
+     respuesta:'En «Despensa» hazle una foto a la etiqueta, con buena luz si puede ser. Yo busco el código o leo lo que ponga y te propongo el producto para que lo revises antes de guardar. Si no lo leo bien, te lo digo y lo apuntas tú, sin inventarnos nada.'},
     {id:'nams-premium',claves:['nams','nam','premium','pagar','precio','precios','suscripcion','cuanto cuesta','ilimitado','ilimitados'],
-     respuesta:'Sin registrarte tienes 0 ÑAMs; al registrarte empiezas con 5 ÑAMs. Premium tiene ÑAMs ilimitados, pero todavía no hay botón de pago: «Muy pronto... pero solo con Premium 🤫».'},
+     respuesta:'Si entras sin registrarte, tienes 0 ÑAMs. En cuanto te registras, empiezas con 5 para guardar recetas. Con Premium serían ilimitados, pero ojo, que todavía no se puede pagar: «Muy pronto... pero solo con Premium 🤫».'},
     {id:'guardar',claves:['guardar receta','guardar recetas','guardo una receta','guardo','guardar','mis nam','mi libro','favoritos','favorita','guardarla','guardarlas','guardar una'],
-     respuesta:'Tus recetas guardadas viven en «Mis ÑAM», tu libro personal. Desde Comunidad, dentro de Descubrir, puedes guardar recetas de otras familias con ÑAMs y siempre con el crédito de su creador.'},
+     respuesta:'Lo que guardas se queda en «Mis ÑAM», que es tu libro. Y en Comunidad, dentro de Descubrir, puedes guardarte recetas de otras familias con tus ÑAMs, siempre diciendo de quién son, como debe ser.'},
     {id:'lista-compra',claves:['lista de la compra','compra','que me falta','ingredientes que faltan','supermercado'],
-     respuesta:'La lista de la compra se genera desde Despensa comparando una receta con lo que ya tienes. Los ingredientes «al gusto» cuentan como 1 unidad para que no se te olviden.'},
+     respuesta:'La lista te la monto desde Despensa, mirando qué te falta para la receta. Lo de «al gusto» te lo apunto como 1, para que no se te olvide comprarlo.'},
     {id:'buscar-descubrir',claves:['buscar','buscador','encontrar receta','descubrir','comunidad','de moda','mas guardado','mas comentado','otras familias'],
-     respuesta:'En «Buscar» escribe un plato, ingrediente o creador, sin preocuparte por los acentos. En «Descubrir», Comunidad aparece arriba del todo; después van lo de moda, lo más guardado y lo más comentado.'},
+     respuesta:'En «Buscar» escribe lo que se te ocurra: un plato, un ingrediente, quien lo subió… y pasa de los acentos, que yo me entero igual. En «Descubrir» lo primero que ves es Comunidad, y luego lo que está de moda y lo que más se guarda y se comenta.'},
     {id:'cuenta',claves:['cuenta','registrarme','registro','iniciar sesion','entrar','admin','administradora','administrador','contrasena','perfil'],
-     respuesta:'Tu cuenta está en «Perfil». Sin sesión solo puedes mirar y verás «REGÍSTRATE» para usar Cuchara. La cuenta administradora se reconoce por su correo, tiene Premium y no paga.'},
+     respuesta:'Tu cuenta la tienes en «Perfil». Si no has entrado, solo puedes mirar, y para hablar conmigo te saldrá «REGÍSTRATE». Y tranquila: tu cuenta de administradora se reconoce por tu correo, tienes Premium y no pagas nada.'},
     {id:'receta-actual',claves:['esta receta','que hago con esta','como cocino esta','ingredientes de esta'],
      respuesta:''}
   ];
 
   function responder(pregunta){
     var q=normalizar(pregunta);
-    if(!q)return {texto:'Pregúntame algo de ÑamÑam, por ejemplo: «¿cómo uso el Modo Cocina?»',tutorial:null};
+    if(!q)return {texto:'Venga, pregúntame algo de ÑamÑam, por ejemplo: «¿cómo uso el Modo Cocina?»',tutorial:null};
     var mejor=null,mejorPuntos=0;
     var qPalabras=q.split(' ');
     var qConBordes=' '+q+' ';
@@ -4987,7 +5034,7 @@ html,body{overflow-x:hidden !important;}
     });
     if(!mejor||mejorPuntos<6){
       return {
-        texto:'Eso no lo tengo en mi ayuda integrada y no quiero inventármelo. Puedo ayudarte con Modo Cocina, voz, Despensa, escáner, foto, importar, ÑAMs, Premium, guardar recetas, lista de la compra, Buscar, Descubrir, Comunidad y tu cuenta. También tienes los tutoriales justo debajo.',
+        texto:'Uy, eso no lo sé y no me lo voy a inventar. Pero pregúntame de Modo Cocina, la voz, la Despensa, el escáner, la foto, importar, los ÑAMs, Premium, guardar recetas, la compra, Buscar, Descubrir o tu cuenta, que de eso sí que sé. Y justo debajo tienes los tutoriales, por si te viene mejor verlos.',
         tutorial:null
       };
     }
@@ -5052,14 +5099,14 @@ html,body{overflow-x:hidden !important;}
 
     var saludo=contextoReceta
       ? 'Estás en «'+esc(contextoReceta)+'». Pregúntame por esta receta o por cualquier parte de ÑamÑam.'
-      : 'Pregúntame cómo funciona ÑamÑam. Respondo desde mi ayuda integrada; si algo no lo sé, te lo digo sin inventar.';
+      : 'Pregúntame lo que quieras de ÑamÑam. Y si algo no lo sé, te lo digo tal cual, sin inventarme nada.';
     cont.innerHTML=''
       +'<p class="namnam-cuchara-intro">Soy Cuchara, tu asistente ÑamÑam.</p>'
       +'<p class="namnam-cuchara-sub">'+saludo+'</p>'
       +'<section class="namnam-cuchara-section" aria-labelledby="namnam-cuchara-preguntame">'
       +'<h3 id="namnam-cuchara-preguntame">Pregúntame</h3>'
       +'<div class="namnam-cuchara-chat" id="namnam-cuchara-chat" role="log" aria-live="polite">'
-      +'<div class="namnam-cuchara-msg cuchara">Hola. Puedo ayudarte con Modo Cocina, voz, Despensa, escáner, foto, importar, ÑAMs, Premium, Buscar, Descubrir y Comunidad.</div>'
+      +'<div class="namnam-cuchara-msg cuchara">¡Hola! Soy Cuchara. Pregúntame lo que quieras de la app: Modo Cocina, la voz, la Despensa, el escáner, importar, los ÑAMs… lo que sea.</div>'
       +'</div>'
       +'<div class="namnam-cuchara-chips">'
       +['¿Cómo uso el Modo Cocina?','¿Cómo escaneo un producto?','¿Cómo importo una receta?','¿Qué son los ÑAMs?','¿Dónde está Comunidad?']
@@ -5109,11 +5156,12 @@ html,body{overflow-x:hidden !important;}
       chat.scrollTop=chat.scrollHeight;
       return msg;
     }
-    function preguntar(texto){
+    function preguntar(texto,porVoz){
       texto=String(texto||'').trim(); if(!texto)return;
       anadirMensaje(texto,'usuario');
       var r=responder(texto);
       anadirMensaje(r.texto,'cuchara',r.tutorial);
+      if(porVoz&&window.namnamHablar)window.namnamHablar(r.texto);
       input.value='';
     }
     form.addEventListener('submit',function(e){e.preventDefault();preguntar(input.value);});
@@ -5139,7 +5187,7 @@ html,body{overflow-x:hidden !important;}
           reconocimiento.onresult=function(ev){
             var texto='';
             try{texto=ev.results[ev.resultIndex||0][0].transcript||'';}catch(e){}
-            if(texto){input.value=texto;preguntar(texto);}
+            if(texto){input.value=texto;preguntar(texto,true);}
           };
           reconocimiento.onerror=function(){
             estadoVoz.textContent='No he podido escucharte. Puedes escribirme la pregunta.';
