@@ -3881,7 +3881,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v40'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v41'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -4789,6 +4789,654 @@ html,body{overflow-x:hidden !important;}
   document.addEventListener('DOMContentLoaded',asegurar);
   setTimeout(asegurar,500);
   setTimeout(asegurar,1800);
+})();
+</script>
+
+<style id="namnam-cuchara-ronda9-style">
+/* Ronda 9: Cuchara deja de ser un modal de importar y pasa a ser la
+   pantalla asistente de la app. Ocupa el área de contenido y deja visible
+   la barra inferior para poder cambiar de pestaña. */
+#namnam-cuchara-overlay{inset:0 0 calc(64px + env(safe-area-inset-bottom)) 0 !important;background:#FFF8F0 !important;padding:0 !important;align-items:stretch !important}
+.namnam-cuchara-panel{width:100% !important;max-width:760px !important;height:100% !important;max-height:none !important;margin:0 auto !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;padding:18px 16px 34px !important;background:#FFF8F0 !important}
+.namnam-cuchara-head{position:sticky;top:-18px;z-index:2;background:#FFF8F0;padding:18px 0 10px}
+.namnam-cuchara-intro{font-family:Caveat,Lexend,system-ui,sans-serif;font-size:27px;line-height:1.15;color:#9B2C6B;margin:2px 0 4px}
+.namnam-cuchara-sub{margin:0 0 16px !important}
+.namnam-cuchara-section{background:#fff;border:2px solid #F6D9E8;border-radius:22px;padding:16px;margin:14px 0;box-shadow:0 8px 24px rgba(155,44,107,.07)}
+.namnam-cuchara-section h3{font-family:Baloo,Lexend,system-ui,sans-serif;color:#9B2C6B;font-size:24px;line-height:1.1;margin:0 0 8px}
+.namnam-cuchara-section h4{font-family:Baloo,Lexend,system-ui,sans-serif;color:#1E3A2F;font-size:19px;line-height:1.15;margin:0}
+.namnam-cuchara-chat{display:flex;flex-direction:column;gap:9px;max-height:330px;overflow-y:auto;padding:4px 2px 8px}
+.namnam-cuchara-msg{max-width:88%;border-radius:18px;padding:11px 13px;font-size:15px;line-height:1.45;font-weight:650;overflow-wrap:anywhere}
+.namnam-cuchara-msg.cuchara{align-self:flex-start;background:#FFF2F7;border:1.5px solid #F6D9E8;color:#1E3A2F;border-bottom-left-radius:6px}
+.namnam-cuchara-msg.usuario{align-self:flex-end;background:#9B2C6B;color:#fff;border-bottom-right-radius:6px}
+.namnam-cuchara-msg button{margin-top:9px;border:0;border-radius:999px;background:#A8E6CF;color:#1E3A2F;padding:8px 12px;font:inherit;font-size:13px;font-weight:900;cursor:pointer}
+.namnam-cuchara-chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.namnam-cuchara-chips::-webkit-scrollbar{display:none}
+.namnam-cuchara-chip{flex:none;border:2px solid #F0DCC0;background:#FFF8F0;color:#7A2456;border-radius:999px;padding:8px 11px;font:inherit;font-size:13px;font-weight:850;cursor:pointer}
+.namnam-cuchara-ask{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:12px}
+.namnam-cuchara-ask input{min-width:0;border:2px solid #E8C6D8;border-radius:999px;background:#fff;padding:13px 15px;font:inherit;font-size:16px;outline:none}
+.namnam-cuchara-ask input:focus{border-color:#9B2C6B;box-shadow:0 0 0 3px #F6D9E8}
+.namnam-cuchara-icon-btn{width:50px;height:50px;border-radius:999px;border:2px solid #1E3A2F;background:#A8E6CF;color:#1E3A2F;font-size:21px;font-weight:900;cursor:pointer}
+.namnam-cuchara-icon-btn:disabled{opacity:.38;cursor:not-allowed}
+.namnam-cuchara-send{border:0;border-radius:999px;background:#9B2C6B;color:#fff;padding:0 17px;font:inherit;font-weight:900;cursor:pointer}
+.namnam-cuchara-voice-status{min-height:20px;margin:7px 2px 0 !important;font-size:13px !important}
+.namnam-cuchara-tutorials{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+.namnam-cuchara-tutorial{border:2px solid #F0DCC0;background:#FFF8F0;border-radius:18px;padding:0;overflow:hidden}
+.namnam-cuchara-tutorial summary{list-style:none;cursor:pointer;padding:14px 15px;display:flex;align-items:center;gap:11px}
+.namnam-cuchara-tutorial summary::-webkit-details-marker{display:none}
+.namnam-cuchara-tutorial summary::after{content:'›';margin-left:auto;color:#9B2C6B;font-size:28px;font-weight:900;line-height:1}
+.namnam-cuchara-tutorial[open] summary::after{transform:rotate(90deg)}
+.namnam-cuchara-tutorial-icon{width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;background:#A8E6CF;border:2px solid #1E3A2F;font-size:21px}
+.namnam-cuchara-tutorial small{display:block;color:#496657;font-size:13px;font-weight:700;margin-top:2px;line-height:1.35}
+.namnam-cuchara-tutorial-body{padding:0 16px 16px 68px}
+.namnam-cuchara-tutorial-body ol{margin:4px 0 12px;padding-left:22px;color:#334B40;font-weight:650;line-height:1.55}
+.namnam-cuchara-tutorial-body li{margin:5px 0}
+.namnam-cuchara-video{aspect-ratio:16/9;border:2px dashed #E8C6D8;border-radius:16px;background:#FFF2F7;display:grid;place-items:center;text-align:center;color:#9B2C6B;font-weight:900;padding:16px;box-sizing:border-box}
+.namnam-cuchara-video span{display:block;color:#496657;font-size:13px;font-weight:700;margin-top:4px}
+.namnam-cuchara-import-note{margin-top:0 !important}
+@media(min-width:640px){.namnam-cuchara-tutorials{grid-template-columns:1fr 1fr}.namnam-cuchara-tutorial-body{padding-left:16px}.namnam-cuchara-panel{padding-left:24px !important;padding-right:24px !important}}
+@media(max-width:420px){.namnam-cuchara-ask{grid-template-columns:1fr auto}.namnam-cuchara-send{grid-column:1/-1;min-height:48px}.namnam-cuchara-tutorial-body{padding-left:16px}}
+</style>
+<script id="namnam-cuchara-ronda9">
+(function(){
+  'use strict';
+  var contextoReceta='';
+  var reconocimiento=null;
+
+  function emailSesion(){
+    try{return (localStorage.getItem('namnam_user_email')||localStorage.getItem('namnam_email')||'').trim().toLowerCase();}catch(e){return '';}
+  }
+  function usuarioSesion(){
+    var email=emailSesion(); if(!email)return null;
+    var u={email:email,plan:email==='yanih85@gmail.com'?'Premium':'Gratuito',is_admin:email==='yanih85@gmail.com'};
+    try{
+      var users=JSON.parse(localStorage.getItem('namnam_users')||'[]');
+      for(var i=0;i<users.length;i++){
+        if(String(users[i].email||'').toLowerCase()===email){u=Object.assign(u,users[i]);break;}
+      }
+    }catch(e){}
+    return u;
+  }
+  function esc(t){
+    var d=document.createElement('div');d.textContent=String(t||'');return d.innerHTML;
+  }
+  function normalizar(t){
+    return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+      .replace(/ñ/g,'n').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+  }
+
+  var TUTORIALES=[
+    {id:'modo-cocina',icono:'🍳',titulo:'Modo Cocina',resumen:'Pasos grandes, pantalla completa y temporizadores.',pasos:[
+      'Abre una receta y toca «Modo Cocina».',
+      'Toca la opción de pantalla completa para ver solo la instrucción, grande y sin distracciones.',
+      'Avanza o retrocede con los botones pequeños, o activa la voz y habla con naturalidad.',
+      'Puedes pedir un temporizador diciendo, por ejemplo, «temporizador cinco minutos».']},
+    {id:'voz',icono:'🎙️',titulo:'Voz de Cuchara',resumen:'Habla como en tu cocina, sin comandos raros.',pasos:[
+      'En Modo Cocina toca «ACTIVAR VOZ» y permite el micrófono si el navegador lo pide.',
+      'Di «qué tengo que hacer» para escuchar el paso, «sigue» para avanzar o «vuelve» para retroceder.',
+      'Pregunta cantidades como «¿y de sal?» o «¿cuánto era de huevos?». Si la receta no da cantidad, responderá «al gusto».',
+      'Di «espera» o «gracias» sin cortar la conversación; di «para» cuando quieras detener la escucha.']},
+    {id:'despensa-escaner',icono:'🧺',titulo:'Despensa y escáner',resumen:'Guarda productos y lee códigos de barras.',pasos:[
+      'Entra en «Despensa» y añade productos a mano con su cantidad, o toca la cámara para escanear.',
+      'Permite la cámara y apunta al código de barras del envase.',
+      'Si encuentra el producto, Cuchara te preguntará si lo añade a tu despensa.',
+      'Si la cámara falla, escribe el número del código a mano: también funciona.']},
+    {id:'foto',icono:'📷',titulo:'Foto de un producto',resumen:'Lee la etiqueta y corrige la propuesta.',pasos:[
+      'En «Despensa», usa la cámara de foto y encuadra la etiqueta con buena luz.',
+      'Cuchara busca primero un código de barras en la foto y, si no lo hay, lee el texto de la etiqueta.',
+      'Revisa y corrige el producto propuesto antes de guardarlo.',
+      'Si no puede leerlo con seguridad, te lo dirá y podrás añadirlo a mano. No inventa productos.']},
+    {id:'importar',icono:'🥄',titulo:'Importar una receta',resumen:'Pega un enlace de TikTok, Instagram, Facebook o YouTube.',pasos:[
+      'Entra en Cuchara y baja hasta «Importar receta por enlace».',
+      'Pega el enlace completo y toca «Importar con Cuchara».',
+      'Ahora mismo la función de importación todavía no está disponible, así que no extrae la receta ni guarda nada falso.',
+      'Cuando esté lista, podrás revisar la receta importada antes de guardarla y se mantendrá el crédito de su creador.']},
+    {id:'nams-premium',icono:'✨',titulo:'ÑAMs y Premium',resumen:'Qué puedes guardar y qué incluye Premium.',pasos:[
+      'Sin registrarte eres visitante y tienes 0 ÑAMs.',
+      'Al registrarte empiezas con 5 ÑAMs para guardar recetas.',
+      'Premium tiene ÑAMs ilimitados. Todavía no hay botón de pago: verás «Muy pronto... pero solo con Premium 🤫».',
+      'La cuenta administradora se reconoce por su correo y no paga Premium.']},
+    {id:'buscar-descubrir',icono:'🔎',titulo:'Buscar y Descubrir',resumen:'Encuentra recetas y mira Comunidad.',pasos:[
+      'Usa «Buscar» escribiendo un plato, ingrediente o creador; no hace falta poner acentos.',
+      'En «Descubrir» verás primero Comunidad, con recetas de otras familias y su crédito.',
+      'Después encontrarás lo que está de moda, lo más guardado y lo más comentado.',
+      'Tu libro personal sigue aparte, en «Mis ÑAM».']}
+  ];
+
+  var AYUDA=[
+    {id:'importar',claves:['importar','importa','importo','importar una receta','importo una receta','enlace','link','tiktok','instagram','facebook','youtube','traer una receta','pegar una receta','subir una receta'],
+     respuesta:'Para importar, baja en esta pantalla hasta «Importar receta por enlace», pega el enlace completo y toca «Importar con Cuchara». Te lo digo claro: la función de importación todavía no está disponible, así que hoy no extrae la receta ni guarda nada falso.'},
+    {id:'modo-cocina',claves:['modo cocina','pantalla completa','cocinar paso','paso a paso','temporizador','temporizadores','cuenta atras'],
+     respuesta:'Abre una receta, toca «Modo Cocina» y después pantalla completa. Verás solo la instrucción grande. Puedes avanzar con los botones, pedir «temporizador cinco minutos» o activar la voz.'},
+    {id:'voz',claves:['voz','microfono','micro','hablar','escucha','comandos','que puedo decir','no me entiende','no entiende'],
+     respuesta:'En Modo Cocina toca «ACTIVAR VOZ». Habla con naturalidad: «qué tengo que hacer», «sigue», «vuelve», «otra vez», «espera» o «¿y de sal?». Sigue escuchando hasta que digas «para».'},
+    {id:'despensa-escaner',claves:['despensa','escaner','codigo de barras','codigos de barras','camara de codigos','leer codigo','anadir producto','guardar producto'],
+     respuesta:'En «Despensa» puedes añadir productos a mano o escanear su código de barras con la cámara. Si lo reconoce, te preguntará si lo añade. Si la cámara falla, escribe el número a mano.'},
+    {id:'foto',claves:['foto','etiqueta','reconocer producto','leer producto','fotografia','sacar una foto'],
+     respuesta:'En «Despensa», haz una foto de la etiqueta con buena luz. Cuchara busca un código en la foto o lee el texto y te propone el producto para que lo corrijas antes de guardar. Si no lo lee, te lo dice y lo añades a mano.'},
+    {id:'nams-premium',claves:['nams','nam','premium','pagar','precio','precios','suscripcion','cuanto cuesta','ilimitado','ilimitados'],
+     respuesta:'Sin registrarte tienes 0 ÑAMs; al registrarte empiezas con 5 ÑAMs. Premium tiene ÑAMs ilimitados, pero todavía no hay botón de pago: «Muy pronto... pero solo con Premium 🤫».'},
+    {id:'guardar',claves:['guardar receta','guardar recetas','guardo una receta','guardo','guardar','mis nam','mi libro','favoritos','favorita','guardarla','guardarlas','guardar una'],
+     respuesta:'Tus recetas guardadas viven en «Mis ÑAM», tu libro personal. Desde Comunidad, dentro de Descubrir, puedes guardar recetas de otras familias con ÑAMs y siempre con el crédito de su creador.'},
+    {id:'lista-compra',claves:['lista de la compra','compra','que me falta','ingredientes que faltan','supermercado'],
+     respuesta:'La lista de la compra se genera desde Despensa comparando una receta con lo que ya tienes. Los ingredientes «al gusto» cuentan como 1 unidad para que no se te olviden.'},
+    {id:'buscar-descubrir',claves:['buscar','buscador','encontrar receta','descubrir','comunidad','de moda','mas guardado','mas comentado','otras familias'],
+     respuesta:'En «Buscar» escribe un plato, ingrediente o creador, sin preocuparte por los acentos. En «Descubrir», Comunidad aparece arriba del todo; después van lo de moda, lo más guardado y lo más comentado.'},
+    {id:'cuenta',claves:['cuenta','registrarme','registro','iniciar sesion','entrar','admin','administradora','administrador','contrasena','perfil'],
+     respuesta:'Tu cuenta está en «Perfil». Sin sesión solo puedes mirar y verás «REGÍSTRATE» para usar Cuchara. La cuenta administradora se reconoce por su correo, tiene Premium y no paga.'},
+    {id:'receta-actual',claves:['esta receta','que hago con esta','como cocino esta','ingredientes de esta'],
+     respuesta:''}
+  ];
+
+  function responder(pregunta){
+    var q=normalizar(pregunta);
+    if(!q)return {texto:'Pregúntame algo de ÑamÑam, por ejemplo: «¿cómo uso el Modo Cocina?»',tutorial:null};
+    var mejor=null,mejorPuntos=0;
+    var qPalabras=q.split(' ');
+    var qConBordes=' '+q+' ';
+    AYUDA.forEach(function(item){
+      var puntos=0;
+      var palabrasContadas={};
+      item.claves.forEach(function(clave){
+        var c=normalizar(clave);
+        if(q===c)puntos+=100;
+        else if(qConBordes.indexOf(' '+c+' ')>=0)puntos+=20+c.length;
+        else{
+          c.split(' ').forEach(function(palabra){
+            if(palabra.length>3&&qPalabras.indexOf(palabra)>=0&&!palabrasContadas[palabra]){
+              palabrasContadas[palabra]=1;
+              puntos+=3;
+            }
+          });
+        }
+      });
+      if(puntos>mejorPuntos){mejor=item;mejorPuntos=puntos;}
+    });
+    if(!mejor||mejorPuntos<6){
+      return {
+        texto:'Eso no lo tengo en mi ayuda integrada y no quiero inventármelo. Puedo ayudarte con Modo Cocina, voz, Despensa, escáner, foto, importar, ÑAMs, Premium, guardar recetas, lista de la compra, Buscar, Descubrir, Comunidad y tu cuenta. También tienes los tutoriales justo debajo.',
+        tutorial:null
+      };
+    }
+    if(mejor.id==='receta-actual'){
+      return {
+        texto:contextoReceta
+          ? 'Estás en «'+contextoReceta+'». Para cocinarla, cierra Cuchara y toca «Modo Cocina»: verás cada paso grande y podrás preguntar cantidades por voz. Si buscas otra receta, pégame su enlace en la opción de importar de esta pantalla.'
+          : 'Abre la receta que quieras cocinar y toca «Modo Cocina». Verás cada paso grande, podrás usar temporizadores y preguntar cantidades por voz.',
+        tutorial:'modo-cocina'
+      };
+    }
+    var tutorial=TUTORIALES.some(function(t){return t.id===mejor.id;})?mejor.id:null;
+    return {texto:mejor.respuesta,tutorial:tutorial};
+  }
+
+  function asegurarOverlay(){
+    var ov=document.getElementById('namnam-cuchara-overlay');
+    if(ov)return ov;
+    // Si la ronda 8 aún no ha creado su overlay, abrirlo una vez lo crea;
+    // después esta ronda pinta encima la pantalla asistente.
+    if(window.abrirCuchara)window.abrirCuchara();
+    return document.getElementById('namnam-cuchara-overlay');
+  }
+
+  function pintarTutoriales(){
+    return TUTORIALES.map(function(t){
+      return '<details class="namnam-cuchara-tutorial" id="namnam-tutorial-'+t.id+'" data-tutorial="'+t.id+'">'
+        +'<summary><span class="namnam-cuchara-tutorial-icon" aria-hidden="true">'+t.icono+'</span>'
+        +'<span><h4>'+esc(t.titulo)+'</h4><small>'+esc(t.resumen)+'</small></span></summary>'
+        +'<div class="namnam-cuchara-tutorial-body"><ol>'
+        +t.pasos.map(function(p){return '<li>'+esc(p)+'</li>';}).join('')
+        +'</ol><div class="namnam-cuchara-video" data-video-tutorial="'+t.id+'" data-video-src="">'
+        +'<div>▶ Vídeo tutorial<span>Espacio preparado; el vídeo llegará aquí.</span></div></div></div></details>';
+    }).join('');
+  }
+
+  function pintarAsistente(){
+    var ov=asegurarOverlay(); if(!ov)return;
+    var cont=ov.querySelector('#namnam-cuchara-contenido'); if(!cont)return;
+    var user=usuarioSesion();
+    if(!user){
+      cont.innerHTML='<p class="namnam-cuchara-intro">Soy Cuchara, tu asistente ÑamÑam.</p>'
+        +'<p class="namnam-cuchara-sub">Pregúntame cómo funciona la app y mira los tutoriales.</p>'
+        +'<section class="namnam-cuchara-section"><h3>REGÍSTRATE</h3>'
+        +'<p>Las visitas pueden mirar recetas. Para preguntarme, ver los tutoriales e importar con Cuchara, entra con tu cuenta o regístrate.</p>'
+        +'<div class="namnam-cuchara-actions"><button type="button" class="namnam-cuchara-btn" id="namnam-cuchara-registrarme">REGÍSTRATE</button></div></section>';
+      cont.querySelector('#namnam-cuchara-registrarme').addEventListener('click',function(){
+        cerrarAsistente();
+        var perfil=[].slice.call(document.querySelectorAll('nav button')).find(function(b){
+          return (b.getAttribute('aria-label')||b.textContent||'').trim()==='Perfil';
+        });
+        if(perfil)perfil.click();
+        setTimeout(function(){
+          var reg=[].slice.call(document.querySelectorAll('button')).find(function(b){
+            return /^(Registrarme|REGÍSTRATE)$/i.test((b.textContent||'').trim());
+          });
+          if(reg)reg.click();
+        },700);
+      });
+      return;
+    }
+
+    var saludo=contextoReceta
+      ? 'Estás en «'+esc(contextoReceta)+'». Pregúntame por esta receta o por cualquier parte de ÑamÑam.'
+      : 'Pregúntame cómo funciona ÑamÑam. Respondo desde mi ayuda integrada; si algo no lo sé, te lo digo sin inventar.';
+    cont.innerHTML=''
+      +'<p class="namnam-cuchara-intro">Soy Cuchara, tu asistente ÑamÑam.</p>'
+      +'<p class="namnam-cuchara-sub">'+saludo+'</p>'
+      +'<section class="namnam-cuchara-section" aria-labelledby="namnam-cuchara-preguntame">'
+      +'<h3 id="namnam-cuchara-preguntame">Pregúntame</h3>'
+      +'<div class="namnam-cuchara-chat" id="namnam-cuchara-chat" role="log" aria-live="polite">'
+      +'<div class="namnam-cuchara-msg cuchara">Hola. Puedo ayudarte con Modo Cocina, voz, Despensa, escáner, foto, importar, ÑAMs, Premium, Buscar, Descubrir y Comunidad.</div>'
+      +'</div>'
+      +'<div class="namnam-cuchara-chips">'
+      +['¿Cómo uso el Modo Cocina?','¿Cómo escaneo un producto?','¿Cómo importo una receta?','¿Qué son los ÑAMs?','¿Dónde está Comunidad?']
+        .map(function(q){return '<button type="button" class="namnam-cuchara-chip" data-pregunta="'+esc(q)+'">'+esc(q)+'</button>';}).join('')
+      +'</div>'
+      +'<form class="namnam-cuchara-ask" id="namnam-cuchara-form">'
+      +'<label class="sr-only" for="namnam-cuchara-pregunta">Pregunta para Cuchara</label>'
+      +'<input id="namnam-cuchara-pregunta" type="text" autocomplete="off" placeholder="Pregúntame algo de ÑamÑam…">'
+      +'<button type="button" class="namnam-cuchara-icon-btn" id="namnam-cuchara-micro" aria-label="Preguntar por voz" title="Preguntar por voz">🎙️</button>'
+      +'<button type="submit" class="namnam-cuchara-send" id="namnam-cuchara-enviar">Preguntar</button>'
+      +'</form><p class="namnam-cuchara-voice-status" id="namnam-cuchara-voz-estado" role="status"></p>'
+      +'</section>'
+      +'<section class="namnam-cuchara-section" aria-labelledby="namnam-cuchara-importar-titulo">'
+      +'<h3 id="namnam-cuchara-importar-titulo">Importar receta por enlace</h3>'
+      +'<p class="namnam-cuchara-import-note">Pega un enlace de TikTok, Instagram, Facebook o YouTube. La importación todavía no está disponible: si lo intentas, te lo diré y no guardaré nada falso.</p>'
+      +'<label for="namnam-cuchara-url" style="display:block;font-weight:900;margin:0 0 7px;color:#9B2C6B">Enlace de la receta</label>'
+      +'<input class="namnam-cuchara-input" id="namnam-cuchara-url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Pega aquí el enlace…">'
+      +'<div class="namnam-cuchara-actions"><button type="button" class="namnam-cuchara-btn secundario" id="namnam-cuchara-pegar">Pegar enlace</button>'
+      +'<button type="button" class="namnam-cuchara-btn" id="namnam-cuchara-importar">Importar con Cuchara</button></div>'
+      +'<div class="namnam-cuchara-result" id="namnam-cuchara-resultado" role="status"></div>'
+      +'</section>'
+      +'<section class="namnam-cuchara-section" aria-labelledby="namnam-cuchara-tutoriales-titulo">'
+      +'<h3 id="namnam-cuchara-tutoriales-titulo">Tutoriales de la app</h3>'
+      +'<p>Toca un tema y te lo explico paso a paso. Cada tutorial tiene su espacio preparado para el vídeo.</p>'
+      +'<div class="namnam-cuchara-tutorials">'+pintarTutoriales()+'</div>'
+      +'</section>';
+
+    var chat=cont.querySelector('#namnam-cuchara-chat');
+    var form=cont.querySelector('#namnam-cuchara-form');
+    var input=cont.querySelector('#namnam-cuchara-pregunta');
+    var micro=cont.querySelector('#namnam-cuchara-micro');
+    var estadoVoz=cont.querySelector('#namnam-cuchara-voz-estado');
+
+    function anadirMensaje(texto,quien,tutorial){
+      var msg=document.createElement('div');
+      msg.className='namnam-cuchara-msg '+quien;
+      msg.textContent=texto;
+      if(tutorial){
+        var btn=document.createElement('button');
+        btn.type='button';btn.textContent='Ver tutorial';
+        btn.setAttribute('data-abrir-tutorial',tutorial);
+        btn.addEventListener('click',function(){abrirTutorial(tutorial);});
+        msg.appendChild(document.createElement('br'));
+        msg.appendChild(btn);
+      }
+      chat.appendChild(msg);
+      chat.scrollTop=chat.scrollHeight;
+      return msg;
+    }
+    function preguntar(texto){
+      texto=String(texto||'').trim(); if(!texto)return;
+      anadirMensaje(texto,'usuario');
+      var r=responder(texto);
+      anadirMensaje(r.texto,'cuchara',r.tutorial);
+      input.value='';
+    }
+    form.addEventListener('submit',function(e){e.preventDefault();preguntar(input.value);});
+    cont.querySelectorAll('[data-pregunta]').forEach(function(chip){
+      chip.addEventListener('click',function(){preguntar(chip.getAttribute('data-pregunta'));});
+    });
+
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){
+      micro.disabled=true;
+      micro.title='Este navegador no permite preguntar por voz; escribe tu pregunta';
+      estadoVoz.textContent='En este navegador puedes preguntarme escribiendo.';
+    }else{
+      micro.addEventListener('click',function(){
+        try{
+          if(reconocimiento){reconocimiento.stop();return;}
+          reconocimiento=new SR();
+          reconocimiento.lang='es-ES';
+          reconocimiento.interimResults=false;
+          reconocimiento.maxAlternatives=1;
+          estadoVoz.textContent='Te escucho…';
+          micro.setAttribute('aria-label','Detener micrófono');
+          reconocimiento.onresult=function(ev){
+            var texto='';
+            try{texto=ev.results[ev.resultIndex||0][0].transcript||'';}catch(e){}
+            if(texto){input.value=texto;preguntar(texto);}
+          };
+          reconocimiento.onerror=function(){
+            estadoVoz.textContent='No he podido escucharte. Puedes escribirme la pregunta.';
+          };
+          reconocimiento.onend=function(){
+            reconocimiento=null;
+            micro.setAttribute('aria-label','Preguntar por voz');
+            if(estadoVoz.textContent==='Te escucho…')estadoVoz.textContent='';
+          };
+          reconocimiento.start();
+        }catch(e){
+          reconocimiento=null;
+          estadoVoz.textContent='No he podido abrir el micrófono. Puedes escribirme la pregunta.';
+        }
+      });
+    }
+
+    var urlInput=cont.querySelector('#namnam-cuchara-url');
+    var resultado=cont.querySelector('#namnam-cuchara-resultado');
+    function importar(){
+      if(window.namnamImportarConCuchara)window.namnamImportarConCuchara(urlInput.value,resultado);
+    }
+    cont.querySelector('#namnam-cuchara-importar').addEventListener('click',importar);
+    urlInput.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){e.preventDefault();importar();}
+    });
+    cont.querySelector('#namnam-cuchara-pegar').addEventListener('click',function(){
+      function manual(){
+        urlInput.focus();
+        resultado.style.display='block';
+        resultado.textContent='Mantén pulsado el recuadro y elige Pegar.';
+      }
+      if(navigator.clipboard&&navigator.clipboard.readText){
+        navigator.clipboard.readText().then(function(t){
+          if(t){
+            urlInput.value=t.trim();urlInput.focus();
+            resultado.style.display='block';
+            resultado.textContent='Enlace pegado. Toca «Importar con Cuchara».';
+          }else manual();
+        }).catch(manual);
+      }else manual();
+    });
+  }
+
+  function abrirTutorial(id){
+    var det=document.getElementById('namnam-tutorial-'+id);
+    if(!det)return;
+    det.open=true;
+    det.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+
+  function abrirAsistente(receta){
+    contextoReceta=String(receta||'').trim();
+    var ov=asegurarOverlay(); if(!ov)return;
+    pintarAsistente();
+    ov.classList.add('abierto');
+    ov.setAttribute('aria-label','Cuchara, asistente de ÑamÑam');
+    var panel=ov.querySelector('.namnam-cuchara-panel');
+    if(panel)panel.scrollTop=0;
+    var tab=document.getElementById('namnam-tab-cuchara');
+    if(tab){tab.setAttribute('aria-current','page');tab.style.color='#9B2C6B';}
+  }
+  function cerrarAsistente(){
+    if(reconocimiento){try{reconocimiento.stop();}catch(e){}reconocimiento=null;}
+    if(window.cerrarCuchara)window.cerrarCuchara();
+  }
+  window.abrirCucharaAsistente=abrirAsistente;
+  window.namnamCucharaResponder=responder;
+
+  // La pestaña y el botón de cada receta abren la pantalla asistente.
+  // Captura antes que los listeners antiguos del modal de importar.
+  document.addEventListener('click',function(e){
+    var objetivo=e.target&&e.target.closest
+      ? e.target.closest('#namnam-tab-cuchara,.namnam-cuchara-detalle,#namnam-allmy-go')
+      : null;
+    if(!objetivo)return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    abrirAsistente(objetivo.dataset?objetivo.dataset.receta:'');
+  },true);
+
+  function actualizarEntradas(){
+    document.querySelectorAll('.namnam-cuchara-detalle').forEach(function(btn){
+      btn.setAttribute('aria-label','Cuchara, asistente de ÑamÑam');
+      var sub=btn.querySelector('span span');
+      if(sub&&sub.textContent!=='Pregúntame o mira los tutoriales'){
+        sub.textContent='Pregúntame o mira los tutoriales';
+      }
+    });
+    var card=document.getElementById('namnam-allmy-card');
+    if(card&&!card.dataset.ronda9){
+      card.dataset.ronda9='1';
+      var h=card.querySelector('h3');
+      var p=card.querySelector('p');
+      var input=card.querySelector('#namnam-allmy-url');
+      var btn=card.querySelector('#namnam-allmy-go');
+      var res=card.querySelector('#namnam-allmy-res');
+      if(h)h.textContent='CUCHARA · Tu asistente ÑamÑam';
+      if(p)p.textContent='Pregúntame cómo funciona la app, mira los tutoriales o importa una receta por enlace.';
+      if(input)input.style.display='none';
+      if(res)res.style.display='none';
+      if(btn)btn.textContent='Abrir Cuchara';
+    }
+  }
+  setInterval(actualizarEntradas,900);
+  document.addEventListener('DOMContentLoaded',actualizarEntradas);
+  setTimeout(actualizarEntradas,500);
+  setTimeout(actualizarEntradas,1800);
+})();
+</script>
+<style id="namnam-cuchara-personaje-style">
+/* Personaje Cuchara: SVG ligero, solo transform/opacity. NO aparece por
+   defecto: solo se presenta dentro de su pantalla tras tocar su botón.
+   Después puede acompañar flotando en una esquina, apartarse arrastrando
+   y ocultarse; nunca en Modo Cocina pantalla completa ni con la cámara. */
+#namnam-cuchara-personaje-wrap{display:none;position:fixed;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));width:74px;height:94px;z-index:9990;font-family:Lexend,system-ui,sans-serif;animation:namnam-cuchara-paseo 14s ease-in-out infinite;will-change:transform}
+#namnam-cuchara-personaje{position:absolute;left:4px;bottom:0;width:66px;height:88px;border:0;background:transparent;padding:0;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 8px 10px rgba(74,25,66,.25))}
+#namnam-cuchara-personaje:focus-visible{outline:3px solid #9B2C6B;outline-offset:2px;border-radius:24px}
+#namnam-cuchara-personaje-wrap.llamada-visible{display:block}
+#namnam-cuchara-personaje svg,.namnam-cuchara-presentadora svg{width:100%;height:100%;overflow:visible;animation:namnam-cuchara-flota 3.2s ease-in-out infinite;transform-origin:50% 72%}
+.namnam-cuchara-svg .ojo{transform-box:fill-box;transform-origin:center;animation:namnam-cuchara-parpadeo 4.8s ease-in-out infinite}
+.namnam-cuchara-svg .pupilas{animation:namnam-cuchara-mirada 7s ease-in-out infinite}
+.namnam-cuchara-svg .brazo-der{transform-box:fill-box;transform-origin:12% 18%;animation:namnam-cuchara-saluda 5.6s ease-in-out infinite}
+.namnam-cuchara-svg .sombra{transform-box:fill-box;transform-origin:center;animation:namnam-cuchara-sombra 3.2s ease-in-out infinite}
+#namnam-cuchara-personaje-wrap.reaccion #namnam-cuchara-personaje svg{animation:namnam-cuchara-salto .62s cubic-bezier(.2,.9,.3,1.35) 1}
+#namnam-cuchara-personaje-wrap.reaccion .ojo-der{animation:namnam-cuchara-guino .62s ease-in-out 1}
+#namnam-cuchara-personaje-ocultar{position:absolute;top:0;right:0;width:25px;height:25px;border-radius:999px;border:2px solid #4A1942;background:#FFF8F0;color:#9B2C6B;font-size:16px;line-height:1;font-weight:900;cursor:pointer;padding:0;box-shadow:0 3px 8px rgba(74,25,66,.2)}
+.namnam-cuchara-presentadora{display:flex;align-items:center;gap:12px;margin:2px 0 14px}
+.namnam-cuchara-presentadora-personaje{width:88px;height:110px;flex:none;border:0;background:transparent;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 8px 10px rgba(74,25,66,.22))}
+.namnam-cuchara-presentadora-personaje:focus-visible{outline:3px solid #9B2C6B;outline-offset:2px;border-radius:24px}
+.namnam-cuchara-bocadillo{position:relative;flex:1;background:#fff;border:2px solid #F6D9E8;border-radius:20px;padding:13px 15px;box-shadow:0 8px 22px rgba(155,44,107,.08)}
+.namnam-cuchara-bocadillo:before{content:'';position:absolute;left:-9px;top:42px;width:14px;height:14px;background:#fff;border-left:2px solid #F6D9E8;border-bottom:2px solid #F6D9E8;transform:rotate(45deg)}
+.namnam-cuchara-bocadillo .namnam-cuchara-intro{margin:0 0 4px}
+.namnam-cuchara-bocadillo .namnam-cuchara-sub{margin:0 !important}
+.namnam-cuchara-presentadora.reaccion svg{animation:namnam-cuchara-salto .62s cubic-bezier(.2,.9,.3,1.35) 1}
+.namnam-cuchara-presentadora.reaccion .ojo-der{animation:namnam-cuchara-guino .62s ease-in-out 1}
+@keyframes namnam-cuchara-paseo{0%,100%{transform:translate3d(0,0,0)}28%{transform:translate3d(-22px,-4px,0)}52%{transform:translate3d(-46px,1px,0)}76%{transform:translate3d(-18px,-7px,0)}}
+@keyframes namnam-cuchara-flota{0%,100%{transform:translate3d(0,0,0) rotate(-3deg)}50%{transform:translate3d(0,-7px,0) rotate(3deg)}}
+@keyframes namnam-cuchara-parpadeo{0%,91%,100%{transform:scaleY(1)}94%{transform:scaleY(.08)}97%{transform:scaleY(1)}}
+@keyframes namnam-cuchara-mirada{0%,100%{transform:translate(0,0)}30%{transform:translate(1.8px,.4px)}62%{transform:translate(-1.8px,.2px)}}
+@keyframes namnam-cuchara-saluda{0%,72%,100%{transform:rotate(0deg)}79%{transform:rotate(-18deg)}86%{transform:rotate(8deg)}93%{transform:rotate(-12deg)}}
+@keyframes namnam-cuchara-sombra{0%,100%{transform:scaleX(1);opacity:.24}50%{transform:scaleX(.78);opacity:.15}}
+@keyframes namnam-cuchara-salto{0%{transform:translate3d(0,0,0) rotate(0deg) scale(1)}38%{transform:translate3d(0,-17px,0) rotate(-6deg) scale(1.06)}68%{transform:translate3d(0,2px,0) rotate(4deg) scale(.97)}100%{transform:translate3d(0,0,0) rotate(0deg) scale(1)}}
+@keyframes namnam-cuchara-guino{0%,100%{transform:scaleY(1)}35%,65%{transform:scaleY(.08)}}
+@media (prefers-reduced-motion:reduce){
+  #namnam-cuchara-personaje-wrap,#namnam-cuchara-personaje svg,.namnam-cuchara-presentadora svg,.namnam-cuchara-svg .ojo,.namnam-cuchara-svg .pupilas,.namnam-cuchara-svg .brazo-der,.namnam-cuchara-svg .sombra{animation:none !important}
+}
+</style>
+<script id="namnam-cuchara-personaje-script">
+(function(){
+  'use strict';
+  var llamada=false;
+  var ocultoPorUsuario=false;
+  var arrastrando=false;
+  var arrastro=false;
+  var inicioX=0,inicioY=0,baseX=0,baseY=0;
+  var abriendo=false;
+
+  var SVG=''
+    +'<svg class="namnam-cuchara-svg" viewBox="0 0 120 150" role="img" aria-label="Cuchara, asistente de ÑamÑam">'
+    +'<defs>'
+    +'<radialGradient id="namnam-cuchara-cuenco" cx="34%" cy="24%" r="82%">'
+    +'<stop offset="0%" stop-color="#EFFFF7"/><stop offset="38%" stop-color="#A8E6CF"/>'
+    +'<stop offset="76%" stop-color="#55C99B"/><stop offset="100%" stop-color="#23936E"/></radialGradient>'
+    +'<linearGradient id="namnam-cuchara-mango" x1="0" y1="0" x2="1" y2="1">'
+    +'<stop offset="0%" stop-color="#FFF0A6"/><stop offset="48%" stop-color="#FFD66B"/>'
+    +'<stop offset="100%" stop-color="#F29B38"/></linearGradient>'
+    +'<radialGradient id="namnam-cuchara-mejilla" cx="50%" cy="50%" r="50%">'
+    +'<stop offset="0%" stop-color="#FF9FC6" stop-opacity=".95"/>'
+    +'<stop offset="100%" stop-color="#FF9FC6" stop-opacity="0"/></radialGradient>'
+    +'</defs>'
+    +'<ellipse class="sombra" cx="60" cy="142" rx="31" ry="7" fill="#4A1942"/>'
+    +'<path d="M57 82 C66 101 76 119 88 134 C93 140 84 148 77 143 C63 132 51 112 45 92 Z" fill="url(#namnam-cuchara-mango)" stroke="#4A1942" stroke-width="4" stroke-linejoin="round"/>'
+    +'<path d="M58 91 C65 105 73 119 82 131" fill="none" stroke="#FFF7C2" stroke-width="5" stroke-linecap="round" opacity=".75"/>'
+    +'<path class="brazo-izq" d="M27 72 C13 78 8 90 13 99" fill="none" stroke="#4A1942" stroke-width="7" stroke-linecap="round"/>'
+    +'<circle cx="14" cy="101" r="7" fill="#FFD66B" stroke="#4A1942" stroke-width="3"/>'
+    +'<g class="brazo-der"><path d="M82 66 C96 58 103 47 101 36" fill="none" stroke="#4A1942" stroke-width="7" stroke-linecap="round"/>'
+    +'<circle cx="101" cy="34" r="8" fill="#FFD66B" stroke="#4A1942" stroke-width="3"/></g>'
+    +'<ellipse cx="54" cy="51" rx="39" ry="46" transform="rotate(-15 54 51)" fill="url(#namnam-cuchara-cuenco)" stroke="#4A1942" stroke-width="4"/>'
+    +'<ellipse cx="53" cy="49" rx="29" ry="36" transform="rotate(-15 53 49)" fill="#DFFBF0" opacity=".62"/>'
+    +'<ellipse cx="39" cy="27" rx="13" ry="22" transform="rotate(-24 39 27)" fill="#FFFFFF" opacity=".72"/>'
+    +'<path d="M35 13 L43 2 L52 12 L61 1 L67 15 C57 20 45 20 35 13 Z" fill="#E754A8" stroke="#4A1942" stroke-width="3" stroke-linejoin="round"/>'
+    +'<circle cx="43" cy="3" r="4" fill="#FFD66B" stroke="#4A1942" stroke-width="2"/>'
+    +'<circle cx="61" cy="2" r="4" fill="#FFD66B" stroke="#4A1942" stroke-width="2"/>'
+    +'<g class="pupilas">'
+    +'<g class="ojo ojo-izq"><ellipse cx="42" cy="50" rx="7" ry="9" fill="#FFFFFF" stroke="#4A1942" stroke-width="2.5"/>'
+    +'<circle cx="43" cy="52" r="3.6" fill="#25122B"/><circle cx="44.4" cy="50.4" r="1.2" fill="#FFFFFF"/></g>'
+    +'<g class="ojo ojo-der"><ellipse cx="66" cy="46" rx="7" ry="9" fill="#FFFFFF" stroke="#4A1942" stroke-width="2.5"/>'
+    +'<circle cx="67" cy="48" r="3.6" fill="#25122B"/><circle cx="68.4" cy="46.4" r="1.2" fill="#FFFFFF"/></g>'
+    +'</g>'
+    +'<ellipse cx="33" cy="66" rx="10" ry="7" fill="url(#namnam-cuchara-mejilla)"/>'
+    +'<ellipse cx="74" cy="61" rx="10" ry="7" fill="url(#namnam-cuchara-mejilla)"/>'
+    +'<path d="M45 67 C51 75 61 75 68 65" fill="none" stroke="#4A1942" stroke-width="4" stroke-linecap="round"/>'
+    +'<path d="M52 72 C56 76 62 75 65 70 C61 79 54 79 52 72 Z" fill="#E754A8"/>'
+    +'</svg>';
+
+  function visible(el){
+    if(!el)return false;
+    var r=el.getBoundingClientRect();
+    var cs=getComputedStyle(el);
+    return r.width>0&&r.height>0&&cs.display!=='none'&&cs.visibility!=='hidden'&&cs.opacity!=='0';
+  }
+  function contextoOculto(){
+    var overlay=document.getElementById('namnam-cuchara-overlay');
+    if(overlay&&overlay.classList.contains('abierto'))return true;
+    if(document.querySelector('[data-namnam-cocina="fullscreen"]'))return true;
+    if(document.fullscreenElement)return true;
+    var escaner=document.getElementById('namnam-escaner');
+    if(visible(escaner))return true;
+    var videos=document.querySelectorAll('video');
+    for(var i=0;i<videos.length;i++){
+      // La cámara de escáner/foto usa MediaStream; un vídeo de receta no.
+      if(videos[i].srcObject&&visible(videos[i]))return true;
+    }
+    return false;
+  }
+
+  function crear(){
+    if(document.getElementById('namnam-cuchara-personaje-wrap'))return;
+    var wrap=document.createElement('div');
+    wrap.id='namnam-cuchara-personaje-wrap';
+    wrap.innerHTML='<button type="button" id="namnam-cuchara-personaje" aria-label="Abrir Cuchara, asistente de ÑamÑam" title="Cuchara">'+SVG+'</button>'
+      +'<button type="button" id="namnam-cuchara-personaje-ocultar" aria-label="Ocultar a Cuchara" title="Ocultar a Cuchara">×</button>';
+    document.body.appendChild(wrap);
+
+    var personaje=wrap.querySelector('#namnam-cuchara-personaje');
+    personaje.addEventListener('pointerdown',function(e){
+      arrastrando=true;arrastro=false;
+      inicioX=e.clientX;inicioY=e.clientY;
+      var r=wrap.getBoundingClientRect();baseX=r.left;baseY=r.top;
+      try{personaje.setPointerCapture(e.pointerId);}catch(err){}
+    });
+    personaje.addEventListener('pointermove',function(e){
+      if(!arrastrando)return;
+      var dx=e.clientX-inicioX,dy=e.clientY-inicioY;
+      if(!arrastro&&Math.hypot(dx,dy)<7)return;
+      arrastro=true;
+      wrap.style.animation='none';
+      wrap.style.right='auto';wrap.style.bottom='auto';
+      var maxX=Math.max(4,innerWidth-wrap.offsetWidth-4);
+      var maxY=Math.max(4,innerHeight-72-wrap.offsetHeight);
+      wrap.style.left=Math.min(maxX,Math.max(4,baseX+dx))+'px';
+      wrap.style.top=Math.min(maxY,Math.max(4,baseY+dy))+'px';
+    });
+    function terminarArrastre(){
+      arrastrando=false;
+      setTimeout(function(){arrastro=false;},80);
+    }
+    personaje.addEventListener('pointerup',terminarArrastre);
+    personaje.addEventListener('pointercancel',terminarArrastre);
+    window.addEventListener('pointerup',terminarArrastre);
+    window.addEventListener('pointercancel',terminarArrastre);
+    personaje.addEventListener('click',function(){
+      if(arrastro||abriendo)return;
+      abriendo=true;
+      wrap.classList.remove('reaccion');
+      void wrap.offsetWidth;
+      wrap.classList.add('reaccion');
+      var reducir=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setTimeout(function(){
+        abriendo=false;
+        wrap.classList.remove('reaccion');
+        if(window.abrirCucharaAsistente)window.abrirCucharaAsistente('');
+        actualizar();
+      },reducir?0:430);
+    });
+    wrap.querySelector('#namnam-cuchara-personaje-ocultar').addEventListener('click',function(){
+      ocultoPorUsuario=true;actualizar();
+    });
+    actualizar();
+  }
+
+  function inyectarPresentadora(){
+    var ov=document.getElementById('namnam-cuchara-overlay');
+    if(!ov||!ov.classList.contains('abierto'))return;
+    var cont=ov.querySelector('#namnam-cuchara-contenido');
+    if(!cont||cont.querySelector('.namnam-cuchara-presentadora'))return;
+    var intro=cont.querySelector('.namnam-cuchara-intro');
+    var sub=cont.querySelector('.namnam-cuchara-sub');
+    if(!intro)return;
+    var pres=document.createElement('div');
+    pres.className='namnam-cuchara-presentadora';
+    var btn=document.createElement('button');
+    btn.type='button';
+    btn.className='namnam-cuchara-presentadora-personaje';
+    btn.setAttribute('aria-label','Cuchara, tu asistente');
+    btn.innerHTML=SVG.replace(/namnam-cuchara-/g,'namnam-cuchara-inline-');
+    var bocadillo=document.createElement('div');
+    bocadillo.className='namnam-cuchara-bocadillo';
+    pres.appendChild(btn);
+    pres.appendChild(bocadillo);
+    cont.insertBefore(pres,cont.firstChild);
+    bocadillo.appendChild(intro);
+    if(sub)bocadillo.appendChild(sub);
+    btn.addEventListener('click',function(){
+      pres.classList.remove('reaccion');
+      void pres.offsetWidth;
+      pres.classList.add('reaccion');
+      setTimeout(function(){
+        pres.classList.remove('reaccion');
+        var pregunta=document.getElementById('namnam-cuchara-pregunta');
+        if(pregunta)pregunta.focus();
+      },450);
+    });
+  }
+
+  function actualizar(){
+    crear();
+    var wrap=document.getElementById('namnam-cuchara-personaje-wrap');
+    if(!wrap)return;
+    var overlay=document.getElementById('namnam-cuchara-overlay');
+    if(overlay&&overlay.classList.contains('abierto')){
+      // Solo se llega aquí tocando el botón Cuchara: a partir de ese
+      // momento sí puede presentarse y acompañar flotando al salir.
+      llamada=true;
+      ocultoPorUsuario=false;
+      // Al llamarla de nuevo vuelve a su esquina y reanuda el paseo,
+      // aunque antes la hubieran apartado arrastrando u ocultado.
+      wrap.style.animation='';wrap.style.left='';wrap.style.top='';
+      wrap.style.right='';wrap.style.bottom='';
+      inyectarPresentadora();
+    }
+    var contexto=contextoOculto();
+    wrap.classList.toggle('llamada-visible',llamada&&!ocultoPorUsuario&&!contexto);
+  }
+
+  document.addEventListener('DOMContentLoaded',crear);
+  setTimeout(crear,350);
+  setInterval(actualizar,400);
+  document.addEventListener('fullscreenchange',actualizar);
 })();
 </script>
 
