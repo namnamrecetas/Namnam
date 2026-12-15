@@ -5336,6 +5336,7 @@ html,body{overflow-x:hidden !important;}
 .namnam-cuchara-bocadillo .namnam-cuchara-intro{margin:0 0 4px}
 .namnam-cuchara-bocadillo .namnam-cuchara-sub{margin:0 !important}
 .namnam-cuchara-presentadora.reaccion img{animation:namnam-cuchara-salto .62s cubic-bezier(.2,.9,.3,1.35) 1}
+@keyframes namnam-toca-aqui-flota{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-5px)}}
 @keyframes namnam-cuchara-paseo{0%,100%{transform:translate3d(0,0,0)}28%{transform:translate3d(-22px,-4px,0)}52%{transform:translate3d(-46px,1px,0)}76%{transform:translate3d(-18px,-7px,0)}}
 @keyframes namnam-cuchara-flota{0%,100%{transform:translate3d(0,0,0) rotate(-3deg)}50%{transform:translate3d(0,-7px,0) rotate(3deg)}}
 @keyframes namnam-cuchara-parpadeo{0%,91%,100%{transform:scaleY(1)}94%{transform:scaleY(.08)}97%{transform:scaleY(1)}}
@@ -5702,6 +5703,178 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   window.addEventListener('orientationchange',function(){setTimeout(limpiar,250);});
   setInterval(limpiar,900);
   setTimeout(limpiar,300);setTimeout(limpiar,1200);
+})();
+</script>
+<style id="namnam-cuchara-flotante-style">
+/* Cuchara flotante (2026-12-15): no es una pestaña-pantalla. Al tocar su
+   botón aparece animada en 3D sobre la pantalla actual, saluda en un
+   bocadillo y desde ahí se elige; al cerrar queda flotando pequeña. */
+#namnam-cuchara-overlay{inset:0 0 calc(64px + env(safe-area-inset-bottom)) 0 !important;background:rgba(74,25,66,.30) !important;padding:10px !important;align-items:flex-end !important;justify-content:center !important}
+#namnam-cuchara-overlay .namnam-cuchara-panel{width:100% !important;max-width:560px !important;height:auto !important;max-height:calc(100dvh - 150px) !important;margin:0 auto !important;border:2px solid #F6D9E8 !important;border-radius:28px !important;box-shadow:0 22px 55px rgba(74,25,66,.35) !important;padding:14px 16px 22px !important;background:#FFF8F0 !important;animation:namnam-cuchara-entra .38s cubic-bezier(.2,.9,.3,1.2) 1}
+@keyframes namnam-cuchara-entra{from{transform:translateY(46px);opacity:0}to{transform:translateY(0);opacity:1}}
+#namnam-cuchara-overlay .namnam-cuchara-head{margin-bottom:2px !important}
+#namnam-cuchara-overlay .namnam-cuchara-presentadora{align-items:flex-end !important;margin:0 0 10px !important}
+#namnam-cuchara-overlay .namnam-cuchara-presentadora-personaje{width:96px !important;height:148px !important}
+#namnam-cuchara-overlay .namnam-cuchara-bocadillo{margin-bottom:34px}
+.namnam-cuchara-menu{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:4px 0 14px}
+.namnam-cuchara-menu button{border:2px solid #9B2C6B;background:#9B2C6B;color:#fff;border-radius:16px;padding:12px 8px;font-family:Lexend,system-ui,sans-serif;font-size:15px;font-weight:900;cursor:pointer;min-height:50px}
+.namnam-cuchara-menu button.secundario{background:#fff;color:#9B2C6B}
+.namnam-cuchara-menu button:active{transform:scale(.97)}
+#namnam-cuchara-toca-aqui{display:none;position:fixed;z-index:9980;transform:translateX(-50%);background:#fff;color:#9B2C6B;border:2px solid #F6D9E8;border-radius:999px;padding:5px 12px;font-family:Caveat,cursive;font-size:19px;font-weight:700;box-shadow:0 6px 16px rgba(74,25,66,.20);cursor:pointer;animation:namnam-toca-aqui-flota 2.6s ease-in-out infinite}
+#namnam-cuchara-toca-aqui:after{content:'';position:absolute;left:50%;bottom:-7px;width:11px;height:11px;background:#fff;border-right:2px solid #F6D9E8;border-bottom:2px solid #F6D9E8;transform:translateX(-50%) rotate(45deg)}
+@keyframes namnam-cuchara-paseo{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(-14px,-5px,0)}}
+@media (prefers-reduced-motion: reduce){
+  #namnam-cuchara-overlay .namnam-cuchara-panel,#namnam-cuchara-toca-aqui{animation:none !important}
+}
+</style>
+<script id="namnam-cuchara-flotante">
+(function(){
+  'use strict';
+  var llamada=false;
+  var eraAbierta=false;
+  var animadaUrl=null;
+  var animadaCargando=false;
+  var reducir=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function overlay(){return document.getElementById('namnam-cuchara-overlay');}
+  function abierta(){var ov=overlay();return !!(ov&&ov.classList.contains('abierto'));}
+
+  function cargarAnimada(){
+    if(reducir||animadaUrl||animadaCargando)return;
+    animadaCargando=true;
+    fetch('cuchara/cuchara-animada.b64.txt').then(function(r){
+      if(!r.ok)throw new Error('sin animada');
+      return r.text();
+    }).then(function(b64){
+      var bin=atob(b64.replace(/\s/g,''));
+      var bytes=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      animadaUrl=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));
+      aplicarAnimada();
+    }).catch(function(){animadaCargando=false;});
+  }
+  function aplicarAnimada(){
+    if(!animadaUrl)return;
+    document.querySelectorAll('#namnam-cuchara-personaje img,.namnam-cuchara-presentadora img').forEach(function(img){
+      if(img.src!==animadaUrl)img.src=animadaUrl;
+    });
+  }
+
+  function irA(id){
+    var destino=document.getElementById(id);
+    if(!destino)return;
+    var seccion=destino.closest?destino.closest('section'):null;
+    (seccion||destino).scrollIntoView({behavior:reducir?'auto':'smooth',block:'start'});
+  }
+  function cerrarBocadillo(esconder){
+    if(window.cerrarCuchara)window.cerrarCuchara();
+    if(esconder){
+      setTimeout(function(){
+        var btn=document.getElementById('namnam-cuchara-personaje-ocultar');
+        if(btn)btn.click();
+      },60);
+    }
+  }
+
+  function asegurarMenu(){
+    var ov=overlay(); if(!ov)return;
+    var cont=ov.querySelector('#namnam-cuchara-contenido'); if(!cont)return;
+    if(cont.querySelector('.namnam-cuchara-menu'))return;
+    var menu=document.createElement('div');
+    menu.className='namnam-cuchara-menu';
+    menu.setAttribute('aria-label','Qué quieres hacer con Cuchara');
+    menu.innerHTML=''
+      +'<button type="button" data-cuchara-ir="namnam-cuchara-tutoriales-titulo">▶ Ver tutoriales</button>'
+      +'<button type="button" data-cuchara-ir="namnam-cuchara-preguntame">💬 Pregúntame</button>'
+      +'<button type="button" class="secundario" data-cuchara-ir="namnam-cuchara-importar-titulo">🔗 Importar una receta</button>'
+      +'<button type="button" class="secundario" data-cuchara-cerrar="1">Cerrar bocadillo</button>'
+      +'<button type="button" class="secundario" data-cuchara-esconder="1" style="grid-column:1/-1">Esconder a Cuchara</button>';
+    var pres=cont.querySelector('.namnam-cuchara-presentadora');
+    if(pres&&pres.nextSibling)cont.insertBefore(menu,pres.nextSibling);
+    else cont.insertBefore(menu,cont.firstChild);
+    menu.querySelectorAll('[data-cuchara-ir]').forEach(function(btn){
+      btn.addEventListener('click',function(){var p=overlay().querySelector('.namnam-cuchara-panel');if(p)p.dataset.usuarioScroll='1';irA(btn.getAttribute('data-cuchara-ir'));});
+    });
+    menu.querySelector('[data-cuchara-cerrar]').addEventListener('click',function(){cerrarBocadillo(false);});
+    menu.querySelector('[data-cuchara-esconder]').addEventListener('click',function(){cerrarBocadillo(true);});
+    // Saludo en el bocadillo, como personaje que se presenta.
+    var intro=cont.querySelector('.namnam-cuchara-intro');
+    if(intro&&intro.textContent.indexOf('Soy Cuchara')>-1){
+      intro.textContent='¡Hola! Soy Cuchara 🥄 ¿En qué te ayudo?';
+    }
+  }
+
+  function burbujaTocaAqui(){
+    var burbuja=document.getElementById('namnam-cuchara-toca-aqui');
+    if(!burbuja){
+      burbuja=document.createElement('button');
+      burbuja.type='button';
+      burbuja.id='namnam-cuchara-toca-aqui';
+      burbuja.textContent='toca aquí';
+      burbuja.setAttribute('aria-label','Toca aquí para llamar a Cuchara');
+      burbuja.addEventListener('click',function(){
+        var tab=document.getElementById('namnam-tab-cuchara');
+        if(tab)tab.click();
+      });
+      document.body.appendChild(burbuja);
+    }
+    var tab=document.getElementById('namnam-tab-cuchara');
+    var enInicio=false;
+    document.querySelectorAll('nav button').forEach(function(btn){
+      var etiqueta=(btn.getAttribute('aria-label')||btn.textContent||'').trim();
+      var activa=btn.getAttribute('aria-current')==='page'||(getComputedStyle(btn).color==='rgb(161, 42, 107)'||getComputedStyle(btn).color==='rgb(155, 44, 107)');
+      if(etiqueta==='Inicio'&&activa)enInicio=true;
+    });
+    var flotante=document.getElementById('namnam-cuchara-personaje-wrap');
+    var flotando=flotante&&flotante.classList.contains('llamada-visible');
+    if(!llamada&&!flotando&&enInicio&&tab&&!abierta()&&!document.fullscreenElement){
+      var r=tab.getBoundingClientRect();
+      burbuja.style.left=(r.left+r.width/2)+'px';
+      burbuja.style.bottom='calc(72px + env(safe-area-inset-bottom))';
+      burbuja.style.display='block';
+    }else{
+      burbuja.style.display='none';
+    }
+  }
+
+  function actualizar(){
+    if(abierta()){
+      llamada=true;
+      if(!eraAbierta){
+        eraAbierta=true;
+        var panel0=overlay().querySelector('.namnam-cuchara-panel');
+        if(panel0){
+          panel0.dataset.usuarioScroll='';
+          if(!panel0.dataset.scrollListener){
+            panel0.dataset.scrollListener='1';
+            ['touchstart','wheel','pointerdown'].forEach(function(ev){
+              panel0.addEventListener(ev,function(){panel0.dataset.usuarioScroll='1';},{passive:true});
+            });
+          }
+          panel0.scrollTop=0;
+          [120,350,700,1100].forEach(function(ms){setTimeout(function(){if(abierta()&&!panel0.dataset.usuarioScroll)panel0.scrollTop=0;},ms);});
+        }
+      }
+      // No es navegación: la pestaña actual sigue siendo la de detrás.
+      var tab=document.getElementById('namnam-tab-cuchara');
+      if(tab)tab.removeAttribute('aria-current');
+      cargarAnimada();
+      aplicarAnimada();
+      asegurarMenu();
+    }else{
+      eraAbierta=false;
+      var flotante=document.getElementById('namnam-cuchara-personaje-wrap');
+      if(flotante&&flotante.classList.contains('llamada-visible')){
+        llamada=true;
+        cargarAnimada();
+        aplicarAnimada();
+      }
+    }
+    burbujaTocaAqui();
+  }
+  setInterval(actualizar,300);
+  document.addEventListener('DOMContentLoaded',actualizar);
+  setTimeout(actualizar,600);
 })();
 </script>
 </body>
