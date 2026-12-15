@@ -3941,10 +3941,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v45'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v46'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v45'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v46'); }catch(e){}
       location.reload();
     }
   });
@@ -3962,7 +3962,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v45'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v46'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -4911,7 +4911,8 @@ html,body{overflow-x:hidden !important;}
 .namnam-cuchara-tutorial-body{padding:0 16px 16px 68px}
 .namnam-cuchara-tutorial-body ol{margin:4px 0 12px;padding-left:22px;color:#334B40;font-weight:650;line-height:1.55}
 .namnam-cuchara-tutorial-body li{margin:5px 0}
-.namnam-cuchara-video{aspect-ratio:16/9;border:2px dashed #E8C6D8;border-radius:16px;background:#FFF2F7;display:grid;place-items:center;text-align:center;color:#9B2C6B;font-weight:900;padding:16px;box-sizing:border-box}
+.namnam-cuchara-video{border-radius:16px;background:#FFF2F7;padding:10px;box-sizing:border-box;text-align:center}
+.namnam-cuchara-video video{display:block;width:min(320px,100%);aspect-ratio:9/16;margin:0 auto;border-radius:12px;background:#000}
 .namnam-cuchara-video span{display:block;color:#496657;font-size:13px;font-weight:700;margin-top:4px}
 .namnam-cuchara-import-note{margin-top:0 !important}
 @media(min-width:640px){.namnam-cuchara-tutorials{grid-template-columns:1fr 1fr}.namnam-cuchara-tutorial-body{padding-left:16px}.namnam-cuchara-panel{padding-left:24px !important;padding-right:24px !important}}
@@ -5066,8 +5067,8 @@ html,body{overflow-x:hidden !important;}
         +'<span><h4>'+esc(t.titulo)+'</h4><small>'+esc(t.resumen)+'</small></span></summary>'
         +'<div class="namnam-cuchara-tutorial-body"><ol>'
         +t.pasos.map(function(p){return '<li>'+esc(p)+'</li>';}).join('')
-        +'</ol><div class="namnam-cuchara-video" data-video-tutorial="'+t.id+'" data-video-src="">'
-        +'<div>▶ Vídeo tutorial<span>Espacio preparado; el vídeo llegará aquí.</span></div></div></div></details>';
+        +'</ol><div class="namnam-cuchara-video" data-video-tutorial="'+t.id+'" data-video-src="tutoriales/'+t.id+'.b64.txt">'
+        +'<video controls playsinline preload="none" data-b64="tutoriales/'+t.id+'.b64.txt" aria-label="Vídeo tutorial: '+esc(t.titulo)+'"></video></div></div></details>';
     }).join('');
   }
 
@@ -5130,9 +5131,24 @@ html,body{overflow-x:hidden !important;}
       +'</section>'
       +'<section class="namnam-cuchara-section" aria-labelledby="namnam-cuchara-tutoriales-titulo">'
       +'<h3 id="namnam-cuchara-tutoriales-titulo">Tutoriales de la app</h3>'
-      +'<p>Toca un tema y te lo explico paso a paso. Cada tutorial tiene su espacio preparado para el vídeo.</p>'
+      +'<p>Toca un tema y te lo explico paso a paso. Cada tutorial tiene su vídeo con Cuchara explicándotelo.</p>'
       +'<div class="namnam-cuchara-tutorials">'+pintarTutoriales()+'</div>'
       +'</section>';
+
+    cont.querySelectorAll('.namnam-cuchara-tutorial').forEach(function(det){
+      det.addEventListener('toggle',function(){
+        if(!det.open)return;
+        var v=det.querySelector('video[data-b64]');
+        if(!v||v.dataset.cargando||v.src)return;
+        v.dataset.cargando='1';
+        fetch(v.getAttribute('data-b64')).then(function(r){return r.text();}).then(function(b64){
+          var bin=atob(b64.replace(/\s/g,''));
+          var bytes=new Uint8Array(bin.length);
+          for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+          v.src=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
+        }).catch(function(){delete v.dataset.cargando;});
+      });
+    });
 
     var chat=cont.querySelector('#namnam-cuchara-chat');
     var form=cont.querySelector('#namnam-cuchara-form');
