@@ -3941,10 +3941,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v49'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v50'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v49'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v50'); }catch(e){}
       location.reload();
     }
   });
@@ -3962,7 +3962,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v49'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v50'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -6401,7 +6401,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       + claseIncompleto(!b.ingredientes.length)
       + ' placeholder="Un ingrediente por línea, con su cantidad si la fuente la da"' + dis + '>'
       + esc(b.ingredientes.join('\n')) + '</textarea>'
-      + '<p class="namnam-imp-ayuda">Uno por línea. Si la fuente no da cantidad, escribe solo el ingrediente: la app lo mostrará como «al gusto».</p>'
+      + '<p class="namnam-imp-ayuda">Uno por línea, con su cantidad delante si la fuente la da: la app la marcará en una pastilla por ingrediente. Si no da cantidad, escribe solo el ingrediente y se mostrará «al gusto».</p>'
       + '<label for="namnam-imp-pasos-' + item.id + '">Pasos *</label>'
       + '<textarea id="namnam-imp-pasos-' + item.id + '" data-campo="pasos" rows="6"'
       + claseIncompleto(!b.pasos.length)
@@ -6546,7 +6546,12 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     return {
       titulo: texto(b.titulo),
       descripcion: credito + (social ? 'Vídeo original: ' : 'Fuente original: ') + b.fuente_url,
-      ingredientes: b.ingredientes.slice(),
+      /* REGLA DE CANTIDADES (2026-12-17): guardar siempre la línea canónica
+         cantidad+unidad+nombre separada por el parser único; sin cantidad
+         en la fuente, solo el nombre (la app lo muestra «al gusto»). */
+      ingredientes: window.namnamIngrediente
+        ? window.namnamIngrediente.normalizarLista(b.ingredientes)
+        : b.ingredientes.slice(),
       pasos: b.pasos.slice(),
       foto_url: social ? b.fuente_url : texto(b.foto_url),
       categoria: b.categoria,
@@ -6959,6 +6964,359 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   }
   setInterval(buscarYTransformar, 1500);
   buscarYTransformar();
+})();
+
+</script>
+<script id="namnam-cantidades-2026-12-17">
+/* ============================================================================
+   ÑamÑam · REGLA PERMANENTE DE CANTIDADES (Yani, 2026-12-17)
+   ----------------------------------------------------------------------------
+   Toda receta —importada, creada a mano o ya existente— muestra SIEMPRE la
+   cantidad marcada por ingrediente, separada del nombre:
+   - Chip fucsia con cantidad+unidad en detalle, Modo Cocina y lista compra.
+   - «al gusto» en chip claro cuando la fuente no da cantidad (nunca se
+     inventa una; en la lista de la compra eso sigue contando como 1 unidad
+     por la lógica existente, sin escalar con comensales).
+   - Cantidades en g/kg/ml/litros: se muestran tal cual da la fuente.
+   - Ingredientes por unidades: se muestran LOS DOS, la unidad de la
+     fuente y, si la tabla de equivalencias cubre el ingrediente, los
+     gramos aproximados con «≈» como ayuda (Yani, 2026-12-18).
+   - El importador separa cantidad/unidad/nombre con este mismo parser y
+     guarda la línea canónica («3 cucharadas mermelada de fresa»,
+     «1/2 cebolla», «1 piel de limón», «sal» sin cantidad).
+   - Las cantidades numéricas siguen escalando con comensales porque el
+     parser devuelve {name, quantity, unit}, como espera la app.
+   Este fragmento es la única fuente de verdad del parseo: no crear otro
+   parser de ingredientes en futuros cambios; ampliar este.
+   ============================================================================ */
+(function () {
+  'use strict';
+  if (window.__namnamCantidades20261217) return;
+  window.__namnamCantidades20261217 = true;
+
+  var PALABRAS = {
+    'un': 1, 'una': 1, 'uno': 1, 'dos': 2, 'tres': 3, 'cuatro': 4,
+    'cinco': 5, 'seis': 6, 'siete': 7, 'ocho': 8, 'nueve': 9, 'diez': 10,
+    'once': 11, 'doce': 12, 'media': 0.5, 'medio': 0.5, 'cuarto': 0.25
+  };
+  var FRACCIONES = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 };
+  /* alias -> unidad canónica que entiende el formateador de la app */
+  var UNIDADES = {
+    'kg': 'kg', 'kilo': 'kg', 'kilos': 'kg', 'kilogramo': 'kg', 'kilogramos': 'kg',
+    'g': 'g', 'gr': 'g', 'gramo': 'g', 'gramos': 'g',
+    'mg': 'g', 'ml': 'ml', 'cl': 'ml', 'l': 'l', 'litro': 'l', 'litros': 'l',
+    'cucharada': 'cucharada', 'cucharadas': 'cucharada',
+    'cda': 'cucharada', 'cdas': 'cucharada',
+    'cucharadita': 'cucharadita', 'cucharaditas': 'cucharadita',
+    'cdta': 'cucharadita', 'cdtas': 'cucharadita',
+    'pizca': 'pizca', 'pizcas': 'pizca',
+    'unidad': 'unidades', 'unidades': 'unidades', 'ud': 'unidades', 'uds': 'unidades',
+    'diente': 'diente', 'dientes': 'diente',
+    'rebanada': 'rebanada', 'rebanadas': 'rebanada',
+    'vaso': 'vaso', 'vasos': 'vaso', 'taza': 'taza', 'tazas': 'taza',
+    'lata': 'lata', 'latas': 'lata', 'paquete': 'paquete', 'paquetes': 'paquete',
+    'sobre': 'sobre', 'sobres': 'sobre', 'hoja': 'hoja', 'hojas': 'hoja',
+    'rama': 'rama', 'ramas': 'rama', 'loncha': 'loncha', 'lonchas': 'loncha',
+    'filete': 'filete', 'filetes': 'filete', 'pieza': 'pieza', 'piezas': 'pieza'
+  };
+  var PLURALES = {
+    'cucharada': 'cucharadas', 'cucharadita': 'cucharaditas', 'pizca': 'pizcas',
+    'diente': 'dientes', 'rebanada': 'rebanadas', 'vaso': 'vasos', 'taza': 'tazas',
+    'lata': 'latas', 'paquete': 'paquetes', 'sobre': 'sobres', 'hoja': 'hojas',
+    'rama': 'ramas', 'loncha': 'lonchas', 'filete': 'filetes', 'pieza': 'piezas'
+  };
+
+  function limpiar(s) {
+    return String(s == null ? '' : s)
+      .replace(/^[\s\-•·*–—▪▸►✓✔✅👉🔸🔹🥄🍳]+/, '')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function numero(tok) {
+    if (tok == null) return null;
+    var t = String(tok).trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(PALABRAS, t)) return PALABRAS[t];
+    if (Object.prototype.hasOwnProperty.call(FRACCIONES, t)) return FRACCIONES[t];
+    var f = t.match(/^(\d+)\s*\/\s*(\d+)$/);
+    if (f) return Number(f[2]) ? Number(f[1]) / Number(f[2]) : null;
+    var n = parseFloat(t.replace(',', '.'));
+    return isFinite(n) ? n : null;
+  }
+  var RE_Q = '(?:\\d+\\s+\\d+\\s*\\/\\s*\\d+|\\d+\\s*\\/\\s*\\d+|\\d+(?:[.,]\\d+)?|[½¼¾⅓⅔⅛]|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|media|medio|cuarto)';
+  function valorCantidad(txt) {
+    var t = String(txt).trim().toLowerCase();
+    var mixta = t.match(/^(\d+)\s+(\d+\s*\/\s*\d+)$/);
+    if (mixta) return Number(mixta[1]) + numero(mixta[2]);
+    return numero(t);
+  }
+  function separarUnidad(resto, q) {
+    var r = limpiar(resto);
+    var m = r.match(/^([a-záéíóúñ]+)\.?\s+(.+)$/i);
+    if (m && UNIDADES[m[1].toLowerCase()]) {
+      var nombre = limpiar(m[2]).replace(/^de\s+/i, '').trim();
+      if (nombre) return { name: nombre, quantity: q, unit: UNIDADES[m[1].toLowerCase()] };
+    }
+    return { name: r, quantity: q, unit: 'unidades' };
+  }
+
+  /* Parser canónico: string guardado -> {name, quantity, unit, approx} */
+  function parse(str) {
+    var s = limpiar(str);
+    if (!s) return { name: '', quantity: null, unit: null };
+    var approx = /\baprox\.?\b/i.test(s);
+    s = s.replace(/\(?\baprox\.?\)?/gi, '').replace(/\s+/g, ' ').trim();
+    s = s.replace(/\s+al gusto\.?$/i, '').trim();
+    var out = null, m;
+    /* Cantidad pegada a la unidad: «800g patatas», «120ml nata» */
+    m = s.match(/^(\d+(?:[.,]\d+)?)\s*(kg|gr|g|mg|ml|cl|l)\b\.?\s*(?:de\s+)?(.+)$/i);
+    if (m) {
+      var q0 = numero(m[1]);
+      if (m[2].toLowerCase() === 'mg') q0 = q0 / 1000;
+      if (m[2].toLowerCase() === 'cl') q0 = q0 * 10;
+      out = { name: limpiar(m[3]), quantity: q0, unit: UNIDADES[m[2].toLowerCase()] };
+    }
+    /* Cantidad al principio: «3 cucharadas de mermelada», «media cebolla» */
+    if (!out && (m = s.match(new RegExp('^(' + RE_Q + ')\\s+(.+)$', 'i')))) {
+      out = separarUnidad(m[2], valorCantidad(m[1]));
+    }
+    /* Cantidad dentro: «piel de 1 limón» -> 1 × piel de limón */
+    if (!out && (m = s.match(new RegExp('^(.+?)\\s+de\\s+(' + RE_Q + ')\\s+(.+)$', 'i')))) {
+      out = { name: limpiar(m[1]) + ' de ' + limpiar(m[3]), quantity: valorCantidad(m[2]), unit: 'unidades' };
+    }
+    /* Cantidad al final: «Coquillettes 250 g», «Huevo 2» */
+    if (!out && (m = s.match(new RegExp('^(.+?)\\s+(' + RE_Q + ')(?:\\s*([a-záéíóúñ]+)\\.?)?$', 'i')))) {
+      var u = (m[3] || '').toLowerCase();
+      if (!u || UNIDADES[u]) {
+        out = { name: limpiar(m[1]), quantity: valorCantidad(m[2]), unit: u ? UNIDADES[u] : 'unidades' };
+      }
+    }
+    if (!out) out = { name: s, quantity: null, unit: null };
+    if (approx) out.approx = true;
+    return out;
+  }
+
+  function fmtNumero(q) {
+    if (q == null) return '';
+    var fracciones = [[0.125, '1/8'], [0.25, '1/4'], [1 / 3, '1/3'], [0.5, '1/2'], [2 / 3, '2/3'], [0.75, '3/4']];
+    var entero = Math.floor(q), resto = q - entero;
+    for (var i = 0; i < fracciones.length; i++) {
+      if (Math.abs(resto - fracciones[i][0]) < 0.02) {
+        return (entero ? entero + ' ' : '') + fracciones[i][1];
+      }
+    }
+    return String(Math.round(q * 100) / 100).replace('.', ',');
+  }
+  /* Etiqueta del chip: «3 cucharadas», «1/2 unidad», «al gusto» */
+  function etiqueta(ing) {
+    var p = (ing && typeof ing === 'object') ? ing : parse(ing);
+    if (!p || p.quantity == null || !p.unit) return 'al gusto';
+    var unidad = p.unit;
+    if (unidad === 'unidades') unidad = p.quantity <= 1 ? 'unidad' : 'unidades';
+    else if (p.quantity !== 1 && PLURALES[unidad]) unidad = PLURALES[unidad];
+    return fmtNumero(p.quantity) + ' ' + unidad + (p.approx ? ' aprox.' : '');
+  }
+  /* Línea canónica para guardar en Supabase (array de strings) */
+  function lineaCanonica(str) {
+    var p = parse(str);
+    if (!p.name) return '';
+    if (p.quantity == null) return p.name;
+    var unidad = p.unit === 'unidades' ? '' : ' ' + (p.quantity === 1 ? p.unit : (PLURALES[p.unit] || p.unit));
+    return fmtNumero(p.quantity) + unidad + ' ' + p.name + (p.approx ? ' (aprox.)' : '');
+  }
+  function normalizarLista(lista) {
+    return (Array.isArray(lista) ? lista : String(lista || '').split(/\r?\n/))
+      .map(lineaCanonica).filter(Boolean);
+  }
+
+  /* Equivalencias unidad -> gramos aproximados (ayuda con «≈», nunca
+     sustituyen la cantidad de la fuente). Ampliar aquí, no en otro sitio. */
+  var EQUIVALENCIAS = [
+    ['huevo', 50], ['yema', 20], ['clara de huevo', 30], ['yogur', 125],
+    ['manzana', 150], ['platano', 120], ['naranja', 150], ['pera', 150],
+    ['melocoton', 150], ['limon', 100], ['lima', 60], ['aguacate', 150],
+    ['cebolla', 150], ['cebolleta', 60], ['puerro', 150], ['patata', 200],
+    ['boniato', 200], ['zanahoria', 100], ['tomate', 150], ['pimiento', 150],
+    ['calabacin', 200], ['pepino', 200], ['berenjena', 250], ['ajo', 5],
+    ['galleta maria', 5], ['galleta', 10], ['salchicha', 50],
+    ['rebanada de pan', 30], ['pan de molde', 30], ['loncha de queso', 20],
+    ['loncha de jamon', 15], ['pechuga de pollo', 150], ['muslo de pollo', 120],
+    ['filete de ternera', 150], ['chuleta', 120], ['manzana golden', 150]
+  ];
+  function sinAcentos(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  }
+  function gramosAprox(p) {
+    if (!p || p.quantity == null) return null;
+    if (['unidades', 'diente', 'rebanada', 'loncha', 'filete', 'pieza'].indexOf(p.unit) < 0) return null;
+    var nombre = sinAcentos(p.name);
+    if (/^(piel|cascara|zumo|ralladura|hojas? de)\b/.test(nombre)) return null;
+    if (p.unit === 'diente' && !/ajo/.test(nombre)) nombre = 'ajo ' + nombre;
+    if (p.unit === 'rebanada' && !/pan/.test(nombre)) nombre = 'rebanada de pan ' + nombre;
+    if (p.unit === 'loncha' && /queso/.test(nombre)) nombre = 'loncha de queso';
+    if (p.unit === 'loncha' && /jamon/.test(nombre)) nombre = 'loncha de jamon';
+    var mejor = null;
+    EQUIVALENCIAS.forEach(function (e) {
+      var clave = e[0];
+      var plural = clave + 's';
+      var pluralPrimera = clave.replace(/^(\S+)/, '$1s');
+      if (nombre === clave || nombre === plural || nombre === pluralPrimera ||
+          nombre.indexOf(clave + ' ') === 0 || nombre.indexOf(plural + ' ') === 0 ||
+          nombre.indexOf(pluralPrimera + ' ') === 0 ||
+          nombre.indexOf(' ' + clave) > 0) {
+        if (!mejor || clave.length > mejor[0].length) mejor = e;
+      }
+    });
+    if (!mejor) return null;
+    var gramos = Math.round(p.quantity * mejor[1]);
+    return gramos > 0 ? '≈ ' + gramos + ' g' : null;
+  }
+
+  window.namnamIngrediente = {
+    parse: parse, etiqueta: etiqueta, gramosAprox: gramosAprox,
+    lineaCanonica: lineaCanonica, normalizarLista: normalizarLista
+  };
+  /* La app ya parsea con este nombre al cargar recetas: que use la regla. */
+  window.namnamParseIng = parse;
+
+  /* ------------------------------------------------ presentación: chips */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function inyectarEstilo() {
+    if (document.getElementById('namnam-cantidades-style')) return;
+    var st = document.createElement('style');
+    st.id = 'namnam-cantidades-style';
+    st.textContent = [
+      /* Detalle / Modo Cocina: la cantidad, en pastilla fucsia */
+      '.ing-qty{align-items:flex-end}',
+      '.ing-main{display:inline-block;background:#9B2C6B;color:#fff!important;',
+      'border:2px solid #9B2C6B;border-radius:999px;padding:3px 11px;',
+      'font-weight:900;font-size:14px;line-height:1.25;white-space:nowrap}',
+      '.ing-main.namnam-qty-al-gusto{background:#FFF8F0;color:#9B2C6B!important;',
+      'border-style:dashed}',
+      '.ing-note{margin-top:3px;text-align:right}',
+      /* Lista de la compra: misma pastilla */
+      '.namnam-qty-chip{display:inline-block;background:#9B2C6B;color:#fff;',
+      'border:2px solid #9B2C6B;border-radius:999px;padding:3px 11px;',
+      'font-weight:900;font-size:14px;line-height:1.25;white-space:nowrap}',
+      '.namnam-qty-chip.namnam-qty-al-gusto{background:#FFF8F0;color:#9B2C6B;border-style:dashed}',
+      /* Revisión de importación: vista previa cantidad + ingrediente */
+      '.namnam-imp-cantidades{margin:10px 0 0;background:#FFF8F0;',
+      'border:2px solid #F6D9E8;border-radius:16px;padding:10px 12px}',
+      '.namnam-imp-cantidades h4{margin:0 0 8px;color:#9B2C6B;font-size:14px;font-weight:900}',
+      '.namnam-imp-cantidades ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}',
+      '.namnam-imp-cantidades li{display:flex;align-items:center;gap:10px;min-width:0}',
+      '.namnam-imp-cantidades .namnam-qty-chip{flex:none;min-width:86px;text-align:center}',
+      '.namnam-imp-cantidades .nombre{font-weight:800;overflow-wrap:anywhere;min-width:0}',
+      '.namnam-qty-gramos{flex:none;color:#5A7367;font-weight:800;font-size:12px;white-space:nowrap}',
+      '.namnam-qty-note{color:#5A7367;font-weight:800;font-size:12px;white-space:nowrap;margin-left:6px}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+
+  function marcarChips() {
+    /* Detalle y Modo Cocina ya pintan .ing-main: distinguir al gusto y
+       mostrar los dos en unidades (unidad de la fuente + ≈ gramos). */
+    document.querySelectorAll('.ing-main').forEach(function (el) {
+      el.classList.toggle('namnam-qty-al-gusto', /al gusto/i.test(el.textContent || ''));
+      var nota = el.parentElement && el.parentElement.querySelector('.ing-note');
+      /* La app pinta fracciones <1 como gramos en el chip y la fracción en
+         la nota: el chip marca la fracción y los gramos quedan de nota. */
+      var m = nota && (nota.textContent || '').match(/≈\s*(\d+\/\d+)\s+/);
+      if (m && /\bg$/.test((el.textContent || '').trim())) {
+        nota.textContent = '≈ ' + el.textContent.trim();
+        el.textContent = m[1] + ' unidad';
+        return;
+      }
+      var fila = el.closest('li') || el.parentElement;
+      var nombreEl = fila && fila.querySelector('.ing-name');
+      if (!nombreEl) return;
+      var p = parse((el.textContent || '').trim() + ' ' + (nombreEl.textContent || '').trim());
+      var gramos = gramosAprox(p);
+      if (!gramos) return;
+      if (!nota) {
+        nota = document.createElement('span');
+        nota.className = 'ing-note';
+        el.parentElement.appendChild(nota);
+      }
+      if (nota.textContent.trim() !== gramos) nota.textContent = gramos;
+    });
+    /* Lista de la compra: <b>cantidad</b> junto a Pendiente/Comprado */
+    document.querySelectorAll('li.ing-row b').forEach(function (el) {
+      var fila = el.closest('li');
+      if (!fila || el.classList.contains('ing-name')) return;
+      if (!/Pendiente|Comprado/.test(fila.textContent || '')) return;
+      el.classList.add('namnam-qty-chip');
+      el.classList.toggle('namnam-qty-al-gusto', /al gusto/i.test(el.textContent || ''));
+      var nombreEl = fila.querySelector('.ing-name');
+      if (!nombreEl) return;
+      var p = parse((el.textContent || '').trim() + ' ' + (nombreEl.textContent || '').trim());
+      var gramos = gramosAprox(p);
+      var nota = fila.querySelector('.namnam-qty-note');
+      if (gramos && !nota) {
+        nota = document.createElement('span');
+        nota.className = 'namnam-qty-note';
+        el.parentNode.insertBefore(nota, el.nextSibling);
+      }
+      if (gramos && nota && nota.textContent.trim() !== gramos) nota.textContent = gramos;
+      if (!gramos && nota) nota.remove();
+    });
+  }
+
+  function pintarPrevia(textarea) {
+    var tarjeta = textarea.closest('.namnam-imp-tarjeta') || textarea.parentElement;
+    if (!tarjeta) return;
+    var previa = tarjeta.querySelector('.namnam-imp-cantidades');
+    if (!previa) {
+      previa = document.createElement('div');
+      previa.className = 'namnam-imp-cantidades';
+      previa.setAttribute('aria-live', 'polite');
+      var ayuda = textarea.nextElementSibling;
+      if (ayuda && /namnam-imp-ayuda/.test(ayuda.className || '')) {
+        ayuda.parentNode.insertBefore(previa, ayuda.nextSibling);
+      } else {
+        textarea.parentNode.insertBefore(previa, textarea.nextSibling);
+      }
+    }
+    var lineas = textarea.value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    var html = '<h4>Así se verá: cantidad + ingrediente</h4>';
+    if (!lineas.length) {
+      html += '<p style="margin:0;font-weight:700">Sin ingredientes todavía.</p>';
+    } else {
+      html += '<ul>' + lineas.map(function (l) {
+        var p = parse(l);
+        var gusto = p.quantity == null;
+        var gramos = gramosAprox(p);
+        return '<li><span class="namnam-qty-chip' + (gusto ? ' namnam-qty-al-gusto' : '') + '">'
+          + esc(etiqueta(p)) + '</span><span class="nombre">' + esc(p.name || l) + '</span>'
+          + (gramos ? '<span class="namnam-qty-gramos">' + esc(gramos) + '</span>' : '') + '</li>';
+      }).join('') + '</ul>';
+    }
+    if (previa.innerHTML !== html) previa.innerHTML = html;
+  }
+  function vigilarRevision() {
+    document.querySelectorAll('textarea[data-campo="ingredientes"]').forEach(pintarPrevia);
+  }
+
+  var pendiente = false;
+  function programar() {
+    if (pendiente) return;
+    pendiente = true;
+    setTimeout(function () {
+      pendiente = false;
+      inyectarEstilo(); marcarChips(); vigilarRevision();
+    }, 60);
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.matches && e.target.matches('textarea[data-campo="ingredientes"]')) {
+      pintarPrevia(e.target);
+    }
+  }, true);
+  if (document.body && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(programar).observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(programar, 1500);
+  programar();
 })();
 
 </script>
