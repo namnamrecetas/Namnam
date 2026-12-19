@@ -3173,11 +3173,11 @@ window.SUPABASE_ANON=window.SUPABASE_KEY;
 .fixed.bottom-0.z-40 > div[class*="grid-cols"]{display:grid !important;grid-template-columns:repeat(7,minmax(0,1fr)) !important;gap:0 !important;}
 .fixed.bottom-0.z-40 > div[class*="grid-cols"] > *{min-width:0 !important;flex:none !important;}
 .fixed.bottom-0.z-40 > div[class*="grid-cols"] > button{padding-left:0 !important;padding-right:0 !important;overflow:hidden !important;}
-.fixed.bottom-0.z-40 .text-\[11px\], .fixed.bottom-0.z-40 .text-xs{font-size:10px !important;line-height:1.1 !important;white-space:nowrap !important;}
+.fixed.bottom-0.z-40 .text-\[11px\], .fixed.bottom-0.z-40 .text-xs{font-size:11px !important;line-height:1.1 !important;white-space:nowrap !important;}
 .fixed.bottom-0.z-40 img{max-height:20px !important;max-width:30px !important;width:auto !important;}
 #namnam-tab-cuchara img{max-height:34px !important;max-width:34px !important;height:34px !important;width:34px !important;}
 .fixed.bottom-0.z-40 button > span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-#namnam-tab-holycook{font-size:10px !important;min-width:0 !important;flex:none !important;}#namnam-tab-cuchara{font-size:10px !important;min-width:0 !important;flex:none !important;}
+#namnam-tab-holycook{font-size:11px !important;min-width:0 !important;flex:none !important;}#namnam-tab-cuchara{font-size:11px !important;min-width:0 !important;flex:none !important;}
 </style>
 <script>
 // Mover de pestañas ÑamÑam (fix 2026-12-10): las pestañas inyectadas (Comunidad,
@@ -3999,10 +3999,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v60'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v61'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v60'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v61'); }catch(e){}
       location.reload();
     }
   });
@@ -4020,7 +4020,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v60'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v61'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -4250,7 +4250,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
     return img ? img.src : null;
   }
   function aplicar(){
-    if(!document.getElementById('namnam-barra-grande')){var st=document.createElement('style');st.id='namnam-barra-grande';st.textContent='nav.fixed.bottom-0 button{padding:4px 0 6px !important;gap:1px !important;min-width:0 !important}nav.fixed.bottom-0 button span{font-size:10px !important;line-height:1.1 !important;white-space:nowrap !important;letter-spacing:-0.2px}nav.fixed.bottom-0.z-40 img[data-namnam-icono]{flex-shrink:0;height:34px !important;width:34px !important;max-height:34px !important;max-width:34px !important;object-fit:contain}#namnam-tab-cuchara img{height:34px !important;width:34px !important;max-height:34px !important;max-width:34px !important}nav.fixed.bottom-0.z-40 img[data-namnam-icono=nam]{height:28px !important;width:auto !important;max-height:28px !important;max-width:48px !important}';document.head.appendChild(st);}
+    if(!document.getElementById('namnam-barra-grande')){var st=document.createElement('style');st.id='namnam-barra-grande';st.textContent='nav.fixed.bottom-0 button{padding:5px 0 7px !important;gap:1px !important;min-width:0 !important}nav.fixed.bottom-0 button span{font-size:12px !important;font-weight:600 !important;line-height:1.1 !important;white-space:nowrap !important;letter-spacing:-0.3px;overflow:visible !important;text-overflow:clip !important;max-width:none !important;width:max-content !important;display:inline-block !important;transform:scaleX(0.82);transform-origin:center}nav.fixed.bottom-0.z-40 img[data-namnam-icono]{flex-shrink:0;height:30px !important;width:30px !important;max-height:30px !important;max-width:30px !important;object-fit:contain}#namnam-tab-cuchara img{height:30px !important;width:30px !important;max-height:30px !important;max-width:30px !important}nav.fixed.bottom-0.z-40 img[data-namnam-icono=nam]{height:25px !important;width:auto !important;max-height:25px !important;max-width:44px !important}';document.head.appendChild(st);}
     var nav = document.querySelector('nav.fixed.bottom-0');
     if(!nav) return;
     var btns = nav.querySelectorAll('button');
@@ -4699,7 +4699,7 @@ html,body{overflow-x:hidden !important;}
 .namnam-cuchara-detalle{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;text-align:left;background:#FFF2F7;border:2px solid #F6D9E8;border-radius:18px;padding:13px 15px;margin:14px 0;color:#1E3A2F;font-family:Lexend,system-ui,sans-serif;cursor:pointer}
 .namnam-cuchara-detalle b{font-family:Baloo,Lexend,system-ui,sans-serif;color:#9B2C6B;font-size:21px;line-height:1.05}
 .namnam-cuchara-detalle span{display:block;font-size:13px;font-weight:700;color:#496657;margin-top:3px}
-#namnam-tab-cuchara{font-size:10px !important;min-width:0 !important;flex:none !important}
+#namnam-tab-cuchara{font-size:11px !important;min-width:0 !important;flex:none !important}
 @media(min-width:640px){#namnam-cuchara-overlay{align-items:center}.namnam-cuchara-actions{grid-template-columns:auto 1fr}}
 </style>
 <script id="namnam-cuchara-ronda8">
