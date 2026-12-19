@@ -3943,10 +3943,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v54'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v55'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v54'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v55'); }catch(e){}
       location.reload();
     }
   });
@@ -3964,7 +3964,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v54'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v55'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -8202,23 +8202,52 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
 
 </script>
 
-<script id="namnam-decisiones-2026-12-19">
-/* Decisiones de Yani 2026-12-19 (local, sin publicar).
-   Comentarios SOLO con cuenta: ni leer ni escribir sin sesion.
-   Estado real comprobado el 2026-12-19 con sondas de solo lectura y la
-   clave publica: la tabla comentarios existe pero el rol anon recibe
-   401 permission denied (42501), y la app no tiene sesion de Supabase
-   Auth (cuentas locales), asi que nadie puede leer/escribir todavia sin
-   abrir la tabla a visitantes (que es justo lo que Yani decidio que no).
-   Esto deja la interfaz preparada y honesta: visitante -> registro;
-   con cuenta -> caja de comentario que avisa de que aun no se publica
-   y NO guarda ni envia nada. Cuando exista Auth + RLS solo-authenticated,
-   aqui se conecta cargar/publicar de verdad. */
+<script id="namnam-comentarios-auth">
+/* PROTOTIPO LOCAL (2026-12-19, sin publicar): comentarios solo con cuenta
+   Supabase Auth. Sustituye al bloque namnam-decisiones-2026-12-19 en esta
+   copia. Requiere comentarios-auth.sql aplicado y signups activados.
+   - Visitante sin cuenta local: invitación a registrarse (como ahora).
+   - Cuenta local sin sesión Auth: activar/entrar con email+contraseña.
+   - Con sesión Auth: leer, publicar y borrar lo propio (admin: cualquiera).
+   La sesión que se mira aquí es solo para pintar la interfaz; quien decide
+   de verdad es RLS en Supabase (anon denegado, authenticated según política). */
 (function(){
   'use strict';
-  function emailSesion(){
+  var cliente=null, sesion=undefined; /* undefined=cargando, null=sin sesión */
+  var cacheReceta={}; /* titulo -> id | null | 'ambiguo' */
+
+  function sb(){
+    if(cliente)return cliente;
+    if(window.supabase&&window.SUPABASE_URL&&window.SUPABASE_KEY){
+      cliente=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_KEY);
+    }
+    return cliente;
+  }
+  function emailLocal(){
     try{return (localStorage.getItem('namnam_user_email')||localStorage.getItem('namnam_email')||'').trim().toLowerCase();}
     catch(e){return '';}
+  }
+  function nombreLocal(email){
+    try{
+      var users=JSON.parse(localStorage.getItem('namnam_users')||'[]');
+      for(var i=0;i<users.length;i++){
+        if(String(users[i].email||'').toLowerCase()===email)return users[i].name||'';
+      }
+    }catch(e){}
+    return '';
+  }
+  function esAdminUI(user){
+    return !!(user&&user.app_metadata&&user.app_metadata.role==='admin');
+  }
+  function detalleActual(){
+    var main=document.querySelector('main'); if(!main)return null;
+    var h1=main.querySelector('h1'); if(!h1)return null;
+    var h2s=[].slice.call(main.querySelectorAll('h2')).map(function(h){return (h.textContent||'').trim();});
+    if(h2s.indexOf('Ingredientes')<0||h2s.indexOf('Pasos')<0)return null;
+    if((main.textContent||'').indexOf('Ingredientes *')>=0)return null;
+    var pasos=[].slice.call(main.querySelectorAll('h2')).find(function(h){return (h.textContent||'').trim()==='Pasos';});
+    if(!pasos||!pasos.parentElement)return null;
+    return {titulo:(h1.textContent||'').trim(), contenedor:pasos.parentElement};
   }
   function irARegistro(){
     var perfil=[].slice.call(document.querySelectorAll('nav button')).find(function(b){
@@ -8232,60 +8261,254 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       if(reg)reg.click();
     },700);
   }
-  function detalleActual(){
-    var main=document.querySelector('main'); if(!main)return null;
-    var h1=main.querySelector('h1'); if(!h1)return null;
-    var h2s=[].slice.call(main.querySelectorAll('h2')).map(function(h){return (h.textContent||'').trim();});
-    if(h2s.indexOf('Ingredientes')<0||h2s.indexOf('Pasos')<0)return null;
-    if((main.textContent||'').indexOf('Ingredientes *')>=0)return null;
-    var pasos=[].slice.call(main.querySelectorAll('h2')).find(function(h){return (h.textContent||'').trim()==='Pasos';});
-    if(!pasos||!pasos.parentElement)return null;
-    return {titulo:(h1.textContent||'').trim(), contenedor:pasos.parentElement};
+  function tituloSeccion(sec){
+    var h=document.createElement('h2');
+    h.id='namnam-comentarios-titulo';
+    h.style.cssText='font-weight:900;color:#1E3A2F;font-size:20px;margin:0 0 8px';
+    h.textContent='Comentarios';
+    sec.appendChild(h);
   }
-  function pintar(){
+  function parrafo(sec,texto){
+    var p=document.createElement('p');
+    p.style.cssText='font-weight:600;color:#5A7367;margin:0 0 12px';
+    p.textContent=texto;
+    sec.appendChild(p);
+    return p;
+  }
+  function boton(texto,fondo,color){
+    var b=document.createElement('button');
+    b.type='button';
+    b.style.cssText='width:100%;padding:14px;border:0;border-radius:999px;background:'+fondo+';color:'+color+';font-weight:900;cursor:pointer;margin-top:10px';
+    b.textContent=texto;
+    return b;
+  }
+  function estadoEl(sec){
+    var p=document.createElement('p');
+    p.className='namnam-comentarios-estado';
+    p.setAttribute('role','status');
+    p.style.cssText='font-weight:700;color:#9B2C6B;margin:10px 0 0';
+    sec.appendChild(p);
+    return p;
+  }
+  function mensajeErrorAuth(error){
+    var m=String((error&&error.message)||'');
+    if(/invalid login credentials/i.test(m))return 'Email o contraseña no válidos. Si aún no activaste tu cuenta de comentarios, pulsa «Crear mi cuenta de comentarios».';
+    if(/already registered|already been registered/i.test(m))return 'Ese email ya tiene cuenta de comentarios: entra con tu contraseña.';
+    if(/email not confirmed/i.test(m))return 'Tu cuenta aún no está confirmada: revisa tu correo (y spam) y toca el enlace.';
+    if(/signups not allowed|signup.*disabled/i.test(m))return 'El registro de comentarios aún no está activado en ÑamÑam.';
+    if(/rate limit|too many/i.test(m))return 'Demasiados intentos seguidos: espera un poco y prueba otra vez.';
+    if(/password/i.test(m)&&/6|least|short/i.test(m))return 'La contraseña tiene que tener al menos 6 caracteres.';
+    return 'No se pudo: '+m;
+  }
+
+  /* --- Estados sin sesión Auth --- */
+  function pintarVisitante(sec){
+    tituloSeccion(sec);
+    parrafo(sec,'Los comentarios son solo para la familia Ñam con cuenta. Regístrate para leerlos y comentar.');
+    var b=boton('REGÍSTRATE','#1E3A2F','#fff');
+    b.addEventListener('click',irARegistro);
+    sec.appendChild(b);
+  }
+  function pintarActivacion(sec,email){
+    tituloSeccion(sec);
+    parrafo(sec,'Ya tienes cuenta en ÑamÑam. Para leer y escribir comentarios, activa tu cuenta con tu email y una contraseña (puede ser la misma que usas aquí).');
+    var lab=document.createElement('label');
+    lab.style.cssText='display:block;font-weight:900;color:#9B2C6B;margin:0 0 7px';
+    lab.textContent='Tu email';
+    var inputEmail=document.createElement('input');
+    inputEmail.type='email'; inputEmail.value=email; inputEmail.readOnly=true;
+    inputEmail.style.cssText='display:block;box-sizing:border-box;width:100%;border:1.5px solid #F0DCC0;border-radius:16px;padding:12px;font:inherit;background:#FFF8F0';
+    var lab2=document.createElement('label');
+    lab2.style.cssText='display:block;font-weight:900;color:#9B2C6B;margin:12px 0 7px';
+    lab2.textContent='Contraseña';
+    var inputPass=document.createElement('input');
+    inputPass.type='password'; inputPass.placeholder='Tu contraseña';
+    inputPass.setAttribute('autocomplete','current-password');
+    inputPass.style.cssText=inputEmail.style.cssText.replace('background:#FFF8F0','background:#fff');
+    var estado=estadoEl(sec);
+    var bEntrar=boton('Entrar a los comentarios','#A8E6CF','#1E3A2F');
+    var bCrear=boton('Crear mi cuenta de comentarios','#1E3A2F','#fff');
+    function trabajando(v){ bEntrar.disabled=v; bCrear.disabled=v; }
+    bEntrar.addEventListener('click',function(){
+      if(!inputPass.value){ estado.textContent='Escribe tu contraseña primero.'; inputPass.focus(); return; }
+      trabajando(true); estado.textContent='Entrando…';
+      sb().auth.signInWithPassword({email:email,password:inputPass.value}).then(function(r){
+        trabajando(false);
+        if(r.error){ estado.textContent=mensajeErrorAuth(r.error); return; }
+        sesion=r.data.session; pintar(true);
+      });
+    });
+    bCrear.addEventListener('click',function(){
+      if(!inputPass.value||inputPass.value.length<6){ estado.textContent='Pon una contraseña de al menos 6 caracteres.'; inputPass.focus(); return; }
+      trabajando(true); estado.textContent='Creando tu cuenta…';
+      sb().auth.signUp({
+        email:email,
+        password:inputPass.value,
+        options:{data:{name:nombreLocal(email)||email.split('@')[0]},
+                 emailRedirectTo:window.location.origin+window.location.pathname}
+      }).then(function(r){
+        trabajando(false);
+        if(r.error){ estado.textContent=mensajeErrorAuth(r.error); return; }
+        if(r.data.session){ sesion=r.data.session; pintar(true); return; }
+        estado.textContent='Cuenta creada: revisa tu correo (y spam) y toca el enlace de confirmación. Después vuelve aquí y entra.';
+      });
+    });
+    sec.appendChild(lab); sec.appendChild(inputEmail);
+    sec.appendChild(lab2); sec.appendChild(inputPass);
+    sec.appendChild(bEntrar); sec.appendChild(bCrear); sec.appendChild(estado);
+  }
+
+  /* --- Con sesión Auth: leer / publicar / borrar --- */
+  function resolverReceta(titulo){
+    if(titulo in cacheReceta)return Promise.resolve(cacheReceta[titulo]);
+    return sb().from('recetas').select('id').eq('titulo',titulo).limit(2).then(function(r){
+      var v=null;
+      if(!r.error&&r.data){
+        if(r.data.length===1)v=r.data[0].id;
+        else if(r.data.length>1)v='ambiguo';
+      }
+      cacheReceta[titulo]=v;
+      return v;
+    });
+  }
+  function pintarComentarios(sec,det){
+    tituloSeccion(sec);
+    var lista=document.createElement('div');
+    lista.className='namnam-comentarios-lista';
+    sec.appendChild(lista);
+    var cargando=parrafo(lista,'Cargando comentarios…');
+    var lab=document.createElement('label');
+    lab.htmlFor='namnam-comentario-texto';
+    lab.style.cssText='display:block;font-weight:900;color:#9B2C6B;margin:12px 0 7px';
+    lab.textContent='Tu comentario';
+    var ta=document.createElement('textarea');
+    ta.id='namnam-comentario-texto'; ta.rows=3; ta.maxLength=1000;
+    ta.placeholder='Escribe tu comentario…';
+    ta.style.cssText='display:block;box-sizing:border-box;width:100%;border:1.5px solid #F0DCC0;border-radius:16px;padding:12px;font:inherit';
+    var bPublicar=boton('Publicar comentario','#A8E6CF','#1E3A2F');
+    var estado=estadoEl(sec);
+    sec.appendChild(lab); sec.appendChild(ta); sec.appendChild(bPublicar); sec.appendChild(estado);
+
+    var recetaId=null;
+    function fila(c){
+      var div=document.createElement('div');
+      div.style.cssText='border-top:1.5px solid #F0DCC0;padding:10px 0';
+      var cab=document.createElement('p');
+      cab.style.cssText='margin:0 0 4px;font-weight:900;color:#1E3A2F';
+      var fecha='';
+      try{fecha=new Date(c.created_at).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'});}catch(e){}
+      cab.textContent=(c.nombre||'Familia Ñam')+(fecha?' · '+fecha:'');
+      var txt=document.createElement('p');
+      txt.style.cssText='margin:0;font-weight:600;color:#33473C;white-space:pre-wrap;overflow-wrap:anywhere';
+      txt.textContent=c.texto||'';
+      div.appendChild(cab); div.appendChild(txt);
+      var user=sesion&&sesion.user;
+      if(user&&(c.user_id===user.id||esAdminUI(user))){
+        var bBorrar=document.createElement('button');
+        bBorrar.type='button';
+        bBorrar.textContent='Borrar';
+        bBorrar.style.cssText='margin-top:6px;border:0;background:none;color:#9B2C6B;font-weight:900;cursor:pointer;padding:4px 0';
+        bBorrar.addEventListener('click',function(){
+          if(!window.confirm('¿Borrar este comentario?'))return;
+          sb().from('comentarios').delete().eq('id',c.id).then(function(r){
+            if(r.error){ estado.textContent='No se pudo borrar: '+r.error.message; return; }
+            div.remove();
+            if(!lista.querySelector('div'))parrafo(lista,'Todavía no hay comentarios. ¡Escribe el primero!');
+          });
+        });
+        div.appendChild(bBorrar);
+      }
+      return div;
+    }
+    function cargar(){
+      sb().from('comentarios')
+        .select('id,user_id,nombre,texto,created_at')
+        .eq('receta_id',recetaId)
+        .order('created_at',{ascending:true})
+        .limit(200)
+        .then(function(r){
+          lista.innerHTML='';
+          if(r.error){ parrafo(lista,'No se pudieron cargar los comentarios. Tu sesión puede haber caducado: sal y vuelve a entrar.'); return; }
+          if(!r.data||!r.data.length){ parrafo(lista,'Todavía no hay comentarios. ¡Escribe el primero!'); return; }
+          r.data.forEach(function(c){ lista.appendChild(fila(c)); });
+        });
+    }
+    resolverReceta(det.titulo).then(function(id){
+      if(id==='ambiguo'){
+        cargando.textContent='Hay más de una receta con este título y no puedo saber a cuál pertenecen los comentarios.';
+        bPublicar.disabled=true; ta.disabled=true; return;
+      }
+      if(!id){
+        cargando.textContent='Esta receta aún no está guardada en el servidor, así que todavía no tiene comentarios.';
+        bPublicar.disabled=true; ta.disabled=true; return;
+      }
+      recetaId=id; cargar();
+    });
+    bPublicar.addEventListener('click',function(){
+      var texto=ta.value.trim();
+      if(!texto){ estado.textContent='Escribe tu comentario primero.'; ta.focus(); return; }
+      if(!recetaId){ estado.textContent='Espera a que carguen los comentarios.'; return; }
+      bPublicar.disabled=true; estado.textContent='Publicando…';
+      sb().from('comentarios')
+        .insert({receta_id:recetaId,texto:texto})
+        .select('id,user_id,nombre,texto,created_at')
+        .single()
+        .then(function(r){
+          bPublicar.disabled=false;
+          if(r.error){ estado.textContent='No se pudo publicar: '+r.error.message+'. Tu comentario no se ha guardado.'; return; }
+          estado.textContent='';
+          ta.value='';
+          var vacio=lista.querySelector('p');
+          if(vacio&&/Todavía no hay/.test(vacio.textContent))lista.innerHTML='';
+          lista.appendChild(fila(r.data));
+        });
+    });
+  }
+
+  function pintar(forzar){
     var det=detalleActual();
     var existente=document.querySelector('.namnam-comentarios');
     if(!det){ if(existente)existente.remove(); return; }
-    var conCuenta=!!emailSesion();
-    var clave=det.titulo+'|'+(conCuenta?'cuenta':'visita');
-    if(existente&&existente.dataset.clave===clave&&existente.parentElement===det.contenedor)return;
+    if(sesion===undefined)return; /* aún comprobando sesión */
+    var email=emailLocal();
+    var modo=sesion?'auth':(email?'activar':'visita');
+    var clave=det.titulo+'|'+modo+'|'+(sesion&&sesion.user?sesion.user.id:'');
+    if(!forzar&&existente&&existente.dataset.clave===clave&&existente.parentElement===det.contenedor)return;
     if(existente)existente.remove();
     var sec=document.createElement('section');
     sec.className='namnam-comentarios';
     sec.dataset.clave=clave;
     sec.setAttribute('aria-labelledby','namnam-comentarios-titulo');
-    sec.style.cssText='margin-top:24px;background:#fff;border:1.5px solid #F0DCC0;border-radius:24px;padding:16px;';
-    if(!conCuenta){
-      sec.innerHTML='<h2 id="namnam-comentarios-titulo" style="font-weight:900;color:#1E3A2F;font-size:20px;margin:0 0 8px">Comentarios</h2>'
-        +'<p style="font-weight:600;color:#5A7367;margin:0 0 12px">Los comentarios son solo para la familia Ñam con cuenta. Regístrate para leerlos y comentar.</p>'
-        +'<button type="button" class="namnam-comentarios-registrarme" style="width:100%;padding:14px;border:0;border-radius:999px;background:#1E3A2F;color:#fff;font-weight:900;cursor:pointer">REGÍSTRATE</button>';
-      sec.querySelector('.namnam-comentarios-registrarme').addEventListener('click',irARegistro);
-    }else{
-      sec.innerHTML='<h2 id="namnam-comentarios-titulo" style="font-weight:900;color:#1E3A2F;font-size:20px;margin:0 0 8px">Comentarios</h2>'
-        +'<p style="font-weight:600;color:#5A7367;margin:0 0 12px">Los comentarios aparecerán aquí cuando estén disponibles.</p>'
-        +'<label for="namnam-comentario-texto" style="display:block;font-weight:900;color:#9B2C6B;margin:0 0 7px">Tu comentario</label>'
-        +'<textarea id="namnam-comentario-texto" rows="3" placeholder="Escribe tu comentario…" style="display:block;box-sizing:border-box;width:100%;border:1.5px solid #F0DCC0;border-radius:16px;padding:12px;font:inherit"></textarea>'
-        +'<button type="button" class="namnam-comentarios-publicar" style="width:100%;margin-top:10px;padding:14px;border:0;border-radius:999px;background:#A8E6CF;color:#1E3A2F;font-weight:900;cursor:pointer">Publicar comentario</button>'
-        +'<p class="namnam-comentarios-estado" role="status" style="font-weight:700;color:#9B2C6B;margin:10px 0 0"></p>';
-      sec.querySelector('.namnam-comentarios-publicar').addEventListener('click',function(){
-        var ta=sec.querySelector('#namnam-comentario-texto');
-        var estado=sec.querySelector('.namnam-comentarios-estado');
-        if(!ta.value.trim()){ estado.textContent='Escribe tu comentario primero.'; ta.focus(); return; }
-        estado.textContent='Todavía no se pueden publicar comentarios en ÑamÑam. Tu comentario no se ha guardado.';
-      });
-    }
+    sec.style.cssText='margin-top:24px;background:#fff;border:1.5px solid #F0DCC0;border-radius:24px;padding:16px';
+    if(modo==='visita')pintarVisitante(sec);
+    else if(modo==='activar')pintarActivacion(sec,email);
+    else pintarComentarios(sec,det);
     det.contenedor.appendChild(sec);
+  }
+
+  if(sb()){
+    sb().auth.getSession().then(function(r){
+      sesion=(r.data&&r.data.session)||null;
+      pintar(true);
+    });
+    sb().auth.onAuthStateChange(function(_evento,nuevaSesion){
+      sesion=nuevaSesion||null;
+      pintar(true);
+    });
+  }else{
+    sesion=null;
   }
   var pendiente=false;
   function programar(){
-    if(pendiente)return; pendiente=true;
-    setTimeout(function(){ pendiente=false; pintar(); },120);
+    if(pendiente)return;
+    pendiente=true;
+    setTimeout(function(){ pendiente=false; pintar(false); },120);
   }
   if(document.body&&typeof MutationObserver!=='undefined'){
     new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
   }
-  setInterval(pintar,1500);
-  pintar();
+  setInterval(function(){ pintar(false); },1500);
+  pintar(false);
 })();
 </script>
 </body>
