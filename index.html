@@ -3943,10 +3943,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v57'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v58'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v57'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v58'); }catch(e){}
       location.reload();
     }
   });
@@ -3964,7 +3964,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v57'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v58'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -8526,6 +8526,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
 (function(){
   'use strict';
   var cliente=null, sesion=undefined, modal=null, banner=null;
+  var accesoEstado={modo:'entrar',email:'',name:''};
   var ADMIN_EMAIL='yanih85@gmail.com';
 
   function sb(){
@@ -8625,7 +8626,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     return 'No se pudo: '+m;
   }
 
-  /* ---------- Modal único de acceso ---------- */
+  /* ---------- Acceso único: modal e incrustado en Perfil ---------- */
   function campo(etiqueta,tipo,valor,autocomplete,placeholder){
     var lab=document.createElement('label');
     lab.style.cssText='display:block;font-weight:900;color:#9B2C6B;margin:12px 0 7px';
@@ -8644,23 +8645,18 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     return b;
   }
   function cerrarModal(){ if(modal){modal.remove();modal=null;} }
-  function abrirAcceso(opciones){
+  function construirAcceso(opciones,incrustado){
     opciones=opciones||{};
-    if(!sb())return;
-    cerrarModal();
-    var emailPrevio=(opciones.email||emailLocal()||'').trim().toLowerCase();
+    var emailPrevio=(opciones.email||accesoEstado.email||emailLocal()||'').trim().toLowerCase();
     var modo=opciones.modo==='registro'?'registro':'entrar';
     var migrando=!!(emailPrevio&&!sesion);
-    modal=document.createElement('div');
-    modal.className='namnam-acceso-unico';
-    modal.setAttribute('role','dialog');
-    modal.setAttribute('aria-modal','true');
-    modal.setAttribute('aria-labelledby','namnam-acceso-titulo');
-    modal.style.cssText='position:fixed;inset:0;z-index:10050;background:rgba(30,58,47,.45);display:flex;align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box';
     var caja=document.createElement('section');
-    caja.style.cssText='background:#FFF8F0;border-radius:28px;padding:20px;width:100%;max-width:430px;max-height:92vh;overflow:auto;box-sizing:border-box;box-shadow:0 18px 50px rgba(0,0,0,.25)';
+    caja.className=incrustado?'namnam-acceso-incrustado':'namnam-acceso-caja';
+    caja.style.cssText=incrustado
+      ?'background:#FFF8F0;border-radius:24px;padding:18px;width:100%;box-sizing:border-box;text-align:left;margin-top:16px'
+      :'background:#FFF8F0;border-radius:28px;padding:20px;width:100%;max-width:430px;max-height:92vh;overflow:auto;box-sizing:border-box;box-shadow:0 18px 50px rgba(0,0,0,.25)';
     var h=document.createElement('h2');
-    h.id='namnam-acceso-titulo';
+    h.className='namnam-acceso-titulo';
     h.style.cssText='margin:0 0 6px;color:#1E3A2F;font-size:24px;font-weight:900';
     h.textContent=migrando?'Activa tu cuenta ÑamÑam':'Tu cuenta ÑamÑam';
     var p=document.createElement('p');
@@ -8687,6 +8683,8 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     var cEmail=campo('Email','email',emailPrevio,'email','tu@correo.es');
     var cPass=campo('Contraseña','password',opciones.password||'','current-password','Tu contraseña');
     caja.appendChild(cNombre.lab); caja.appendChild(cEmail.lab); caja.appendChild(cPass.lab);
+    cEmail.input.addEventListener('input',function(){accesoEstado.email=cEmail.input.value.trim().toLowerCase();});
+    cNombre.input.addEventListener('input',function(){accesoEstado.name=cNombre.input.value;});
     var estado=document.createElement('p');
     estado.setAttribute('role','status');
     estado.style.cssText='font-weight:700;color:#9B2C6B;margin:12px 0 0;min-height:1.2em';
@@ -8710,7 +8708,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       sb().auth.signInWithPassword({email:d.email,password:d.password}).then(function(r){
         trabajando(false);
         if(r.error){estado.textContent=mensajeError(r.error);return;}
-        cerrarModal();
+        cerrarModal();caja.remove();
         alCambiarSesion(r.data.session,true);
       });
     });
@@ -8725,7 +8723,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       }}).then(function(r){
         trabajando(false);
         if(r.error){estado.textContent=mensajeError(r.error);return;}
-        if(r.data.session){cerrarModal();alCambiarSesion(r.data.session,true);return;}
+        if(r.data.session){cerrarModal();caja.remove();alCambiarSesion(r.data.session,true);return;}
         estado.textContent='Cuenta creada: revisa tu correo (y spam) y toca el enlace de confirmación. Después vuelve aquí y entra con tu contraseña.';
       });
     });
@@ -8743,6 +8741,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     });
     bCerrar.addEventListener('click',cerrarModal);
     function pintarModo(){
+      accesoEstado.modo=modo;
       var entrar=modo==='entrar';
       tabEntrar.style.background=entrar?'#9B2C6B':'transparent';
       tabEntrar.style.color=entrar?'#fff':'#5A7367';
@@ -8758,13 +8757,49 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       bCambio.textContent=entrar?'¿No tienes cuenta? Regístrate':'¿Ya tienes cuenta? Inicia sesión';
       estado.textContent='';
     }
-    modal.addEventListener('click',function(e){if(e.target===modal)cerrarModal();});
     pintarModo();
     caja.appendChild(bEntrar);caja.appendChild(bCrear);
-    caja.appendChild(bOlvido);caja.appendChild(bCambio);caja.appendChild(bCerrar);caja.appendChild(estado);
-    modal.appendChild(caja);
+    caja.appendChild(bOlvido);caja.appendChild(bCambio);
+    if(!incrustado)caja.appendChild(bCerrar);
+    caja.appendChild(estado);
+    return caja;
+  }
+  function abrirAcceso(opciones){
+    if(!sb())return;
+    cerrarModal();
+    modal=document.createElement('div');
+    modal.className='namnam-acceso-unico';
+    modal.setAttribute('role','dialog');
+    modal.setAttribute('aria-modal','true');
+    modal.style.cssText='position:fixed;inset:0;z-index:10050;background:rgba(30,58,47,.45);display:flex;align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box';
+    modal.addEventListener('click',function(e){if(e.target===modal)cerrarModal();});
+    modal.appendChild(construirAcceso(opciones,false));
     document.body.appendChild(modal);
-    (emailPrevio?cPass.input:cEmail.input).focus();
+    var foco=modal.querySelector('input[type="email"]');
+    if(foco&&!(opciones&&opciones.email))foco.focus();
+  }
+  /* Visitante en Perfil: acceso directo incrustado, sin botones ni modal. */
+  function pintarAccesoPerfil(){
+    var existente=document.querySelector('.namnam-acceso-incrustado');
+    if(sesion){if(existente)existente.remove();return;}
+    if(sesion===undefined||!sb())return;
+    var h1=null, titulos=document.querySelectorAll('h1');
+    for(var i=0;i<titulos.length;i++){
+      if((titulos[i].textContent||'').trim()==='Mi perfil'){h1=titulos[i];break;}
+    }
+    if(!h1)return;
+    var tarjeta=h1.parentElement;
+    if(!tarjeta)return;
+    document.querySelectorAll('main button').forEach(function(b){
+      if(b.closest('.namnam-acceso-incrustado'))return;
+      if(/^(REGÍSTRATE|Registrarme|Crear cuenta|Iniciar sesión|Entrar|Añadir receta manual|Subir por URL uno|Subida masiva por URL)$/i.test(textoBoton(b))){
+        b.style.display='none';b.dataset.namnamOcultoAcceso='1';
+      }
+    });
+    if(existente&&tarjeta.contains(existente))return;
+    if(existente)existente.remove();
+    tarjeta.appendChild(construirAcceso(
+      {modo:accesoEstado.modo,email:accesoEstado.email||emailLocal(),name:accesoEstado.name},true));
   }
   window.namnamAbrirAcceso=abrirAcceso;
 
@@ -8801,7 +8836,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   function textoBoton(el){return (el.textContent||'').trim().replace(/\s+/g,' ');}
   document.addEventListener('click',function(e){
     var btn=e.target.closest?e.target.closest('button'):null;
-    if(!btn||btn.closest('.namnam-acceso-unico')||btn.closest('.namnam-comentarios'))return;
+    if(!btn||btn.closest('.namnam-acceso-unico')||btn.closest('.namnam-acceso-incrustado')||btn.closest('.namnam-comentarios'))return;
     var t=textoBoton(btn);
     if(/^cerrar sesión$/i.test(t)){
       e.preventDefault();e.stopPropagation();
@@ -8831,7 +8866,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   },true);
   document.addEventListener('submit',function(e){
     var form=e.target;
-    if(!form||form.closest('.namnam-acceso-unico')||form.closest('.namnam-comentarios'))return;
+    if(!form||form.closest('.namnam-acceso-unico')||form.closest('.namnam-acceso-incrustado')||form.closest('.namnam-comentarios'))return;
     if(sesion)return;
     if(!form.querySelector('input[type="password"]'))return;
     e.preventDefault();e.stopPropagation();
@@ -8861,6 +8896,8 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       alCambiarSesion(nueva||null,evento==='SIGNED_IN');
     });
     setInterval(pintarBannerMigracion,2500);
+    setInterval(pintarAccesoPerfil,700);
+    pintarAccesoPerfil();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arrancar);
   else arrancar();
