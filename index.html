@@ -2583,6 +2583,62 @@ window.SUPABASE_URL="https://crfaymurydqtiswxybkf.supabase.co";
 window.SUPABASE_KEY="sb_publishable_0uGGnhSNZ8u9OMUEglqbVw__e8T6zf0";
 window.SUPABASE_ANON=window.SUPABASE_KEY;
 </script>
+<script id="namnam-seguridad-despensa-notas">
+/* Ñam Ñam · Seguridad despensa/notas (2026-12-19, sin publicar)
+   Las llamadas REST a despensa/notas deben llevar el token de la sesión
+   Supabase Auth, no la clave pública como Bearer. Así, al aplicar el RLS
+   de cuentas-unificadas-rls.sql (authenticated + email del token), cada
+   persona solo lee/escribe lo suyo. Sin sesión no se hace la llamada. */
+(function(){
+  'use strict';
+  if(window.__namnamSeguridadDespensaNotas)return;
+  window.__namnamSeguridadDespensaNotas=true;
+  var fetchOriginal=window.fetch.bind(window);
+  function tokenGuardado(){
+    try{
+      for(var i=0;i<localStorage.length;i++){
+        var k=localStorage.key(i);
+        if(k&&/^sb-.*-auth-token$/.test(k)){
+          var v=JSON.parse(localStorage.getItem(k)||'null');
+          var s=(v&&v.currentSession)||v;
+          if(s&&s.access_token)return s.access_token;
+        }
+      }
+    }catch(e){}
+    return null;
+  }
+  async function tokenSesion(){
+    if(window.namnamAuth&&window.namnamAuth.auth){
+      try{
+        var r=await window.namnamAuth.auth.getSession();
+        var s=r&&r.data&&r.data.session;
+        if(s&&s.access_token)return s.access_token;
+      }catch(e){}
+    }
+    return tokenGuardado();
+  }
+  window.namnamTokenSesion=tokenSesion;
+  window.fetch=async function(input,init){
+    var url=typeof input==='string'?input:((input&&input.url)||'');
+    if(/\/rest\/v1\/(despensa|notas)(\?|$)/.test(url)){
+      var token=await tokenSesion();
+      if(!token){
+        return new Response('[]',{status:401,headers:{'Content-Type':'application/json'}});
+      }
+      init=Object.assign({},init||{});
+      var headers=new Headers(init.headers||(typeof input!=='string'&&input&&input.headers)||{});
+      headers.set('Authorization','Bearer '+token);
+      if(window.SUPABASE_KEY)headers.set('apikey',window.SUPABASE_KEY);
+      init.headers=headers;
+      if(typeof input!=='string'&&input&&input.url){
+        return fetchOriginal(new Request(input,init));
+      }
+      return fetchOriginal(url,init);
+    }
+    return fetchOriginal(input,init);
+  };
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style id="namnam-allmymeals-style">
@@ -3943,10 +3999,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v59'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v60'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v59'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v60'); }catch(e){}
       location.reload();
     }
   });
@@ -3964,7 +4020,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v59'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v60'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
