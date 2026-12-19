@@ -3943,10 +3943,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v51'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v52'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v51'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v52'); }catch(e){}
       location.reload();
     }
   });
@@ -3964,7 +3964,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v51'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v52'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
