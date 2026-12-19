@@ -3943,10 +3943,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v58'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v59'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v58'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v59'); }catch(e){}
       location.reload();
     }
   });
@@ -3964,7 +3964,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v58'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v59'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -6327,7 +6327,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
          ingredientes, leer el texto escrito en pantalla del reel en el
          móvil (MP4 del CDN + OCR a ~1 fotograma/segundo), sin subir nada
          a ningún servidor y sin cuenta de Instagram en la app. */
-      var faltaAlgo = !borrador.pasos.length || !borrador.ingredientes.length;
+      var faltaAlgo = borrador.pasos.length <= 1 || !borrador.ingredientes.length;
       if (plataforma(item.url) !== 'instagram' || !faltaAlgo) return cerrarAvisos();
       return completarConTextoEnPantalla(item, borrador).then(function (resultado) {
         if (resultado && resultado.leido) {
@@ -6442,7 +6442,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   var MODIFICADORES_ING = ('en de la el los las polvo rallado rallada picado picada molido molida ' +
     'fresco fresca seco seca virgen extra negra negro blanca blanco roja rojo verde ' +
     'picante dulce salado salada ahumado ahumada cocido cocida crudo cruda').split(' ');
-  function corregirPalabraOcr(palabra) {
+  function corregirPalabraOcr(palabra, umbralExtra) {
     var n = normalizarTextoOcr(palabra);
     if (n.length < 5 || PALABRAS_INGREDIENTE.indexOf(n) !== -1) return palabra;
     var diccionario = PALABRAS_INGREDIENTE.concat(
@@ -6454,16 +6454,28 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       if (d < mejorDist) { segundaDist = mejorDist; mejorDist = d; mejor = cand; }
       else if (d < segundaDist) segundaDist = d;
     });
-    var umbral = n.length >= 5 ? 2 : 1;
+    var umbral = (n.length >= 5 ? 2 : 1) + (umbralExtra || 0);
     if (/^min/.test(n) && mejor === 'minutos') umbral = 3;
     return (mejor && mejorDist <= umbral && segundaDist > mejorDist)
       ? mejor : palabra;
   }
   function corregirLineaOcr(linea) {
-    return linea.split(' ').map(function (tok) {
-      var m = tok.match(/^([^a-záéíóúñ]*)([a-záéíóúñ]+)([^a-záéíóúñ]*)$/i);
+    var tokens = linea.split(' ');
+    /* Si una palabra de la línea ya es ingrediente conocido («moscada»),
+       la vecina puede corregirse con más margen («wwnez» -> «nuez»). */
+    var hayConocida = tokens.some(function (tok) {
+      var limpiaTok = tok.replace(/([a-záéíóúñ])\d+(?=[a-záéíóúñ])/gi, '$1')
+        .replace(/[^a-záéíóúñ]/gi, '');
+      return PALABRAS_INGREDIENTE.indexOf(
+        normalizarTextoOcr(corregirPalabraOcr(limpiaTok))) !== -1;
+    });
+    return tokens.map(function (tok) {
+      /* «mm6scada»: dígito colado dentro de la palabra; se quita y se
+         corrige contra el diccionario («moscada»). */
+      var sinDigitos = tok.replace(/([a-záéíóúñ])\d+(?=[a-záéíóúñ])/gi, '$1');
+      var m = sinDigitos.match(/^([^a-záéíóúñ]*)([a-záéíóúñ]+)([^a-záéíóúñ]*)$/i);
       if (!m) return tok;
-      return m[1] + corregirPalabraOcr(m[2]) + m[3];
+      return m[1] + corregirPalabraOcr(m[2], hayConocida ? 1 : 0) + m[3];
     }).join(' ');
   }
   /* Frase de ingrediente de verdad: tras quitar cantidad/unidad, todas
@@ -6509,7 +6521,9 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       var limpia = corregirLineaOcr(limpiarLinea(linea.replace(/#\S+/g, '').trim())
         .replace(/(\d+)\s*[*º°]\s*C\b/g, '$1°C')
         .replace(/(\d+)°C(\d)/g, '$1°C $2')
-        .replace(/(\d)(minutos?|horas?|segundos?)\b/gi, '$1 $2'));
+        .replace(/(\d)(minutos?|horas?|segundos?)\b/gi, '$1 $2')
+        .replace(/(\d+)\s*°(?!C)(?=\s+\d+\s*(?:minutos?|min\b))/g, '$1°C')
+        .replace(/(\d+)\s*min\b/gi, '$1 minutos'));
       if (!limpia) return;
       var conTempOTiempo = /(\d+\s*(°\s*c|grados)|\d+\s*(minutos?|min\b|horas?|h\b|segundos?))/i.test(limpia);
       var conVerbo = RE_VERBO.test(limpia);
@@ -6798,7 +6812,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     return m ? m[1] : '';
   }
   function claveCacheOcr(shortcode) {
-    return 'namnam-ocr-ig-v2:' + shortcode;
+    return 'namnam-ocr-ig-v3:' + shortcode;
   }
   function leerCacheOcr(shortcode) {
     if (!shortcode) return null;
@@ -6841,18 +6855,142 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
         clasificado.resto.join('\n');
     }
   }
+
+  /* --- Ver los pasos en el vídeo (2026-12-19): si faltan pasos
+     escritos, 10 fotogramas van a la función ver-pasos, que describe
+     SOLO lo que se ve hacer, sin inventar cantidades/tiempos. */
+  function claveCacheVision(shortcode) {
+    return 'namnam-vision-ig-v1:' + shortcode;
+  }
+  function leerCacheVision(shortcode) {
+    if (!shortcode) return null;
+    try {
+      var datos = JSON.parse(localStorage.getItem(claveCacheVision(shortcode)) || 'null');
+      return datos && Array.isArray(datos.pasos) && datos.pasos.length ? datos.pasos : null;
+    } catch (e) { return null; }
+  }
+  function sacarFotogramas(blob, cuantos) {
+    var urlObjeto = URL.createObjectURL(blob);
+    var video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.preload = 'auto';
+    video.src = urlObjeto;
+    function terminar() { try { URL.revokeObjectURL(urlObjeto); } catch (e) {} }
+    return esperarEventoVideo(video, 'loadedmetadata', 30000).then(function () {
+      var duracion = Math.min(video.duration || 0, VIDEO_MAX_SEGUNDOS);
+      if (!isFinite(duracion) || duracion <= 0) throw new Error('video-no-legible');
+      var fotogramas = [], indice = 0;
+      function siguiente() {
+        if (indice >= cuantos) return Promise.resolve(fotogramas);
+        var t = duracion * (indice + 0.5) / cuantos;
+        video.currentTime = t;
+        return esperarEventoVideo(video, 'seeked', 8000).catch(function () {}).then(function () {
+          var vw = video.videoWidth || 720, vh = video.videoHeight || 1280;
+          var escala = Math.min(1, 512 / vw);
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(vw * escala));
+          canvas.height = Math.max(1, Math.round(vh * escala));
+          canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+          var datos = canvas.toDataURL('image/jpeg', 0.72);
+          fotogramas.push({ segundo: Math.round(t), imagen: datos.split(',')[1] || '' });
+          indice++;
+          return siguiente();
+        });
+      }
+      return siguiente();
+    }).then(function (f) { terminar(); return f; },
+            function (e) { terminar(); throw e; });
+  }
+  function verPasosEnVideo(borrador, blob, shortcode, lineasOcr) {
+    var enCache = leerCacheVision(shortcode);
+    if (enCache) return Promise.resolve(enCache);
+    var base = baseSupabase();
+    if (!base || !window.SUPABASE_KEY) return Promise.resolve(null);
+    return sacarFotogramas(blob, 10).then(function (fotogramas) {
+      return fetchConTimeout(base + '/functions/v1/ver-pasos', {
+        method: 'POST',
+        headers: cabecerasSupabase({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          shortcode: shortcode || '',
+          fotogramas: fotogramas,
+          contexto: {
+            ingredientes: borrador.ingredientes || [],
+            texto_pantalla: deduplicarOcr(lineasOcr || []).slice(0, 30),
+            pasos_escritos: borrador.pasos || []
+          }
+        })
+      }, 120000);
+    }).then(function (r) { return r.json(); }).then(function (datos) {
+      if (!datos || !datos.ok || !Array.isArray(datos.pasos) || !datos.pasos.length) return null;
+      var pasos = datos.pasos.map(function (p) { return texto(p && p.texto); })
+        .filter(Boolean);
+      if (!pasos.length) return null;
+      if (shortcode) {
+        try {
+          localStorage.setItem(claveCacheVision(shortcode),
+            JSON.stringify({ pasos: pasos, fecha: new Date().toISOString() }));
+        } catch (e) {}
+      }
+      return pasos;
+    }).catch(function () { return null; });
+  }
+  function aplicarPasosVistos(borrador, pasosVistos) {
+    if (!pasosVistos || pasosVistos.length <= borrador.pasos.length) return false;
+    borrador.pasos = pasosVistos;
+    borrador.origen = (borrador.origen || 'funcion') + '+vision';
+    return true;
+  }
+  var AVISO_VISION = ' Los pasos salen de lo que se ve hacer en el ' +
+    'vídeo: revísalos bien antes de guardar, que puede colarse algún fallo.';
+
   function completarConTextoEnPantalla(item, borrador) {
     var shortcode = shortcodeInstagram(item.url) ||
       shortcodeInstagram(borrador.fuente_url);
     var enCache = leerCacheOcr(shortcode);
     if (enCache) {
       fusionarTextoEnPantalla(item, borrador, enCache, enCache.lineas);
+      var visionCache = borrador.pasos.length <= 1
+        ? leerCacheVision(shortcode) : null;
+      if (visionCache && aplicarPasosVistos(borrador, visionCache)) {
+        return Promise.resolve({
+          leido: true,
+          aviso: 'El texto en pantalla y los pasos de este reel ya los ' +
+            'había leído antes en tu móvil.' + AVISO_VISION
+        });
+      }
+      if (borrador.pasos.length <= 1 && texto(borrador.video_mp4_url)) {
+        return fetchConTimeout(borrador.video_mp4_url, {}, 120000)
+          .then(function (r) {
+            if (!r.ok) throw new Error('mp4-' + r.status);
+            return r.blob();
+          }).then(function (blob) {
+            return verPasosEnVideo(borrador, blob, shortcode, enCache.lineas);
+          }).then(function (pasosVistos) {
+            if (aplicarPasosVistos(borrador, pasosVistos)) {
+              return { leido: true, aviso: 'He leído el texto en pantalla ' +
+                'de antes y he mirado el vídeo para sacar los pasos.' + AVISO_VISION };
+            }
+            return null;
+          }).catch(function () { return null; }).then(function (resultado) {
+            if (resultado) return resultado;
+            return {
+              leido: true,
+              aviso: 'El texto en pantalla de este reel ya lo había leído ' +
+                'antes en tu móvil y lo he reutilizado. No he podido sacar ' +
+                'más pasos del vídeo esta vez; complétalos tú viéndolo si quieres.'
+            };
+          });
+      }
       return Promise.resolve({
         leido: true,
         aviso: 'El texto en pantalla de este reel ya lo había leído antes ' +
           'en tu móvil y lo he reutilizado sin volver a pedirlo a ' +
           'Instagram. Revísalo: puede haber errores de lectura, y lo que ' +
-          'se ve hacer pero no está escrito no me lo invento.'
+          'se ve hacer pero no está escrito no me lo invento.' +
+          (enCache.pasos.length <= 1
+            ? ' No he encontrado más pasos escritos en el vídeo: lo ' +
+              'demás se ve hacer, pero no está escrito; complétalos tú ' +
+              'viendo el vídeo si quieres.'
+            : '')
       });
     }
     if (!texto(borrador.video_mp4_url)) {
@@ -6888,6 +7026,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       }
     }
     progreso(2, trabajo.texto);
+    var blobVideo = null;
     return fetchConTimeout(borrador.video_mp4_url, {}, 120000)
       .then(function (r) {
         if (!r.ok) throw new Error('mp4-' + r.status);
@@ -6895,11 +7034,12 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       }).then(function (blob) {
         if (trabajo.cancelado) throw new Error('cancelado');
         if (blob.size > VIDEO_MAX_BYTES) throw new Error('video-grande');
+        blobVideo = blob;
         progreso(6, 'Vídeo descargado (' +
           Math.max(1, Math.round(blob.size / 1048576)) +
           ' MB). Leyendo el texto en pantalla en tu móvil…');
         return leerTextoEnPantalla(blob, {
-          intervaloSegundos: 1, maxFotogramas: 90,
+          intervaloSegundos: 0.5, maxFotogramas: 180,
           trabajo: trabajo, progreso: progreso
         });
       }).then(function (leido) {
@@ -6916,6 +7056,12 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
           borrador.miniatura = leido.miniatura;
         }
         borrador.origen = 'funcion+ocr-enlace';
+        var promesaVision = borrador.pasos.length <= 1 && blobVideo
+          ? (progreso(94, 'Mirando el vídeo para sacar los pasos que se ven hacer…'),
+             verPasosEnVideo(borrador, blobVideo, shortcode, leido.lineas))
+          : Promise.resolve(null);
+        return promesaVision.then(function (pasosVistos) {
+        var conVision = aplicarPasosVistos(borrador, pasosVistos);
         if (trabajoVideo === trabajo) trabajoVideo = null;
         pintarProgresoVideo();
         return {
@@ -6924,6 +7070,11 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
             'móvil y lo he cruzado con la descripción sin duplicar. ' +
             'Revísalo bien: puede haber errores de lectura, y lo que se ' +
             've hacer pero no está escrito no me lo invento.' +
+            (clasificado.pasos.length <= 1 && !conVision
+              ? ' No he encontrado más pasos escritos en el vídeo y no ' +
+                'he podido sacarlos de lo que se ve esta vez; ' +
+                'complétalos tú viendo el vídeo si quieres.'
+              : '') +
             (leido.recortado
               ? ' El vídeo dura más de 3 minutos: solo he leído los primeros 3.'
               : '') +
@@ -6931,8 +7082,10 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
               ? ' Hay ' + clasificado.resto.length + ' texto' +
                 (clasificado.resto.length === 1 ? '' : 's') +
                 ' del vídeo sin clasificar en el desplegable de abajo.'
-              : '')
+              : '') +
+            (conVision ? AVISO_VISION : '')
         };
+        });
       }).catch(function (e) {
         if (trabajoVideo === trabajo) trabajoVideo = null;
         pintarProgresoVideo();
