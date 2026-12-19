@@ -3943,10 +3943,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v56'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v57'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v56'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v57'); }catch(e){}
       location.reload();
     }
   });
@@ -3964,7 +3964,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v56'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v57'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -8649,6 +8649,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     if(!sb())return;
     cerrarModal();
     var emailPrevio=(opciones.email||emailLocal()||'').trim().toLowerCase();
+    var modo=opciones.modo==='registro'?'registro':'entrar';
     var migrando=!!(emailPrevio&&!sesion);
     modal=document.createElement('div');
     modal.className='namnam-acceso-unico';
@@ -8668,6 +8669,20 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       ?'Ya usabas ÑamÑam en este móvil. Entra o crea tu cuenta con el mismo email una sola vez y quedará unificada para recetas, despensa, notas y comentarios.'
       :'Una sola cuenta para tus recetas, despensa, notas y comentarios. Al registrarte te llegará un correo para confirmar tu email.';
     caja.appendChild(h); caja.appendChild(p);
+    var tabs=document.createElement('div');
+    tabs.setAttribute('role','tablist');
+    tabs.style.cssText='display:flex;gap:8px;margin:14px 0 4px;background:#F3E3CE;border-radius:999px;padding:5px';
+    function pestana(texto,m){
+      var b=document.createElement('button');
+      b.type='button';b.textContent=texto;b.setAttribute('role','tab');
+      b.dataset.modo=m;
+      b.style.cssText='flex:1;padding:11px;border:0;border-radius:999px;font-weight:900;cursor:pointer;font:inherit;background:transparent;color:#5A7367';
+      b.addEventListener('click',function(){modo=m;pintarModo();});
+      tabs.appendChild(b);return b;
+    }
+    var tabEntrar=pestana('Iniciar sesión','entrar');
+    var tabRegistro=pestana('Registrarme','registro');
+    caja.appendChild(tabs);
     var cNombre=campo('Tu nombre','text',opciones.name||nombreLocal(emailPrevio),'name','Cómo quieres que te llamemos');
     var cEmail=campo('Email','email',emailPrevio,'email','tu@correo.es');
     var cPass=campo('Contraseña','password',opciones.password||'','current-password','Tu contraseña');
@@ -8679,6 +8694,9 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     var bCrear=boton('Crear mi cuenta','#1E3A2F','#fff');
     var bOlvido=boton('He olvidado mi contraseña','transparent','#9B2C6B');
     var bCerrar=boton('Cerrar','transparent','#5A7367');
+    var bCambio=boton('','transparent','#9B2C6B');
+    bCambio.className='namnam-cambio-modo';
+    bCambio.addEventListener('click',function(){modo=modo==='entrar'?'registro':'entrar';pintarModo();});
     function trabajando(v){bEntrar.disabled=v;bCrear.disabled=v;bOlvido.disabled=v;}
     function datos(){
       return {email:cEmail.input.value.trim().toLowerCase(),
@@ -8724,9 +8742,26 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       });
     });
     bCerrar.addEventListener('click',cerrarModal);
+    function pintarModo(){
+      var entrar=modo==='entrar';
+      tabEntrar.style.background=entrar?'#9B2C6B':'transparent';
+      tabEntrar.style.color=entrar?'#fff':'#5A7367';
+      tabEntrar.setAttribute('aria-selected',entrar?'true':'false');
+      tabRegistro.style.background=!entrar?'#9B2C6B':'transparent';
+      tabRegistro.style.color=!entrar?'#fff':'#5A7367';
+      tabRegistro.setAttribute('aria-selected',!entrar?'true':'false');
+      cNombre.lab.style.display=entrar?'none':'block';
+      bEntrar.style.display=entrar?'block':'none';
+      bCrear.style.display=entrar?'none':'block';
+      bOlvido.style.display=entrar?'block':'none';
+      h.textContent=entrar?'Inicia sesión en ÑamÑam':'Crea tu cuenta ÑamÑam';
+      bCambio.textContent=entrar?'¿No tienes cuenta? Regístrate':'¿Ya tienes cuenta? Inicia sesión';
+      estado.textContent='';
+    }
     modal.addEventListener('click',function(e){if(e.target===modal)cerrarModal();});
+    pintarModo();
     caja.appendChild(bEntrar);caja.appendChild(bCrear);
-    caja.appendChild(bOlvido);caja.appendChild(bCerrar);caja.appendChild(estado);
+    caja.appendChild(bOlvido);caja.appendChild(bCambio);caja.appendChild(bCerrar);caja.appendChild(estado);
     modal.appendChild(caja);
     document.body.appendChild(modal);
     (emailPrevio?cPass.input:cEmail.input).focus();
@@ -8788,6 +8823,8 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
           else if(!opciones.name&&i.value)opciones.name=i.value;
         });
       }
+      if(!sb())return; /* sin Supabase, que siga el formulario de la app */
+      opciones.modo=/^(Iniciar sesión|Entrar)$/i.test(t)?'entrar':'registro';
       e.preventDefault();e.stopPropagation();
       abrirAcceso(opciones);
     }
