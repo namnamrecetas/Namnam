@@ -2593,8 +2593,8 @@ window.SUPABASE_KEY="sb_publishable_0uGGnhSNZ8u9OMUEglqbVw__e8T6zf0";
 window.SUPABASE_ANON=window.SUPABASE_KEY;
 </script>
 <script id="namnam-seguridad-despensa-notas">
-/* Ñam Ñam · Seguridad despensa/notas (2026-12-19, sin publicar)
-   Las llamadas REST a despensa/notas deben llevar el token de la sesión
+/* Ñam Ñam · Seguridad despensa/notas/recetas (2026-12-20)
+   Las llamadas REST a despensa/notas y las escrituras de recetas deben llevar el token de la sesión
    Supabase Auth, no la clave pública como Bearer. Así, al aplicar el RLS
    de cuentas-unificadas-rls.sql (authenticated + email del token), cada
    persona solo lee/escribe lo suyo. Sin sesión no se hace la llamada. */
@@ -2629,20 +2629,35 @@ window.SUPABASE_ANON=window.SUPABASE_KEY;
   window.namnamTokenSesion=tokenSesion;
   window.fetch=async function(input,init){
     var url=typeof input==='string'?input:((input&&input.url)||'');
-    if(/\/rest\/v1\/(despensa|notas)(\?|$)/.test(url)){
+    var metodo=String((init&&init.method)||(typeof input!=='string'&&input&&input.method)||'GET').toUpperCase();
+    var esRecetas=/\/rest\/v1\/recetas(\?|$)/.test(url);
+    var escrituraRecetas=esRecetas&&metodo!=='GET'&&metodo!=='HEAD';
+    if(/\/rest\/v1\/(despensa|notas)(\?|$)/.test(url)||esRecetas){
       var token=await tokenSesion();
-      if(!token){
+      if(!token&&(!esRecetas||escrituraRecetas)){
         return new Response('[]',{status:401,headers:{'Content-Type':'application/json'}});
       }
+      if(!token)return fetchOriginal(input,init);
       init=Object.assign({},init||{});
       var headers=new Headers(init.headers||(typeof input!=='string'&&input&&input.headers)||{});
       headers.set('Authorization','Bearer '+token);
       if(window.SUPABASE_KEY)headers.set('apikey',window.SUPABASE_KEY);
       init.headers=headers;
-      if(typeof input!=='string'&&input&&input.url){
-        return fetchOriginal(new Request(input,init));
+      var ejecutar=function(){
+        if(typeof input!=='string'&&input&&input.url){
+          return fetchOriginal(new Request(input,init));
+        }
+        return fetchOriginal(url,init);
+      };
+      if(esRecetas&&!escrituraRecetas){
+        var respuesta=await ejecutar();
+        if(respuesta.status!==401)return respuesta;
+        /* Token caducado: las públicas se siguen leyendo como visitante. */
+        headers.set('Authorization','Bearer '+window.SUPABASE_KEY);
+        init.headers=headers;
+        return ejecutar();
       }
-      return fetchOriginal(url,init);
+      return ejecutar();
     }
     return fetchOriginal(input,init);
   };
@@ -4008,10 +4023,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v80'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v81'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v80'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v81'); }catch(e){}
       location.reload();
     }
   });
@@ -4029,7 +4044,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v80'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v81'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
