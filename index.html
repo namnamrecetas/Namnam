@@ -3999,10 +3999,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v69'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v70'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v69'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v70'); }catch(e){}
       location.reload();
     }
   });
@@ -4020,7 +4020,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v69'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v70'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -9175,7 +9175,7 @@ body #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje img{anim
 <script id="namnam-cuchara-caminando">
 (function(){
   'use strict';
-  window.__namnamVersion='v69';
+  window.__namnamVersion='v70';
   var reducir=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   var x=null,tx=null,pausaHasta=0,ultimo=0,arrastrando=false,arranque=0,estabaAbierto=false;
   var VELOCIDAD=16; /* px/s: despacio presentando, pero se ve avanzar */
@@ -9185,7 +9185,7 @@ body #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje img{anim
   /* Fuerza actualización: fuera cachés viejas y busca SW nuevo ya. */
   try{
     if('caches' in window)caches.keys().then(function(ks){
-      ks.forEach(function(k){if(k.indexOf('namnam-')===0&&k!=='namnam-v69'&&k!=='namnam-compartido-v1')caches.delete(k);});
+      ks.forEach(function(k){if(k.indexOf('namnam-')===0&&k!=='namnam-v70'&&k!=='namnam-compartido-v1')caches.delete(k);});
     }).catch(function(){});
     if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update();}).catch(function(){});
   }catch(e){}
@@ -9523,6 +9523,137 @@ setInterval(function(){
   var w=document.getElementById('namnam-cuchara-personaje-wrap');
   if(w&&!document.fullscreenElement)w.classList.add('llamada-visible');
 },500);
+})();
+</script>
+
+
+<style id="namnam-cuchara-v70-style">
+/* v70 raíz: el personaje antiguo y su overlay ya no pasean. Cuchara es un
+   elemento independiente; el overlay cerrado se elimina del DOM. */
+#namnam-cuchara-personaje-wrap{display:none !important}
+#namnam-cuchara-v70-walker{position:fixed;left:0;bottom:calc(66px + env(safe-area-inset-bottom));width:104px;height:172px;z-index:10030;display:none;pointer-events:none;will-change:transform}
+#namnam-cuchara-v70-walker.visible{display:block}
+#namnam-cuchara-v70-walker button{pointer-events:auto;-webkit-tap-highlight-color:transparent}
+#namnam-cuchara-v70-main{position:absolute;left:0;bottom:0;width:104px;height:172px;border:0;background:transparent;padding:0;cursor:pointer;touch-action:none;filter:drop-shadow(0 10px 12px rgba(74,25,66,.28))}
+#namnam-cuchara-v70-main img{width:104px;height:172px;object-fit:contain;display:block;pointer-events:none}
+#namnam-cuchara-v70-close{position:absolute;top:0;right:0;width:28px;height:28px;border-radius:999px;border:2px solid #4A1942;background:#FFF8F0;color:#9B2C6B;font-size:18px;line-height:1;font-weight:900;cursor:pointer;padding:0;box-shadow:0 3px 8px rgba(74,25,66,.25)}
+#namnam-version-v70{display:block;width:max-content;max-width:calc(100% - 24px);margin:10px auto 2px;padding:3px 10px;border:1px solid #F0C9DC;border-radius:999px;background:#FFF;color:#8A4A6B;font:700 11px Lexend,system-ui,sans-serif;letter-spacing:.04em}
+@media (prefers-reduced-motion:reduce){#namnam-cuchara-v70-walker{transition:none !important}}
+</style>
+<script id="namnam-cuchara-v70">
+(function(){
+'use strict';
+window.__namnamVersion='v70';
+var llamada=false,oculta=false,x=8,dir=1,pausaHasta=0,ultimo=0,assetUrl=null,cargando=false;
+var arrastrando=false,inicioX=0,inicioY=0,baseX=8,movio=false;
+var reducir=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Actualización forzada: SW nuevo sin caché HTTP, fuera cachés viejas y
+   una recarga única cuando el SW v70 tome el control. */
+try{
+  if('caches' in window)caches.keys().then(function(ks){ks.forEach(function(k){
+    if(k.indexOf('namnam-')===0&&k!=='namnam-v70'&&k!=='namnam-compartido-v1')caches.delete(k);});}).catch(function(){});
+  if('serviceWorker' in navigator){
+    var habia=!!navigator.serviceWorker.controller,ya=false;
+    try{ya=sessionStorage.getItem('namnam-v70-recargado')==='1';}catch(e){}
+    navigator.serviceWorker.addEventListener('controllerchange',function(){
+      if(habia&&!ya){try{sessionStorage.setItem('namnam-v70-recargado','1');}catch(e){}location.reload();}
+    });
+    navigator.serviceWorker.register('/sw.js?v=70',{updateViaCache:'none'}).then(function(r){return r.update();}).catch(function(){});
+  }
+}catch(e){}
+
+function chatAbierto(){var c=document.getElementById('namnam-cuchara-chat');return !!(c&&c.classList.contains('abierto'));}
+function guiaAbierta(){var o=document.getElementById('namnam-cuchara-overlay');return !!(o&&o.classList.contains('abierto'));}
+function contextoOculto(){
+  if(document.fullscreenElement)return true;
+  var esc=document.getElementById('namnam-escaner');
+  if(esc&&esc.getBoundingClientRect().height>0)return true;
+  var vs=document.querySelectorAll('video');
+  for(var i=0;i<vs.length;i++)if(vs[i].srcObject&&vs[i].getBoundingClientRect().height>0)return true;
+  return false;
+}
+/* Sin velo al pasear: si la guía no está abierta, su overlay no existe. */
+function purgarOverlay(){
+  var o=document.getElementById('namnam-cuchara-overlay');
+  if(!o)return;
+  if(o.classList.contains('abierto')){
+    o.style.setProperty('background','transparent','important');
+    o.style.setProperty('background-color','transparent','important');
+    o.style.setProperty('backdrop-filter','none','important');
+    o.style.setProperty('pointer-events','none','important');
+  }else o.remove();
+  var viejo=document.getElementById('namnam-cuchara-personaje-wrap');
+  if(viejo)viejo.style.setProperty('display','none','important');
+}
+function cargarAsset(){
+  if(assetUrl||cargando)return;cargando=true;
+  fetch('cuchara/cuchara-caminando-pasos.b64.txt?v=70',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text();})
+  .then(function(b64){var bin=atob(b64.replace(/\s/g,''));var bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    assetUrl=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));
+    var img=document.querySelector('#namnam-cuchara-v70-main img');if(img)img.src=assetUrl;})
+  .catch(function(){cargando=false;});
+}
+function asegurar(){
+  var el=document.getElementById('namnam-cuchara-v70-walker');
+  if(el)return el;
+  el=document.createElement('div');el.id='namnam-cuchara-v70-walker';
+  el.innerHTML='<button type="button" id="namnam-cuchara-v70-main" aria-label="Hablar con Cuchara" title="Cuchara"><img alt="Cuchara andando"></button>'
+    +'<button type="button" id="namnam-cuchara-v70-close" aria-label="Ocultar a Cuchara" title="Ocultar a Cuchara">×</button>';
+  document.body.appendChild(el);
+  var main=el.querySelector('#namnam-cuchara-v70-main');
+  main.addEventListener('pointerdown',function(e){arrastrando=true;movio=false;inicioX=e.clientX;inicioY=e.clientY;baseX=x;
+    try{main.setPointerCapture(e.pointerId);}catch(err){}});
+  main.addEventListener('pointermove',function(e){if(!arrastrando)return;
+    var dx=e.clientX-inicioX;if(Math.hypot(dx,e.clientY-inicioY)>8)movio=true;
+    if(movio)x=Math.min(innerWidth-112,Math.max(4,baseX+dx));});
+  ['pointerup','pointercancel'].forEach(function(ev){main.addEventListener(ev,function(){
+    if(!arrastrando)return;arrastrando=false;
+    if(!movio&&window.abrirCucharaAsistente)window.abrirCucharaAsistente('');
+    else pausaHasta=performance.now()+2500;});});
+  el.querySelector('#namnam-cuchara-v70-close').addEventListener('click',function(){oculta=true;el.classList.remove('visible');});
+  if(assetUrl)el.querySelector('img').src=assetUrl;
+  return el;
+}
+document.addEventListener('click',function(e){
+  if(e.target&&e.target.closest&&e.target.closest('#namnam-tab-cuchara,.namnam-cuchara-detalle,#namnam-allmy-go')){
+    llamada=true;oculta=false;cargarAsset();
+  }
+},true);
+function paso(t){
+  requestAnimationFrame(paso);
+  purgarOverlay();
+  if(chatAbierto()||guiaAbierta())llamada=true;
+  var el=asegurar();
+  var mostrar=llamada&&!oculta&&!chatAbierto()&&!guiaAbierta()&&!contextoOculto()&&!document.hidden;
+  el.classList.toggle('visible',!!mostrar);
+  if(!mostrar){ultimo=t;return;}
+  cargarAsset();
+  var dt=Math.min(.05,(t-ultimo)/1000||0);ultimo=t;
+  var maxX=Math.max(4,innerWidth-112);
+  if(!reducir&&!arrastrando&&t>=pausaHasta){
+    x+=dir*22*dt; /* despacio presentando, avance perceptible */
+    if(x>=maxX){x=maxX;dir=-1;pausaHasta=t+3000;}
+    if(x<=4){x=4;dir=1;pausaHasta=t+3000;}
+  }
+  el.style.transform='translate3d('+x+'px,0,0)';
+}
+function marcaPerfil(){
+  var main=document.querySelector('main');if(!main)return;
+  var texto=(main.textContent||'').replace(/\s+/g,' ');
+  var titulos=[].slice.call(main.querySelectorAll('h1,h2')).map(function(h){return (h.textContent||'').trim();});
+  var esPerfil=titulos.indexOf('Mi perfil')>=0||/Cerrar sesión|Borrar mi cuenta local/.test(texto);
+  var badge=document.getElementById('namnam-version-v70');
+  if(!esPerfil){if(badge)badge.remove();return;}
+  if(badge&&badge.parentElement===main)return;
+  if(badge)badge.remove();
+  badge=document.createElement('span');badge.id='namnam-version-v70';badge.textContent='ÑamÑam v70';
+  badge.setAttribute('aria-label','Versión v70 de ÑamÑam');
+  main.insertBefore(badge,main.firstChild);
+}
+setInterval(marcaPerfil,600);marcaPerfil();
+cargarAsset();requestAnimationFrame(paso);
 })();
 </script>
 

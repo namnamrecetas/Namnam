@@ -1,7 +1,7 @@
-const CACHE = 'namnam-v69';
+const CACHE = 'namnam-v70';
 const CORE = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).catch(()=>{})).then(()=>self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u=>c.add(new Request(u,{cache:'reload'})))).catch(()=>{})).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== 'namnam-compartido-v1').map(k => caches.delete(k)))).then(()=>self.clients.claim()));
@@ -54,6 +54,14 @@ self.addEventListener('fetch', e => {
       caches.open(CACHE).then(c => c.put('/index.html', copy));
       return res;
     }).catch(() => caches.match('/index.html')));
+    return;
+  }
+  // Código y assets de Cuchara: red primero, caché solo si no hay red.
+  if (/\.(?:html|js|json|txt)$/.test(url.pathname)) {
+    e.respondWith(fetch(req,{cache:'no-store'}).then(res => {
+      if (res.ok) { const copy=res.clone(); caches.open(CACHE).then(c=>c.put(req,copy)); }
+      return res;
+    }).catch(() => caches.match(req,{ignoreSearch:true})));
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
