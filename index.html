@@ -3552,7 +3552,7 @@ function buscarContenedorDespensa(){
    // con menos exigencias. El permiso denegado no se reintenta.
    async function pedirCamara(){
     var intentos = [
-     { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+     { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } }, audio: false },
      { video: { facingMode: { ideal: 'environment' } }, audio: false },
      { video: true, audio: false }
     ];
@@ -3627,7 +3627,11 @@ function buscarContenedorDespensa(){
      }
      try{
       if(video.readyState >= 2){
-       var codigos = await detector.detect(video);
+       var lienzo = camReader.__lienzo || (camReader.__lienzo = document.createElement('canvas'));
+       var vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
+       lienzo.width = 960; lienzo.height = 360;
+       lienzo.getContext('2d').drawImage(video, 0, Math.max(0,(vh-vh*0.45)/2), vw, vh*0.45, 0, 0, 960, 360);
+       var codigos = await detector.detect(lienzo);
        for(var i = 0; i < codigos.length; i++){
         if(codigoLeido(codigos[i].rawValue)) return;
        }
@@ -3649,7 +3653,7 @@ function buscarContenedorDespensa(){
        return;
       }
      }
-     if(generacion === camGeneracion) camTimer = setTimeout(detectar, 120);
+     if(generacion === camGeneracion) camTimer = setTimeout(detectar, 220);
     }
     detectar();
    }
@@ -3718,7 +3722,7 @@ function buscarContenedorDespensa(){
     }
     var ancho = camReader.clientWidth || 320;
     var configQr = {
-     fps: 10,
+     fps: 6,
      qrbox: {
       width: Math.max(220, Math.min(320, Math.floor(ancho * 0.92))),
       height: 140
@@ -4023,10 +4027,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v82'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v83'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v82'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v83'); }catch(e){}
       location.reload();
     }
   });
@@ -4044,7 +4048,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v82'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v83'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -4384,8 +4388,8 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   // No se inventa ningún producto: solo se propone lo leído, para corregir.
   window.__namnamAbrirCamaraFoto = async function(){
     var intentos = [
-      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
-      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } }, audio: false },
+      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24, max: 30 } }, audio: false },
       { video: { facingMode: { ideal: 'environment' } }, audio: false },
       { video: true, audio: false }
     ];
@@ -9507,5 +9511,67 @@ window.addEventListener('click',function(e){
 },true);
 
 })();</script>
+
+<style id="namnam-camara-fullscreen-css">
+/* Cámara despensa/escáner por encima de todo (2026-12-21, Yani: salía debajo) */
+.namnam-cam-full{position:fixed !important;inset:0 !important;z-index:2147483000 !important;background:#000 !important;margin:0 !important;padding:0 !important;border:none !important;border-radius:0 !important;display:flex !important;flex-direction:column !important;}
+.namnam-cam-full video{flex:1 1 auto !important;width:100% !important;height:100% !important;max-height:none !important;object-fit:cover !important;border-radius:0 !important;background:#000;transform:translateZ(0);}
+.namnam-cam-full .namnam-cam-reader{flex:1 1 auto !important;width:100% !important;height:100% !important;border-radius:0 !important;}
+.namnam-cam-full .namnam-cam-reader>div,.namnam-cam-full .namnam-cam-reader video{width:100% !important;height:100% !important;}
+.namnam-cam-full>p{position:absolute !important;top:calc(10px + env(safe-area-inset-top));left:16px;right:16px;z-index:2;background:rgba(0,0,0,.55);color:#fff !important;border-radius:12px;padding:8px 12px;text-align:center;}
+.namnam-cam-full>button{position:absolute !important;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:2;width:auto !important;margin:0 !important;}
+.namnam-cam-full .namnam-cam-cerrar{background:#fff !important;color:#1E3A2F !important;font-weight:800;padding:14px !important;border-radius:9999px !important;}
+.namnam-cam-x{position:absolute !important;top:calc(10px + env(safe-area-inset-top));right:14px;left:auto !important;z-index:3;width:46px !important;height:46px;border:none;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:22px;font-weight:900;cursor:pointer;}
+body.namnam-camara-abierta{overflow:hidden !important;}
+body.namnam-camara-abierta *:not(.namnam-cam-full):not(.namnam-cam-full *){animation-play-state:paused !important;}
+</style>
+<script id="namnam-camara-fullscreen">
+(function(){
+  // Pone la cámara de foto de despensa y la del escáner a pantalla completa
+  // por encima de la barra inferior y de Cuchara, sin mover nodos de React.
+  var pendiente=false;
+  function esFoto(cont){
+    if(!cont) return false;
+    var btns=cont.querySelectorAll('button');
+    for(var i=0;i<btns.length;i++){ if((btns[i].textContent||'').trim()==='Hacer foto') return true; }
+    return false;
+  }
+  function revisar(){
+    pendiente=false;
+    var abierta=false;
+    var caja=document.querySelector('.namnam-cam-box');
+    if(caja){
+      var visible=caja.style.display!=='none' && caja.offsetParent!==null || caja.classList.contains('namnam-cam-full') && caja.style.display!=='none';
+      caja.classList.toggle('namnam-cam-full', !!visible);
+      if(visible) abierta=true;
+    }
+    document.querySelectorAll('video').forEach(function(v){
+      if(v.closest('.namnam-cam-box')) return;
+      var cont=v.parentElement;
+      if(esFoto(cont)){
+        cont.classList.add('namnam-cam-full');
+        abierta=true;
+        if(!cont.querySelector('.namnam-cam-x')){
+          var x=document.createElement('button');
+          x.type='button'; x.className='namnam-cam-x'; x.textContent='×';
+          x.setAttribute('aria-label','Cerrar cámara');
+          x.onclick=function(){
+            cont.classList.remove('namnam-cam-full');
+            document.body.classList.remove('namnam-camara-abierta');
+            var sec=cont.closest('section')||document;
+            var btns=sec.querySelectorAll('button');
+            for(var i=0;i<btns.length;i++){ if((btns[i].textContent||'').trim()==='Cerrar cámara'){ btns[i].click(); break; } }
+          };
+          cont.appendChild(x);
+        }
+      }
+    });
+    document.body.classList.toggle('namnam-camara-abierta', abierta);
+  }
+  function programar(){ if(!pendiente){ pendiente=true; requestAnimationFrame(revisar); } }
+  new MutationObserver(programar).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
+  revisar();
+})();
+</script>
 </body>
 </html>
