@@ -3999,10 +3999,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v66'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v67'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v66'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v67'); }catch(e){}
       location.reload();
     }
   });
@@ -4020,7 +4020,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v66'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v67'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -9175,17 +9175,17 @@ body #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje img{anim
 <script id="namnam-cuchara-caminando">
 (function(){
   'use strict';
-  window.__namnamVersion='v66';
+  window.__namnamVersion='v67';
   var reducir=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   var x=null,tx=null,pausaHasta=0,ultimo=0,arrastrando=false,arranque=0,estabaAbierto=false;
-  var VELOCIDAD=34; /* px/s: despacio presentando, pero se ve avanzar */
+  var VELOCIDAD=16; /* px/s: despacio presentando, pero se ve avanzar */
   var pasosUrl=null,pasosCargando=false,srcQuieta=null;
   var toqueX=0,toqueY=0,toqueT=0;
 
   /* Fuerza actualización: fuera cachés viejas y busca SW nuevo ya. */
   try{
     if('caches' in window)caches.keys().then(function(ks){
-      ks.forEach(function(k){if(k.indexOf('namnam-')===0&&k!=='namnam-v66'&&k!=='namnam-compartido-v1')caches.delete(k);});
+      ks.forEach(function(k){if(k.indexOf('namnam-')===0&&k!=='namnam-v67'&&k!=='namnam-compartido-v1')caches.delete(k);});
     }).catch(function(){});
     if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update();}).catch(function(){});
   }catch(e){}
@@ -9244,7 +9244,7 @@ body #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje img{anim
     if(!arranque)arranque=t;
     var dx=tx-x,dist=Math.abs(dx);
     if(dist<3){
-      pausaHasta=t+2200+Math.random()*1300;
+      pausaHasta=t+3500+Math.random()*2500;
       nuevoDestino(w);ponerPasos(false);return;
     }
     var rampa=Math.min(1,0.45+(t-arranque)/1200);
@@ -9278,6 +9278,251 @@ body #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje img{anim
   window.addEventListener('resize',function(){x=null;});
   cargarPasos();
   requestAnimationFrame(paso);
+})();
+</script>
+
+<style id="namnam-cuchara-chat-v67-style">
+/* Cuchara chat v67: sin velo NUNCA. El overlay antiguo (guía) queda
+   transparente y sin capturar toques fuera del panel; el chat es una
+   hoja flotante sin fondo oscuro detrás. */
+html body #namnam-cuchara-overlay{background:transparent !important;background-color:transparent !important;pointer-events:none !important;backdrop-filter:none !important}
+html body #namnam-cuchara-overlay .namnam-cuchara-panel{pointer-events:auto !important}
+#namnam-cuchara-chat{position:fixed;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:10020;max-width:560px;margin:0 auto;height:min(74dvh,640px);display:none;flex-direction:column;background:#FFF8F0;border:2px solid #F6D9E8;border-radius:28px;box-shadow:0 22px 55px rgba(74,25,66,.30);font-family:Lexend,system-ui,sans-serif;color:#1E3A2F;overflow:hidden}
+#namnam-cuchara-chat.abierto{display:flex}
+.ncc-head{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border-bottom:2px solid #F6D9E8}
+.ncc-head img{width:44px;height:64px;object-fit:contain;flex:none}
+.ncc-head b{font-family:Baloo,Lexend,sans-serif;color:#9B2C6B;font-size:24px;line-height:1;display:block}
+.ncc-head small{color:#496657;font-weight:700;font-size:12px}
+.ncc-close{margin-left:auto;width:40px;height:40px;border-radius:999px;border:2px solid #F0DCC0;background:#FFF8F0;color:#9B2C6B;font-size:20px;font-weight:900;cursor:pointer;flex:none}
+.ncc-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.ncc-row{display:flex;gap:8px;align-items:flex-end;max-width:92%}
+.ncc-row.yo{align-self:flex-end;flex-direction:row-reverse}
+.ncc-ava{width:30px;height:44px;object-fit:contain;flex:none}
+.ncc-bub{padding:11px 14px;border-radius:20px;line-height:1.45;font-weight:650;font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap}
+.ncc-row.ella .ncc-bub{background:#fff;border:1.5px solid #F6D9E8;border-bottom-left-radius:6px}
+.ncc-row.yo .ncc-bub{background:#9B2C6B;color:#fff;border-bottom-right-radius:6px}
+.ncc-opciones{display:grid;gap:10px;padding:4px 14px 14px}
+.ncc-opciones button{border:2px solid #9B2C6B;background:#9B2C6B;color:#fff;border-radius:18px;padding:15px;font:inherit;font-size:17px;font-weight:900;cursor:pointer;text-align:left}
+.ncc-opciones button.sec{background:#fff;color:#9B2C6B}
+.ncc-chips{display:flex;gap:8px;overflow-x:auto;padding:8px 14px 2px;scrollbar-width:none}
+.ncc-chips::-webkit-scrollbar{display:none}
+.ncc-chips button{flex:none;border:2px solid #F0DCC0;background:#fff;color:#7A2456;border-radius:999px;padding:8px 12px;font:inherit;font-size:13px;font-weight:850;cursor:pointer}
+.ncc-form{display:none;gap:8px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:2px solid #F6D9E8}
+.ncc-form input{flex:1;min-width:0;border:2px solid #E8C6D8;border-radius:999px;padding:13px 16px;font:inherit;font-size:16px;outline:none}
+.ncc-form input:focus{border-color:#9B2C6B}
+.ncc-form button{border:0;border-radius:999px;background:#9B2C6B;color:#fff;padding:0 18px;font:inherit;font-weight:900;cursor:pointer}
+.ncc-voz{display:none;flex-direction:column;align-items:center;gap:8px;padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:#fff;border-top:2px solid #F6D9E8}
+.ncc-voz button{width:76px;height:76px;border-radius:999px;border:3px solid #1E3A2F;background:#A8E6CF;font-size:34px;cursor:pointer}
+.ncc-voz button.escuchando{background:#9B2C6B}
+.ncc-voz small{font-weight:800;color:#496657;text-align:center}
+</style>
+<script id="namnam-cuchara-chat-v67">
+(function(){
+'use strict';
+var abrirGuiaOriginal=window.abrirCucharaAsistente;
+var contexto='';
+var historial=[];
+try{historial=JSON.parse(sessionStorage.getItem('namnam-cuchara-chat-v1')||'[]');}catch(e){historial=[];}
+var llamada=false,oculta=false,reconocimiento=null;
+
+function matarVelo(){
+  var ov=document.getElementById('namnam-cuchara-overlay');
+  if(ov){ov.style.setProperty('background','transparent','important');
+         ov.style.setProperty('background-color','transparent','important');
+         ov.style.setProperty('pointer-events','none','important');}
+}
+setInterval(matarVelo,400);matarVelo();
+
+function avatarSrc(){
+  var img=document.querySelector('#namnam-cuchara-personaje img');
+  return img?img.src:'';
+}
+function asegurarChat(){
+  var chat=document.getElementById('namnam-cuchara-chat');
+  if(chat)return chat;
+  chat=document.createElement('section');
+  chat.id='namnam-cuchara-chat';
+  chat.setAttribute('aria-label','Hablar con Cuchara');
+  chat.innerHTML=
+    '<div class="ncc-head"><img alt="" id="ncc-ava-head"><div><b>Cuchara</b><small>tu asistente ÑamÑam</small></div>'
+    +'<button type="button" class="ncc-close" id="ncc-cerrar" aria-label="Cerrar chat con Cuchara">×</button></div>'
+    +'<div class="ncc-msgs" id="ncc-msgs" role="log" aria-live="polite"></div>'
+    +'<div class="ncc-opciones" id="ncc-opciones">'
+    +'<button type="button" id="ncc-op-hablar">🎙️ Hablar</button>'
+    +'<button type="button" id="ncc-op-chatear">💬 Chatear</button>'
+    +'<button type="button" class="sec" id="ncc-op-guia">📖 Guía completa</button></div>'
+    +'<div class="ncc-chips" id="ncc-chips" style="display:none">'
+    +'<button type="button" data-ncc-guia="namnam-cuchara-tutoriales-titulo">▶ Tutoriales</button>'
+    +'<button type="button" data-ncc-guia="namnam-cuchara-importar-titulo">🔗 Importar una receta</button>'
+    +'<button type="button" data-ncc-q="¿Qué puedo cocinar hoy?">¿Qué cocino hoy?</button></div>'
+    +'<form class="ncc-form" id="ncc-form"><label class="sr-only" for="ncc-input">Escribe a Cuchara</label>'
+    +'<input id="ncc-input" type="text" autocomplete="off" placeholder="Escríbele a Cuchara…">'
+    +'<button type="submit">Enviar</button></form>'
+    +'<div class="ncc-voz" id="ncc-voz"><button type="button" id="ncc-micro" aria-label="Hablar con Cuchara">🎙️</button>'
+    +'<small id="ncc-voz-estado">Toca el micrófono y háblame</small></div>';
+  document.body.appendChild(chat);
+  chat.querySelector('#ncc-cerrar').addEventListener('click',cerrarChat);
+  chat.querySelector('#ncc-op-chatear').addEventListener('click',function(){modo('chatear');});
+  chat.querySelector('#ncc-op-hablar').addEventListener('click',function(){modo('hablar');});
+  chat.querySelector('#ncc-op-guia').addEventListener('click',function(){abrirGuia('');});
+  chat.querySelector('#ncc-form').addEventListener('submit',function(e){
+    e.preventDefault();
+    var input=chat.querySelector('#ncc-input');
+    var texto=input.value.trim(); if(!texto)return;
+    input.value='';preguntar(texto,false);
+  });
+  chat.querySelectorAll('[data-ncc-guia]').forEach(function(b){
+    b.addEventListener('click',function(){abrirGuia(b.getAttribute('data-ncc-guia'));});
+  });
+  chat.querySelectorAll('[data-ncc-q]').forEach(function(b){
+    b.addEventListener('click',function(){preguntar(b.getAttribute('data-ncc-q'),false);});
+  });
+  chat.querySelector('#ncc-micro').addEventListener('click',escuchar);
+  pintarHistorial();
+  return chat;
+}
+function guardar(){try{sessionStorage.setItem('namnam-cuchara-chat-v1',JSON.stringify(historial.slice(-40)));}catch(e){}}
+function burbuja(texto,quien,guardarEnHistorial){
+  var chat=asegurarChat(),msgs=chat.querySelector('#ncc-msgs');
+  var row=document.createElement('div');
+  row.className='ncc-row '+(quien==='yo'?'yo':'ella');
+  if(quien!=='yo'){
+    var ava=document.createElement('img');ava.className='ncc-ava';ava.alt='';ava.src=avatarSrc();
+    row.appendChild(ava);
+  }
+  var bub=document.createElement('div');bub.className='ncc-bub';bub.textContent=texto;
+  row.appendChild(bub);msgs.appendChild(row);
+  msgs.scrollTop=msgs.scrollHeight;
+  if(guardarEnHistorial!==false){historial.push({quien:quien,texto:texto});guardar();}
+  return bub;
+}
+function pintarHistorial(){
+  var chat=document.getElementById('namnam-cuchara-chat');
+  var msgs=chat.querySelector('#ncc-msgs');msgs.innerHTML='';
+  if(!historial.length){
+    burbuja('¡Hola! Soy Cuchara 🥄 ¿Cómo quieres que hablemos?','ella');
+  }else{
+    historial.forEach(function(m){burbuja(m.texto,m.quien,false);});
+  }
+}
+function modo(m){
+  var chat=asegurarChat();
+  chat.querySelector('#ncc-opciones').style.display='none';
+  chat.querySelector('#ncc-chips').style.display='flex';
+  chat.querySelector('#ncc-form').style.display=(m==='chatear')?'flex':'none';
+  chat.querySelector('#ncc-voz').style.display=(m==='hablar')?'flex':'none';
+  if(m==='chatear')chat.querySelector('#ncc-input').focus();
+  if(m==='hablar'&&!window.SpeechRecognition&&!window.webkitSpeechRecognition){
+    chat.querySelector('#ncc-voz-estado').textContent='Este navegador no deja hablar por voz; mejor chateamos escribiendo.';
+    setTimeout(function(){modo('chatear');},900);
+  }
+}
+function hablar(texto){
+  try{
+    if(window.namnamHablar){window.namnamHablar(texto);return;}
+    var u=new SpeechSynthesisUtterance(texto);u.lang='es-ES';u.rate=1;
+    speechSynthesis.cancel();speechSynthesis.speak(u);
+  }catch(e){}
+}
+function preguntar(texto,porVoz){
+  burbuja(texto,'yo');
+  var pensando=burbuja('Pensando…','ella',false);
+  fetch(window.SUPABASE_URL+'/functions/v1/preguntame-cuchara',{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+window.SUPABASE_KEY,'apikey':window.SUPABASE_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({pregunta:texto,contexto:contexto||''})
+  }).then(function(r){return r.json();}).then(function(d){
+    if(!d||!d.ok||!d.respuesta)throw new Error('sin ia');
+    pensando.textContent=d.respuesta;
+    historial.push({quien:'ella',texto:d.respuesta});guardar();
+    if(porVoz)hablar(d.respuesta);
+    var msgs=document.querySelector('#ncc-msgs');msgs.scrollTop=msgs.scrollHeight;
+  }).catch(function(){
+    var r=(window.namnamCucharaResponder?window.namnamCucharaResponder(texto):null);
+    var txt=(r&&r.texto)||'Ahora mismo no puedo responderte, pero en la guía completa tienes los tutoriales y cómo importar recetas.';
+    pensando.textContent=txt;
+    historial.push({quien:'ella',texto:txt});guardar();
+    if(porVoz)hablar(txt);
+  });
+}
+function escuchar(){
+  var chat=asegurarChat();
+  var btn=chat.querySelector('#ncc-micro'),estado=chat.querySelector('#ncc-voz-estado');
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){estado.textContent='Este navegador no deja hablar por voz; mejor chateamos escribiendo.';modo('chatear');return;}
+  if(reconocimiento){try{reconocimiento.stop();}catch(e){}return;}
+  try{
+    reconocimiento=new SR();
+    reconocimiento.lang='es-ES';reconocimiento.interimResults=false;reconocimiento.maxAlternatives=1;
+    estado.textContent='Te escucho…';btn.classList.add('escuchando');
+    reconocimiento.onresult=function(ev){
+      var texto='';
+      try{texto=ev.results[ev.resultIndex||0][0].transcript||'';}catch(e){}
+      if(texto)preguntar(texto,true);
+    };
+    reconocimiento.onerror=function(){estado.textContent='No he podido escucharte. Toca otra vez o chateamos escribiendo.';};
+    reconocimiento.onend=function(){reconocimiento=null;btn.classList.remove('escuchando');
+      if(estado.textContent==='Te escucho…')estado.textContent='Toca el micrófono y háblame';};
+    reconocimiento.start();
+  }catch(e){reconocimiento=null;btn.classList.remove('escuchando');
+    estado.textContent='No he podido abrir el micrófono. Chateamos escribiendo si quieres.';}
+}
+function abrirGuia(seccion){
+  cerrarChat();
+  if(abrirGuiaOriginal)abrirGuiaOriginal(contexto);
+  matarVelo();
+  if(seccion)setTimeout(function(){
+    var destino=document.getElementById(seccion);
+    if(destino)destino.scrollIntoView({behavior:'smooth',block:'start'});
+    matarVelo();
+  },450);
+}
+function abrirOpciones(receta){
+  contexto=String(receta||'').trim();
+  llamada=true;oculta=false;
+  var ov=document.getElementById('namnam-cuchara-overlay');
+  if(ov)ov.classList.remove('abierto');
+  var chat=asegurarChat();
+  chat.querySelector('#ncc-ava-head').src=avatarSrc();
+  chat.classList.add('abierto');
+  /* El click que sigue al toque no debe caer dentro del chat recién abierto */
+  chat.style.pointerEvents='none';
+  setTimeout(function(){chat.style.pointerEvents='';},700);
+  chat.querySelector('#ncc-opciones').style.display='grid';
+  chat.querySelector('#ncc-chips').style.display='none';
+  chat.querySelector('#ncc-form').style.display='none';
+  chat.querySelector('#ncc-voz').style.display='none';
+  var msgs=chat.querySelector('#ncc-msgs');msgs.scrollTop=msgs.scrollHeight;
+}
+function cerrarChat(){
+  var chat=document.getElementById('namnam-cuchara-chat');
+  if(chat)chat.classList.remove('abierto');
+  if(reconocimiento){try{reconocimiento.stop();}catch(e){}reconocimiento=null;}
+}
+window.abrirCucharaAsistente=abrirOpciones;
+window.namnamCucharaChat={abrir:abrirOpciones,cerrar:cerrarChat};
+
+/* La pestaña Cuchara y el botón de cada receta abren las opciones,
+   antes que los listeners antiguos de la guía (captura en window). */
+window.addEventListener('click',function(e){
+  var objetivo=e.target&&e.target.closest
+    ? e.target.closest('#namnam-tab-cuchara,.namnam-cuchara-detalle,#namnam-allmy-go')
+    : null;
+  if(!objetivo)return;
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  abrirOpciones(objetivo.dataset?objetivo.dataset.receta:'');
+},true);
+
+/* Tras llamarla, Cuchara se queda paseando grande y despacio;
+   solo desaparece si Yani la esconde con la ×. */
+document.addEventListener('click',function(e){
+  if(e.target&&e.target.id==='namnam-cuchara-personaje-ocultar')oculta=true;
+},true);
+setInterval(function(){
+  if(!llamada||oculta)return;
+  var w=document.getElementById('namnam-cuchara-personaje-wrap');
+  if(w&&!document.fullscreenElement)w.classList.add('llamada-visible');
+},500);
 })();
 </script>
 
