@@ -3999,10 +3999,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v64'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v65'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v64'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v65'); }catch(e){}
       location.reload();
     }
   });
@@ -4020,7 +4020,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v64'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v65'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -9158,10 +9158,12 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
 </script>
 
 <style id="namnam-cuchara-caminando-style">
-/* Cuchara caminando (2026-12-20): pasea por los bordes tras ser llamada. */
-#namnam-cuchara-personaje-wrap.caminando{animation:none !important;transition:none}
-#namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje{transition:transform .35s ease}
-/* Cuchara anda de frente mirando a pantalla: sin giro de perfil */
+/* Cuchara presentadora (2026-12-20): visible, de frente, pasitos laterales
+   despacio por el borde inferior, sin oscurecer la pantalla al pasear. */
+#namnam-cuchara-overlay:not(.abierto){display:none !important;background:transparent !important;pointer-events:none !important}
+#namnam-cuchara-personaje-wrap.caminando{width:78px !important;height:126px !important;animation:none !important;transition:none}
+#namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje{left:5px !important;width:68px !important;height:118px !important;transition:none}
+#namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje img{animation:none !important;object-fit:contain}
 @media (prefers-reduced-motion:reduce){
   #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje{transition:none}
 }
@@ -9171,9 +9173,8 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   'use strict';
   var reducir=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(reducir)return;
-  var x=null,y=null,tx=null,ty=null,pausaHasta=0,ultimo=0,arrastrando=false;
-  var VELOCIDAD=15; /* px/s: paseo muy despacio, como exponiendo la app */
-  var arranque=0;
+  var x=null,y=null,tx=null,pausaHasta=0,ultimo=0,arrastrando=false,arranque=0;
+  var VELOCIDAD=30; /* px/s: despacio y tranquila, pero se ve que avanza */
   var pasosUrl=null,pasosCargando=false,srcQuieta=null;
   function cargarPasos(){
     if(pasosUrl||pasosCargando)return; pasosCargando=true;
@@ -9189,55 +9190,52 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       if(pasosUrl&&img.src!==pasosUrl)img.src=pasosUrl; }
     else if(srcQuieta&&img.src!==srcQuieta)img.src=srcQuieta;
   }
-
   function wrap(){return document.getElementById('namnam-cuchara-personaje-wrap');}
   function visible(w){return w&&w.classList.contains('llamada-visible')&&getComputedStyle(w).display!=='none';}
+  function quitarVelo(){
+    /* Si Cuchara pasea, el bocadillo está cerrado: ningún velo oscuro encima. */
+    document.querySelectorAll('#namnam-cuchara-overlay').forEach(function(ov){
+      ov.classList.remove('abierto');ov.style.removeProperty('display');ov.style.removeProperty('background');ov.style.removeProperty('pointer-events');
+    });
+  }
   function limites(w){
-    return {minX:4,maxX:Math.max(4,innerWidth-w.offsetWidth-4),
-            minY:70,maxY:Math.max(70,innerHeight-76-w.offsetHeight)};
+    return {minX:6,maxX:Math.max(6,innerWidth-w.offsetWidth-6),
+            suelo:Math.max(80,innerHeight-76-w.offsetHeight)};
   }
   function nuevoDestino(w){
     var L=limites(w);
-    /* Ruta por los bordes para no tapar el contenido central:
-       suelo sobre la barra, laterales y esquinas. */
-    var puntos=[
-      {x:L.minX,y:L.maxY},{x:L.maxX,y:L.maxY},
-      {x:L.minX,y:L.minY+(L.maxY-L.minY)*0.45},
-      {x:L.maxX,y:L.minY+(L.maxY-L.minY)*0.45},
-      {x:L.minX,y:L.minY},{x:L.maxX,y:L.minY},
-      {x:(L.minX+L.maxX)/2,y:L.maxY}
-    ];
-    var p=puntos[Math.floor(Math.random()*puntos.length)];
-    if(Math.hypot(p.x-x,p.y-y)<90)p=puntos[(puntos.indexOf(p)+3)%puntos.length];
-    tx=p.x;ty=p.y;
+    /* Presentadora: recorre el borde inferior de lado a lado. */
+    tx=(x<(L.minX+L.maxX)/2)?L.maxX:L.minX; y=L.suelo;
   }
   function paso(t){
     requestAnimationFrame(paso);
     var w=wrap(); if(!w)return;
     if(!visible(w)||arrastrando||document.hidden){ultimo=t;return;}
+    quitarVelo();
     if(x===null){
-      var r=w.getBoundingClientRect();x=r.left;y=r.top;
+      var r=w.getBoundingClientRect();x=r.left;
       w.classList.add('caminando');
       w.style.right='auto';w.style.bottom='auto';
-      nuevoDestino(w);ultimo=t;return;
+      var L0=limites(w);y=L0.suelo;
+      x=Math.min(L0.maxX,Math.max(L0.minX,x));
+      w.style.left=x+'px';w.style.top=y+'px';
+      nuevoDestino(w);ultimo=t;cargarPasos();return;
     }
     var dt=Math.min(0.05,(t-ultimo)/1000);ultimo=t;
     if(t<pausaHasta){ponerPasos(false);arranque=0;return;}
     if(!arranque)arranque=t;
-    var dx=tx-x,dy=ty-y,dist=Math.hypot(dx,dy);
+    var L=limites(w);y=L.suelo;
+    var dx=tx-x,dist=Math.abs(dx);
     if(dist<3){
-      pausaHasta=t+6000+Math.random()*5000; /* pausa larga y serena, 6-11 s */
+      pausaHasta=t+2500+Math.random()*1500; /* pausa serena presentando */
       nuevoDestino(w);return;
     }
-    var rampa=Math.min(1,(t-arranque)/2600); /* arranca poco a poco */
-    var freno=Math.min(1,0.25+dist/90); /* y se detiene sin brusquedad */
-    var avance=Math.min(dist,VELOCIDAD*rampa*freno*dt);
-    x+=dx/dist*avance;y+=dy/dist*avance;
-    var L=limites(w);
+    var rampa=Math.min(1,0.35+(t-arranque)/1600);
+    var avance=Math.min(dist,VELOCIDAD*rampa*dt);
+    x+=Math.sign(dx)*avance;
     x=Math.min(L.maxX,Math.max(L.minX,x));
-    y=Math.min(L.maxY,Math.max(L.minY,y));
     w.style.left=x+'px';w.style.top=y+'px';
-    w.classList.toggle('hacia-izquierda',dx<-2);cargarPasos();ponerPasos(true);
+    cargarPasos();ponerPasos(true);
   }
   document.addEventListener('pointerdown',function(e){
     if(e.target.closest&&e.target.closest('#namnam-cuchara-personaje'))arrastrando=true;
@@ -9247,7 +9245,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       if(arrastrando){
         arrastrando=false;
         var w=wrap();
-        if(w){var r=w.getBoundingClientRect();x=r.left;y=r.top;nuevoDestino(w);pausaHasta=performance.now()+7000;}
+        if(w){var r=w.getBoundingClientRect();x=r.left;nuevoDestino(w);pausaHasta=performance.now()+3000;}
       }
     },true);
   });
