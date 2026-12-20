@@ -3999,10 +3999,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v65'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v66'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v65'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v66'); }catch(e){}
       location.reload();
     }
   });
@@ -4020,7 +4020,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v65'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v66'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -9158,24 +9158,38 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
 </script>
 
 <style id="namnam-cuchara-caminando-style">
-/* Cuchara presentadora (2026-12-20): visible, de frente, pasitos laterales
-   despacio por el borde inferior, sin oscurecer la pantalla al pasear. */
-#namnam-cuchara-overlay:not(.abierto){display:none !important;background:transparent !important;pointer-events:none !important}
-#namnam-cuchara-personaje-wrap.caminando{width:78px !important;height:126px !important;animation:none !important;transition:none}
-#namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje{left:5px !important;width:68px !important;height:118px !important;transition:none}
-#namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje img{animation:none !important;object-fit:contain}
+/* Cuchara guía presentadora v66 (2026-12-20): sin velo oscuro nunca,
+   grande y visible, pasitos laterales frontales despacio por el borde
+   inferior. El panel guía flota sin oscurecer la app. */
+body #namnam-cuchara-overlay{background:transparent !important;pointer-events:none !important}
+body #namnam-cuchara-overlay:not(.abierto){display:none !important}
+body #namnam-cuchara-overlay.abierto{display:flex !important}
+body #namnam-cuchara-overlay .namnam-cuchara-panel{pointer-events:auto !important}
+body #namnam-cuchara-personaje-wrap.caminando{width:92px !important;height:150px !important;animation:none !important;transition:none !important;z-index:10001 !important}
+body #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje{left:5px !important;bottom:0 !important;width:82px !important;height:142px !important;transition:none !important}
+body #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje img{animation:none !important;object-fit:contain !important}
 @media (prefers-reduced-motion:reduce){
-  #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje{transition:none}
+  body #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje{transition:none !important}
 }
 </style>
 <script id="namnam-cuchara-caminando">
 (function(){
   'use strict';
+  window.__namnamVersion='v66';
   var reducir=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(reducir)return;
-  var x=null,y=null,tx=null,pausaHasta=0,ultimo=0,arrastrando=false,arranque=0;
-  var VELOCIDAD=30; /* px/s: despacio y tranquila, pero se ve que avanza */
+  var x=null,tx=null,pausaHasta=0,ultimo=0,arrastrando=false,arranque=0,estabaAbierto=false;
+  var VELOCIDAD=34; /* px/s: despacio presentando, pero se ve avanzar */
   var pasosUrl=null,pasosCargando=false,srcQuieta=null;
+  var toqueX=0,toqueY=0,toqueT=0;
+
+  /* Fuerza actualización: fuera cachés viejas y busca SW nuevo ya. */
+  try{
+    if('caches' in window)caches.keys().then(function(ks){
+      ks.forEach(function(k){if(k.indexOf('namnam-')===0&&k!=='namnam-v66'&&k!=='namnam-compartido-v1')caches.delete(k);});
+    }).catch(function(){});
+    if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update();}).catch(function(){});
+  }catch(e){}
+
   function cargarPasos(){
     if(pasosUrl||pasosCargando)return; pasosCargando=true;
     fetch('cuchara/cuchara-caminando-pasos.b64.txt').then(function(r){if(!r.ok)throw 0;return r.text();})
@@ -9186,70 +9200,83 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   }
   function ponerPasos(andando){
     var img=document.querySelector('#namnam-cuchara-personaje img'); if(!img)return;
-    if(andando){ if(!srcQuieta&&img.src.indexOf('blob:')===0)srcQuieta=img.src;
-      if(pasosUrl&&img.src!==pasosUrl)img.src=pasosUrl; }
-    else if(srcQuieta&&img.src!==srcQuieta)img.src=srcQuieta;
+    if(andando){
+      if(!srcQuieta&&img.src.indexOf('blob:')!==0)srcQuieta=img.src;
+      if(pasosUrl&&img.src!==pasosUrl)img.src=pasosUrl;
+    }else if(srcQuieta&&img.src!==srcQuieta)img.src=srcQuieta;
   }
   function wrap(){return document.getElementById('namnam-cuchara-personaje-wrap');}
+  function overlay(){return document.getElementById('namnam-cuchara-overlay');}
+  function guiaAbierta(){var ov=overlay();return !!(ov&&ov.classList.contains('abierto'));}
   function visible(w){return w&&w.classList.contains('llamada-visible')&&getComputedStyle(w).display!=='none';}
-  function quitarVelo(){
-    /* Si Cuchara pasea, el bocadillo está cerrado: ningún velo oscuro encima. */
-    document.querySelectorAll('#namnam-cuchara-overlay').forEach(function(ov){
-      ov.classList.remove('abierto');ov.style.removeProperty('display');ov.style.removeProperty('background');ov.style.removeProperty('pointer-events');
-    });
-  }
   function limites(w){
     return {minX:6,maxX:Math.max(6,innerWidth-w.offsetWidth-6),
             suelo:Math.max(80,innerHeight-76-w.offsetHeight)};
   }
   function nuevoDestino(w){
     var L=limites(w);
-    /* Presentadora: recorre el borde inferior de lado a lado. */
-    tx=(x<(L.minX+L.maxX)/2)?L.maxX:L.minX; y=L.suelo;
+    tx=(x<(L.minX+L.maxX)/2)?L.maxX:L.minX;
+  }
+  function colocar(w){
+    var L=limites(w);
+    x=Math.min(L.maxX,Math.max(L.minX,x));
+    w.style.left=x+'px';w.style.top=L.suelo+'px';
   }
   function paso(t){
     requestAnimationFrame(paso);
     var w=wrap(); if(!w)return;
+    /* Con la guía abierta Cuchara se queda quieta y NUNCA se cierra sola:
+       antes quitarVelo() quitaba .abierto y el toque parecía no hacer nada. */
+    if(guiaAbierta()){estabaAbierto=true;ponerPasos(false);ultimo=t;return;}
+    if(estabaAbierto){ /* al cerrar el bocadillo, retoma desde donde está */
+      estabaAbierto=false;x=null;pausaHasta=t+600;
+    }
     if(!visible(w)||arrastrando||document.hidden){ultimo=t;return;}
-    quitarVelo();
+    w.classList.add('caminando');
+    w.style.right='auto';w.style.bottom='auto';
     if(x===null){
       var r=w.getBoundingClientRect();x=r.left;
-      w.classList.add('caminando');
-      w.style.right='auto';w.style.bottom='auto';
-      var L0=limites(w);y=L0.suelo;
-      x=Math.min(L0.maxX,Math.max(L0.minX,x));
-      w.style.left=x+'px';w.style.top=y+'px';
-      nuevoDestino(w);ultimo=t;cargarPasos();return;
+      colocar(w);nuevoDestino(w);ultimo=t;cargarPasos();return;
     }
     var dt=Math.min(0.05,(t-ultimo)/1000);ultimo=t;
     if(t<pausaHasta){ponerPasos(false);arranque=0;return;}
+    if(reducir){ponerPasos(false);return;}
     if(!arranque)arranque=t;
-    var L=limites(w);y=L.suelo;
     var dx=tx-x,dist=Math.abs(dx);
     if(dist<3){
-      pausaHasta=t+2500+Math.random()*1500; /* pausa serena presentando */
-      nuevoDestino(w);return;
+      pausaHasta=t+2200+Math.random()*1300;
+      nuevoDestino(w);ponerPasos(false);return;
     }
-    var rampa=Math.min(1,0.35+(t-arranque)/1600);
-    var avance=Math.min(dist,VELOCIDAD*rampa*dt);
-    x+=Math.sign(dx)*avance;
-    x=Math.min(L.maxX,Math.max(L.minX,x));
-    w.style.left=x+'px';w.style.top=y+'px';
+    var rampa=Math.min(1,0.45+(t-arranque)/1200);
+    x+=Math.sign(dx)*Math.min(dist,VELOCIDAD*rampa*dt);
+    colocar(w);
     cargarPasos();ponerPasos(true);
   }
+
+  /* Toque en Cuchara = abrir la guía completa (tutoriales, Pregúntame,
+     importar), no buscar. Se distingue del arrastre por distancia. */
   document.addEventListener('pointerdown',function(e){
-    if(e.target.closest&&e.target.closest('#namnam-cuchara-personaje'))arrastrando=true;
+    if(e.target.closest&&e.target.closest('#namnam-cuchara-personaje')){
+      arrastrando=true;toqueX=e.clientX;toqueY=e.clientY;toqueT=performance.now();
+    }
   },true);
   ['pointerup','pointercancel'].forEach(function(ev){
-    window.addEventListener(ev,function(){
-      if(arrastrando){
-        arrastrando=false;
-        var w=wrap();
-        if(w){var r=w.getBoundingClientRect();x=r.left;nuevoDestino(w);pausaHasta=performance.now()+3000;}
+    window.addEventListener(ev,function(e){
+      if(!arrastrando)return;
+      arrastrando=false;
+      var w=wrap(); if(!w)return;
+      var dist=Math.hypot((e.clientX||toqueX)-toqueX,(e.clientY||toqueY)-toqueY);
+      if(dist<10&&performance.now()-toqueT<600){
+        /* Toque limpio: guía ya, sin esperar al click antiguo. */
+        if(window.abrirCucharaAsistente)window.abrirCucharaAsistente('');
+      }else{
+        var r=w.getBoundingClientRect();x=r.left;nuevoDestino(w);
+        pausaHasta=performance.now()+2500;
       }
     },true);
   });
   window.addEventListener('resize',function(){x=null;});
+  cargarPasos();
   requestAnimationFrame(paso);
 })();
 </script>
