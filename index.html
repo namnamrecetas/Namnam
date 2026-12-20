@@ -3999,10 +3999,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v68'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v69'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v68'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v69'); }catch(e){}
       location.reload();
     }
   });
@@ -4020,7 +4020,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v68'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v69'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -9175,7 +9175,7 @@ body #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje img{anim
 <script id="namnam-cuchara-caminando">
 (function(){
   'use strict';
-  window.__namnamVersion='v68';
+  window.__namnamVersion='v69';
   var reducir=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   var x=null,tx=null,pausaHasta=0,ultimo=0,arrastrando=false,arranque=0,estabaAbierto=false;
   var VELOCIDAD=16; /* px/s: despacio presentando, pero se ve avanzar */
@@ -9185,7 +9185,7 @@ body #namnam-cuchara-personaje-wrap.caminando #namnam-cuchara-personaje img{anim
   /* Fuerza actualización: fuera cachés viejas y busca SW nuevo ya. */
   try{
     if('caches' in window)caches.keys().then(function(ks){
-      ks.forEach(function(k){if(k.indexOf('namnam-')===0&&k!=='namnam-v68'&&k!=='namnam-compartido-v1')caches.delete(k);});
+      ks.forEach(function(k){if(k.indexOf('namnam-')===0&&k!=='namnam-v69'&&k!=='namnam-compartido-v1')caches.delete(k);});
     }).catch(function(){});
     if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update();}).catch(function(){});
   }catch(e){}
