@@ -3999,10 +3999,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v63'; }catch(e){}
+  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v64'; }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v63'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v64'); }catch(e){}
       location.reload();
     }
   });
@@ -4020,7 +4020,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v63'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v64'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -9172,7 +9172,8 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   var reducir=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(reducir)return;
   var x=null,y=null,tx=null,ty=null,pausaHasta=0,ultimo=0,arrastrando=false;
-  var VELOCIDAD=34; /* px/s: paseo tranquilo */
+  var VELOCIDAD=15; /* px/s: paseo muy despacio, como exponiendo la app */
+  var arranque=0;
   var pasosUrl=null,pasosCargando=false,srcQuieta=null;
   function cargarPasos(){
     if(pasosUrl||pasosCargando)return; pasosCargando=true;
@@ -9221,13 +9222,16 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       nuevoDestino(w);ultimo=t;return;
     }
     var dt=Math.min(0.05,(t-ultimo)/1000);ultimo=t;
-    if(t<pausaHasta){ponerPasos(false);return;}
+    if(t<pausaHasta){ponerPasos(false);arranque=0;return;}
+    if(!arranque)arranque=t;
     var dx=tx-x,dy=ty-y,dist=Math.hypot(dx,dy);
     if(dist<3){
-      pausaHasta=t+2600+Math.random()*3200; /* se para un rato */
+      pausaHasta=t+6000+Math.random()*5000; /* pausa larga y serena, 6-11 s */
       nuevoDestino(w);return;
     }
-    var avance=Math.min(dist,VELOCIDAD*dt);
+    var rampa=Math.min(1,(t-arranque)/2600); /* arranca poco a poco */
+    var freno=Math.min(1,0.25+dist/90); /* y se detiene sin brusquedad */
+    var avance=Math.min(dist,VELOCIDAD*rampa*freno*dt);
     x+=dx/dist*avance;y+=dy/dist*avance;
     var L=limites(w);
     x=Math.min(L.maxX,Math.max(L.minX,x));
@@ -9243,7 +9247,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       if(arrastrando){
         arrastrando=false;
         var w=wrap();
-        if(w){var r=w.getBoundingClientRect();x=r.left;y=r.top;nuevoDestino(w);pausaHasta=performance.now()+4000;}
+        if(w){var r=w.getBoundingClientRect();x=r.left;y=r.top;nuevoDestino(w);pausaHasta=performance.now()+7000;}
       }
     },true);
   });
