@@ -1,4 +1,4 @@
-const CACHE = 'namnam-v73';
+const CACHE = 'namnam-v74';
 const CORE = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u=>c.add(new Request(u,{cache:'reload'})))).catch(()=>{})).then(()=>self.skipWaiting()));
