@@ -3831,10 +3831,10 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
   var recargado = false;
-  try{ recargado = sessionStorage.getItem('namnam-sw-recargado') === 'namnam-v83'; }catch(e){}
+  try{ var ult = Number(sessionStorage.getItem('namnam-sw-recargado-en') || 0); recargado = ult && (Date.now() - ult < 15000); }catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(habiaControlador && !recargado){
-      try{ sessionStorage.setItem('namnam-sw-recargado', 'namnam-v83'); }catch(e){}
+      try{ sessionStorage.setItem('namnam-sw-recargado-en', String(Date.now())); sessionStorage.removeItem('namnam-sw-recargado'); }catch(e){}
       location.reload();
     }
   });
@@ -3852,7 +3852,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v83'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v87' && k !== 'namnam-compartido-v1'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -3869,9 +3869,9 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
     } else { alert('Tu móvil no deja usar voz, pero Cuchara funciona con botones grandes'); }
   };
   window.pedirPermisoCamara = function(){
-    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
-      navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(function(s){ s.getTracks().forEach(function(tr){ tr.stop(); }); alert('Cámara permitida ✓ Ya puedes escanear'); }).catch(function(){ alert('Si no le das a Permitir, puedes escribir el código de barras a mano'); });
-    }
+    // Sin visor web: la foto y el escáner usan la cámara nativa del móvil
+    // (input capture), que no necesita permiso getUserMedia ni crea lag.
+    alert('La cámara de tu móvil se abre al tocar Cámara en Despensa o en el escáner');
   };
   // CUCHARA EN IPHONE - si es iPhone, no hay voz por Safari, pero sí botones grandes + hablar con el botón del móvil
   function esIPhone(){ return /iPhone|iPad|iPod/i.test(navigator.userAgent); }
