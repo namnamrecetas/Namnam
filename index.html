@@ -5875,6 +5875,18 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   var siguienteId = 1;
   var textoEnlaces = '';
   var avisoGeneral = '';
+  /* Colección de Instagram (exportación oficial) y cola persistente
+     (2026-12-21): la cola y los borradores se guardan en este móvil
+     (localStorage) para poder cerrar y reanudar; nunca se suben. */
+  var coleccionesExportadas = [];
+  var coleccionElegida = 0;
+  var CLAVE_COLA_GUARDADA = 'namnam_imp_cola_v1';
+  var colaEmail = '';
+  var colaRestauradaPara = '';
+  var temporizadorPersistir = null;
+  var persistenciaOk = true;
+  var cerrandoPagina = false;
+  var pararTrasFallo = false;
 
   /* ---------------------------------------------------------- utilidades */
   function esc(s) {
@@ -5926,6 +5938,128 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       try { datos = t ? JSON.parse(t) : null; } catch (e) {}
       return { ok: r.ok, status: r.status, datos: datos, crudo: t || '' };
     });
+  }
+
+  /* ------------------------------------------- cola persistente en el móvil
+     Se guarda solo en localStorage de este navegador, ligada al email de
+     la sesión: si entra otra cuenta, no se restaura la cola ajena. La
+     miniatura en data: no se guarda (pesa mucho y no es la receta). */
+  function itemSerializable(item) {
+    var b = null;
+    if (item.borrador) {
+      b = {};
+      for (var k in item.borrador) b[k] = item.borrador[k];
+      if (/^data:/.test(b.miniatura || '')) b.miniatura = '';
+    }
+    return {
+      id: item.id, url: item.url, clave: item.clave,
+      plataforma: item.plataforma,
+      estado: item.estado === 'leyendo' ? 'pendiente' : item.estado,
+      borrador: b, aviso: item.aviso || '',
+      duplicadaOk: !!item.duplicadaOk, limite10: !!item.limite10,
+      comprobacionFallidaOk: !!item.comprobacionFallidaOk,
+      descripcionManual: item.descripcionManual || '',
+      intentos: item.intentos || 0
+    };
+  }
+  function persistirCola() {
+    var email = emailSesion();
+    if (!email) return;
+    if (colaEmail && colaEmail !== email) return;
+    colaEmail = email;
+    var datos = {
+      v: 1, email: email, guardadoEn: Date.now(),
+      siguienteId: siguienteId, textoEnlaces: textoEnlaces,
+      items: cola.map(itemSerializable)
+    };
+    try {
+      localStorage.setItem(CLAVE_COLA_GUARDADA, JSON.stringify(datos));
+      persistenciaOk = true;
+    } catch (e) {
+      /* Sin sitio: segundo intento sin miniaturas y con el texto de la
+         fuente recortado; los ingredientes/pasos editados se conservan. */
+      try {
+        datos.items.forEach(function (it) {
+          if (it.borrador) {
+            it.borrador.miniatura = '';
+            if (it.borrador.texto_fuente &&
+                it.borrador.texto_fuente.length > 4000) {
+              it.borrador.texto_fuente =
+                it.borrador.texto_fuente.slice(0, 4000);
+            }
+          }
+        });
+        localStorage.setItem(CLAVE_COLA_GUARDADA, JSON.stringify(datos));
+        persistenciaOk = true;
+      } catch (e2) { persistenciaOk = false; }
+    }
+  }
+  function persistirProgramada() {
+    if (temporizadorPersistir) clearTimeout(temporizadorPersistir);
+    temporizadorPersistir = setTimeout(function () {
+      temporizadorPersistir = null; persistirCola();
+    }, 500);
+  }
+  function restaurarCola() {
+    var email = emailSesion();
+    if (!email || colaRestauradaPara === email) return 0;
+    colaRestauradaPara = email;
+    var datos = null;
+    try {
+      datos = JSON.parse(localStorage.getItem(CLAVE_COLA_GUARDADA) || 'null');
+    } catch (e) {}
+    if (!datos || datos.email !== email || !Array.isArray(datos.items)) return 0;
+    colaEmail = email;
+    if (!textoEnlaces && datos.textoEnlaces) textoEnlaces = datos.textoEnlaces;
+    var recuperadas = 0;
+    datos.items.forEach(function (it) {
+      if (!it || !it.url || !it.clave) return;
+      if (cola.some(function (x) { return x.clave === it.clave; })) return;
+      var item = {
+        id: Number(it.id) || siguienteId++, url: it.url, clave: it.clave,
+        plataforma: it.plataforma || plataforma(it.url),
+        estado: it.estado === 'leyendo' ? 'pendiente' : (it.estado || 'pendiente'),
+        borrador: it.borrador || null, aviso: it.aviso || '',
+        guardando: false, duplicadaOk: !!it.duplicadaOk,
+        limite10: !!it.limite10,
+        comprobacionFallidaOk: !!it.comprobacionFallidaOk,
+        descripcionManual: it.descripcionManual || '',
+        intentos: it.intentos || 0,
+        resEl: null, resolver: null, promesa: null
+      };
+      if (item.estado !== 'pendiente' && !item.borrador &&
+          item.estado !== 'guardada') item.estado = 'pendiente';
+      if (item.estado === 'no-leido' && item.borrador &&
+          !texto(item.borrador.titulo) &&
+          !(item.borrador.ingredientes || []).length &&
+          !(item.borrador.pasos || []).length &&
+          !texto(item.borrador.texto_fuente)) {
+        /* Sin leer y sin nada aprovechable (p. ej. se cerró a mitad):
+           vuelve a la espera para reanudarla, no se da por fallida. */
+        item.estado = 'pendiente';
+        item.borrador = null;
+        item.aviso = 'Quedó sin leer la vez anterior. Toca «Seguir ' +
+          'leyendo la cola» y lo intento de nuevo.';
+      }
+      cola.push(item);
+      recuperadas++;
+      if (item.id >= siguienteId) siguienteId = item.id + 1;
+    });
+    if (datos.siguienteId && datos.siguienteId > siguienteId) {
+      siguienteId = datos.siguienteId;
+    }
+    if (recuperadas && !avisoGeneral) {
+      var pendientes = cola.filter(function (i) {
+        return i.estado === 'pendiente';
+      }).length;
+      avisoGeneral = 'He recuperado tu cola guardada en este móvil: ' +
+        cola.length + (cola.length === 1 ? ' receta' : ' recetas') +
+        (pendientes
+          ? ', ' + pendientes + ' en espera. Toca «Seguir leyendo la cola» ' +
+            'cuando quieras y sigo donde lo dejaste.'
+          : '. Revísalas abajo y guarda las que quieras.');
+    }
+    return recuperadas;
   }
 
   /* ------------------------------------------------- enlaces y plataforma */
@@ -5997,6 +6131,359 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       if (CATEGORIAS[i].toLowerCase() === c.toLowerCase()) return CATEGORIAS[i];
     }
     return ALIAS_CATEGORIA[c.toLowerCase()] || c;
+  }
+
+  /* ------------------------- exportación oficial de Instagram (colecciones)
+     Lee en el móvil el ZIP o los JSON de «Exportar tu información»
+     (saved_collections.json / saved_posts.json), en el formato antiguo
+     (saved_saved_media / saved_saved_collections con string_map_data) y
+     en el nuevo (lista con label_values). Solo se sacan los enlaces de
+     publicación/reel; la receta la lee después la cola de siempre, sin
+     inventar nada y sin subir el archivo a ningún servidor. */
+  function repararMojibake(s) {
+    var t = texto(s);
+    if (!t || !/[ÃÂ]/.test(t)) return t;
+    try {
+      var bytes = new Uint8Array(t.length);
+      for (var i = 0; i < t.length; i++) {
+        var c = t.charCodeAt(i);
+        if (c > 255) return t;
+        bytes[i] = c;
+      }
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch (e) { return t; }
+  }
+  function urlInstagramNormalizada(u) {
+    var m = String(u || '').match(
+      /instagram\.com\/(?:[^\/?#]+\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+    if (!m) return '';
+    var tipo = m[1].toLowerCase();
+    if (tipo === 'reels') tipo = 'reel';
+    return 'https://www.instagram.com/' + tipo + '/' + m[2] + '/';
+  }
+  function recogerUrlsInstagram(nodo, salida, vistas, profundidad) {
+    if (!nodo || profundidad > 8) return;
+    if (Array.isArray(nodo)) {
+      nodo.forEach(function (x) {
+        recogerUrlsInstagram(x, salida, vistas, profundidad + 1);
+      });
+      return;
+    }
+    if (typeof nodo !== 'object') return;
+    Object.keys(nodo).forEach(function (k) {
+      var v = nodo[k];
+      if (typeof v === 'string' && /^(href|url|link|enlace)$/i.test(k)) {
+        var u = urlInstagramNormalizada(v);
+        if (u && !vistas[claveUrl(u)]) {
+          vistas[claveUrl(u)] = true; salida.push(u);
+        }
+      } else if (v && typeof v === 'object') {
+        recogerUrlsInstagram(v, salida, vistas, profundidad + 1);
+      }
+    });
+  }
+  function urlsDeNodo(nodo) {
+    var salida = [];
+    recogerUrlsInstagram(nodo, salida, {}, 0);
+    return salida;
+  }
+  function hrefDirecto(entrada) {
+    /* Enlace propio de una publicación guardada (no el de la bio del
+       autor, que va dentro de un dict «Owner» sin href de publicación). */
+    if (!entrada || typeof entrada !== 'object') return '';
+    var candidatos = [];
+    if (Array.isArray(entrada.label_values)) {
+      entrada.label_values.forEach(function (fila) {
+        if (fila && fila.href) candidatos.push(fila.href);
+      });
+    }
+    if (entrada.string_map_data && typeof entrada.string_map_data === 'object') {
+      Object.keys(entrada.string_map_data).forEach(function (k) {
+        var v = entrada.string_map_data[k];
+        if (v && v.href) candidatos.push(v.href);
+      });
+    }
+    if (entrada.href) candidatos.push(entrada.href);
+    if (entrada.url) candidatos.push(entrada.url);
+    for (var i = 0; i < candidatos.length; i++) {
+      var u = urlInstagramNormalizada(candidatos[i]);
+      if (u) return u;
+    }
+    return '';
+  }
+  function nombreDeColeccion(entrada) {
+    if (!entrada || typeof entrada !== 'object') return '';
+    if (entrada.string_map_data && typeof entrada.string_map_data === 'object') {
+      var claves = Object.keys(entrada.string_map_data);
+      for (var i = 0; i < claves.length; i++) {
+        if (/^(name|nombre)$/i.test(claves[i])) {
+          var v = entrada.string_map_data[claves[i]];
+          if (v && texto(v.value)) return repararMojibake(v.value);
+        }
+      }
+    }
+    if (Array.isArray(entrada.label_values)) {
+      for (var j = 0; j < entrada.label_values.length; j++) {
+        var fila = entrada.label_values[j];
+        if (fila && /^(name|nombre)$/i.test(texto(fila.label)) &&
+            texto(fila.value)) return repararMojibake(fila.value);
+      }
+    }
+    if (texto(entrada.name)) return repararMojibake(entrada.name);
+    if (texto(entrada.nombre)) return repararMojibake(entrada.nombre);
+    if (Array.isArray(entrada.media) && texto(entrada.title)) {
+      return repararMojibake(entrada.title);
+    }
+    return '';
+  }
+  function entradasDeExportacion(datos, claves) {
+    if (Array.isArray(datos)) return datos;
+    if (!datos || typeof datos !== 'object') return [];
+    for (var i = 0; i < claves.length; i++) {
+      if (Array.isArray(datos[claves[i]])) return datos[claves[i]];
+    }
+    if (datos.label_values || datos.string_map_data || datos.media) {
+      return [datos];
+    }
+    return [];
+  }
+  function analizarExportacionInstagram(archivos) {
+    /* archivos: [{nombre, datos}] ya parseados. Devuelve colecciones
+       [{nombre, urls}] y, si venía saved_posts, «Todos los guardados». */
+    var colecciones = [];
+    var porNombre = {};
+    var todos = [];
+    var vistasTodos = {};
+    function anadirColeccion(nombre, urls) {
+      if (!urls.length) return;
+      var clave = nombre.toLowerCase();
+      if (!porNombre[clave]) {
+        porNombre[clave] = { nombre: nombre, urls: [], vistas: {} };
+        colecciones.push(porNombre[clave]);
+      }
+      var col = porNombre[clave];
+      urls.forEach(function (u) {
+        if (!col.vistas[claveUrl(u)]) {
+          col.vistas[claveUrl(u)] = true; col.urls.push(u);
+        }
+      });
+    }
+    (archivos || []).forEach(function (archivo) {
+      var nombreArchivo = texto(archivo.nombre).toLowerCase();
+      var esColecciones = /saved_collections/.test(nombreArchivo) ||
+        !!(archivo.datos && archivo.datos.saved_saved_collections);
+      var esGuardados = /saved_posts/.test(nombreArchivo) ||
+        !!(archivo.datos && archivo.datos.saved_saved_media);
+      var entradas = entradasDeExportacion(archivo.datos,
+        ['saved_saved_collections', 'saved_saved_media', 'collections',
+         'colecciones', 'saved', 'media']);
+      entradas.forEach(function (entrada, indice) {
+        var nombre = nombreDeColeccion(entrada);
+        var urlsAnidadas = Array.isArray(entrada && entrada.media)
+          ? urlsDeNodo(entrada.media) : [];
+        if (!urlsAnidadas.length && nombre && !hrefDirecto(entrada)) {
+          urlsAnidadas = urlsDeNodo(entrada);
+        }
+        if (esColecciones || urlsAnidadas.length) {
+          anadirColeccion(
+            nombre || ('Colección sin nombre ' + (indice + 1)),
+            urlsAnidadas.length ? urlsAnidadas : urlsDeNodo(entrada));
+          return;
+        }
+        var directa = hrefDirecto(entrada);
+        if (directa && !vistasTodos[claveUrl(directa)]) {
+          vistasTodos[claveUrl(directa)] = true; todos.push(directa);
+        } else if (!directa && esGuardados) {
+          urlsDeNodo(entrada).forEach(function (u) {
+            if (!vistasTodos[claveUrl(u)]) {
+              vistasTodos[claveUrl(u)] = true; todos.push(u);
+            }
+          });
+        }
+      });
+    });
+    var salida = colecciones.map(function (c) {
+      return { nombre: c.nombre, urls: c.urls };
+    });
+    if (todos.length) {
+      salida.push({ nombre: 'Todos los guardados', urls: todos });
+    }
+    return salida;
+  }
+  function leerTextoArchivo(archivo) {
+    if (archivo.text) return archivo.text();
+    return new Promise(function (resolve, reject) {
+      var lector = new FileReader();
+      lector.onload = function () { resolve(String(lector.result || '')); };
+      lector.onerror = function () { reject(new Error('lectura')); };
+      lector.readAsText(archivo);
+    });
+  }
+  function inflarZip(blob) {
+    if (typeof DecompressionStream === 'undefined') {
+      return Promise.reject(new Error('sin-descompresor'));
+    }
+    var flujo = blob.stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Response(flujo).text();
+  }
+  function leerZipExportacion(archivo) {
+    /* Solo se leen del ZIP el índice y los dos JSON de guardados, por
+       trozos (slice): un ZIP con fotos/vídeos no se carga entero. */
+    function trozo(inicio, fin) {
+      return archivo.slice(inicio, fin).arrayBuffer();
+    }
+    var tamCola = Math.min(archivo.size, 66000);
+    return trozo(archivo.size - tamCola, archivo.size).then(function (colaBuf) {
+      var vista = new DataView(colaBuf);
+      var eocd = -1;
+      for (var i = colaBuf.byteLength - 22; i >= 0; i--) {
+        if (vista.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd < 0) throw new Error('zip-no-valido');
+      var total = vista.getUint16(eocd + 10, true);
+      var tamIndice = vista.getUint32(eocd + 12, true);
+      var inicioIndice = vista.getUint32(eocd + 16, true);
+      if (total === 0xffff || tamIndice === 0xffffffff ||
+          inicioIndice === 0xffffffff) throw new Error('zip64');
+      return trozo(inicioIndice, inicioIndice + tamIndice)
+        .then(function (indiceBuf) {
+          var v = new DataView(indiceBuf);
+          var bytes = new Uint8Array(indiceBuf);
+          var objetivos = [];
+          var pos = 0;
+          while (pos + 46 <= indiceBuf.byteLength &&
+                 v.getUint32(pos, true) === 0x02014b50) {
+            var banderas = v.getUint16(pos + 8, true);
+            var metodo = v.getUint16(pos + 10, true);
+            var tamComprimido = v.getUint32(pos + 20, true);
+            var tamNombre = v.getUint16(pos + 28, true);
+            var tamExtra = v.getUint16(pos + 30, true);
+            var tamComentario = v.getUint16(pos + 32, true);
+            var desplazamiento = v.getUint32(pos + 42, true);
+            var nombre = new TextDecoder('utf-8').decode(
+              bytes.slice(pos + 46, pos + 46 + tamNombre));
+            var base = nombre.split('/').pop().toLowerCase();
+            if (base === 'saved_collections.json' ||
+                base === 'saved_posts.json') {
+              objetivos.push({
+                nombre: base, metodo: metodo, banderas: banderas,
+                tamComprimido: tamComprimido,
+                desplazamiento: desplazamiento
+              });
+            }
+            pos += 46 + tamNombre + tamExtra + tamComentario;
+          }
+          if (!objetivos.length) throw new Error('zip-sin-guardados');
+          return Promise.all(objetivos.map(function (obj) {
+            if (obj.banderas & 1) throw new Error('zip-con-clave');
+            if (obj.tamComprimido > 80 * 1024 * 1024) {
+              throw new Error('zip-json-enorme');
+            }
+            return trozo(obj.desplazamiento, obj.desplazamiento + 30)
+              .then(function (cabBuf) {
+                var cab = new DataView(cabBuf);
+                if (cab.getUint32(0, true) !== 0x04034b50) {
+                  throw new Error('zip-no-valido');
+                }
+                var inicioDatos = obj.desplazamiento + 30 +
+                  cab.getUint16(26, true) + cab.getUint16(28, true);
+                var datosBlob = archivo.slice(
+                  inicioDatos, inicioDatos + obj.tamComprimido);
+                var textoPromesa = obj.metodo === 0
+                  ? leerTextoArchivo(datosBlob)
+                  : obj.metodo === 8
+                    ? inflarZip(datosBlob)
+                    : Promise.reject(new Error('zip-metodo'));
+                return textoPromesa.then(function (txt) {
+                  return { nombre: obj.nombre, datos: JSON.parse(txt) };
+                });
+              });
+          }));
+        });
+    });
+  }
+  function procesarArchivosExportacion(archivos) {
+    var lista = Array.prototype.slice.call(archivos || []);
+    if (!lista.length) return Promise.resolve([]);
+    ponerAvisoGeneral('Leyendo tu exportación de Instagram aquí, en tu ' +
+      'móvil… No se sube a ningún servidor.');
+    var trabajos = lista.map(function (archivo) {
+      var nombre = texto(archivo.name).toLowerCase();
+      if (/\.zip$/.test(nombre) ||
+          /zip/.test(archivo.type || '')) {
+        return leerZipExportacion(archivo);
+      }
+      if (archivo.size > 60 * 1024 * 1024) {
+        return Promise.reject(new Error('json-enorme'));
+      }
+      return leerTextoArchivo(archivo).then(function (txt) {
+        return [{ nombre: nombre, datos: JSON.parse(txt.replace(/^\uFEFF/, '')) }];
+      });
+    });
+    return Promise.all(trabajos).then(function (grupos) {
+      var planos = [];
+      grupos.forEach(function (g) { planos = planos.concat(g); });
+      coleccionesExportadas = analizarExportacionInstagram(planos);
+      coleccionElegida = 0;
+      pintarColeccionesExportadas();
+      if (!coleccionesExportadas.length) {
+        ponerAvisoGeneral('He leído el archivo pero no he encontrado ' +
+          'enlaces de guardados. Comprueba que la exportación es en ' +
+          'formato JSON y que incluye «Guardados» de todo el tiempo.');
+      } else {
+        var totalEnlaces = coleccionesExportadas.reduce(function (n, c) {
+          return n + c.urls.length;
+        }, 0);
+        ponerAvisoGeneral('Exportación leída ✓: ' +
+          coleccionesExportadas.length +
+          (coleccionesExportadas.length === 1 ? ' colección' : ' colecciones') +
+          ' (' + totalEnlaces + ' enlaces en total). Elige la colección ' +
+          'y toca «Añadir a la cola»: los leo uno a uno y no guardo ' +
+          'nada hasta que lo revises.');
+      }
+      return coleccionesExportadas;
+    }).catch(function (e) {
+      var mensaje = e && e.message;
+      coleccionesExportadas = [];
+      pintarColeccionesExportadas();
+      ponerAvisoGeneral(
+        mensaje === 'zip-sin-guardados'
+          ? 'En ese ZIP no encuentro saved_collections.json ni ' +
+            'saved_posts.json. Pide la exportación en formato JSON ' +
+            'incluyendo «Guardados», o elige esos dos archivos sueltos.'
+          : mensaje === 'sin-descompresor'
+            ? 'Tu navegador no me deja abrir el ZIP aquí dentro. ' +
+              'Descomprímelo en tu móvil y elige saved_collections.json ' +
+              'y saved_posts.json.'
+            : 'No he podido leer ese archivo y no me invento los ' +
+              'enlaces. Elige el ZIP de la exportación oficial de ' +
+              'Instagram (formato JSON) o los archivos ' +
+              'saved_collections.json / saved_posts.json.');
+      return [];
+    });
+  }
+  function pintarColeccionesExportadas() {
+    var cont = document.getElementById('namnam-imp-coleccion-resultado');
+    if (!cont) return;
+    if (!coleccionesExportadas.length) { cont.innerHTML = ''; return; }
+    if (coleccionElegida >= coleccionesExportadas.length) coleccionElegida = 0;
+    var elegida = coleccionesExportadas[coleccionElegida];
+    cont.innerHTML = '<label for="namnam-imp-coleccion-select">' +
+      'Elige la colección</label>' +
+      '<select id="namnam-imp-coleccion-select">' +
+      coleccionesExportadas.map(function (c, i) {
+        return '<option value="' + i + '"' +
+          (i === coleccionElegida ? ' selected' : '') + '>' +
+          esc(c.nombre) + ' (' + c.urls.length +
+          (c.urls.length === 1 ? ' enlace' : ' enlaces') + ')</option>';
+      }).join('') + '</select>' +
+      '<div class="namnam-imp-botones">' +
+      '<button type="button" class="namnam-imp-btn" ' +
+      'id="namnam-imp-coleccion-anadir">Añadir «' + esc(elegida.nombre) +
+      '» a la cola (' + elegida.urls.length + ')</button></div>' +
+      '<p class="namnam-imp-ayuda">Van a la cola de siempre: los leo ' +
+      'uno a uno, la cola queda guardada en tu móvil por si cierras, ' +
+      'y nada se guarda en ÑamÑam hasta que lo revises.</p>';
   }
 
   /* ------------------------------------------- repartir descripción pegada
@@ -6333,7 +6820,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     });
     return salida;
   }
-  var RE_UI_VIDEO = /^(seguir|siguiendo|compartir|me gusta|comentarios?|guardar|guardado|enviar|ver mas|ver más|audio original|sonido original|patrocinado|publicidad|en directo|directo|suscribete|suscríbete|dale like|link en|enlace en|toca cuchara|importar una receta|pega tus enlaces|pega uno o varios|listo para revisar|cola de cuchara|guardar todas|miniatura del|autor \/ crédito|título \*|categoría|visible en ñamñam|revísalo bien|lo he leído con)/i;
+  var RE_UI_VIDEO = /^(seguir|siguiendo|compartir|me gusta|comentarios?|guardar|guardado|enviar|ver mas|ver más|audio original|sonido original|patrocinado|publicidad|en directo|directo|suscribete|suscríbete|dale like|link en|enlace en|toca cuchara|importar una receta|pega tus enlaces|pega uno o varios|listo para revisar|cola de cuchara|guardar todas|importar una colección|exportación oficial|seguir leyendo la cola|reintentar las que|miniatura del|autor \/ crédito|título \*|categoría|visible en ñamñam|revísalo bien|lo he leído con)/i;
   var PALABRAS_INGREDIENTE = ('sal aceite azucar harina huevo huevos leche queso mantequilla ' +
     'cebolla ajo tomate patata patatas pimiento zanahoria pollo ternera cerdo pescado atun ' +
     'jamon chorizo tocino panceta bacon nata yogur limon naranja manzana platano fresa ' +
@@ -7221,6 +7708,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       '.namnam-imp-video input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}',
       '.namnam-imp-video .namnam-imp-btn{display:block;text-align:center;margin:10px 0 0}',
       '.namnam-imp-video-progreso{display:none;margin:12px 0 0}',
+      '#namnam-imp-coleccion-resultado{margin:4px 0 0}',
       '.namnam-imp-video-progreso .namnam-imp-barra{display:block;margin:0 0 8px}',
       '@media (prefers-reduced-motion: reduce){.namnam-imp-barra i{transition:none}}'
     ].join('\n');
@@ -7351,13 +7839,26 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       html += '<button type="button" class="namnam-imp-btn secundario" data-accion="guardar-no-visible" data-id="' + item.id + '"'
         + (item.guardando ? ' disabled' : '') + '>Guardar como no visible</button>';
     }
+    if (!guardada && (item.estado === 'no-leido' || item.estado === 'falta')) {
+      html += '<button type="button" class="namnam-imp-btn secundario" data-accion="reintentar" data-id="' + item.id + '"'
+        + (item.guardando ? ' disabled' : '') + '>Volver a leer este enlace</button>';
+    }
     html += '<button type="button" class="namnam-imp-btn suave" data-accion="quitar" data-id="' + item.id + '"'
       + (item.guardando ? ' disabled' : '') + '>'
       + (guardada ? 'Quitar de la lista' : 'Descartar') + '</button>'
       + '</div></article>';
     return html;
   }
+  function contarEstados() {
+    var c = { pendiente: 0, leyendo: 0, listo: 0, falta: 0,
+      'no-leido': 0, guardada: 0, duplicada: 0 };
+    cola.forEach(function (i) {
+      if (c[i.estado] != null) c[i.estado]++;
+    });
+    return c;
+  }
   function pintarCola() {
+    persistirCola();
     var cont = document.getElementById('namnam-imp-cola');
     if (!cont) return;
     var panel = cont.closest ? cont.closest('.namnam-cuchara-panel') : null;
@@ -7368,15 +7869,39 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       var hechas = cola.filter(function (i) {
         return ['listo', 'falta', 'no-leido', 'guardada', 'duplicada'].indexOf(i.estado) !== -1;
       }).length;
-      var guardadas = cola.filter(function (i) { return i.estado === 'guardada'; }).length;
+      var c = contarEstados();
       var pct = Math.round((hechas / cola.length) * 100);
+      var partes = [];
+      if (c.listo) partes.push(c.listo + (c.listo === 1 ? ' lista' : ' listas'));
+      if (c.falta) partes.push(c.falta + ' con algo que falta');
+      if (c['no-leido']) partes.push(c['no-leido'] + ' sin leer');
+      if (c.duplicada) partes.push(c.duplicada + (c.duplicada === 1 ? ' duplicada' : ' duplicadas'));
+      if (c.guardada) partes.push(c.guardada + (c.guardada === 1 ? ' guardada' : ' guardadas'));
+      if (c.pendiente) partes.push(c.pendiente + ' en espera');
+      if (c.leyendo) partes.push('leyendo 1');
+      var botones = '';
+      if (c.pendiente && !procesando) {
+        botones += '<button type="button" class="namnam-imp-btn" data-accion="reanudar">Seguir leyendo la cola (' + c.pendiente + ' en espera)</button>';
+      }
+      if (c.listo > 1) {
+        botones += '<button type="button" class="namnam-imp-btn" data-accion="guardar-todas">Guardar todas las listas (' + c.listo + ')</button>'
+          + '<button type="button" class="namnam-imp-btn secundario" data-accion="guardar-todas-no-visibles">Guardar todas como no visibles (' + c.listo + ')</button>';
+      }
+      if (c['no-leido']) {
+        botones += '<button type="button" class="namnam-imp-btn secundario" data-accion="reintentar-fallidas">Reintentar las que no se pudieron leer (' + c['no-leido'] + ')</button>';
+      }
+      if (c.guardada) {
+        botones += '<button type="button" class="namnam-imp-btn suave" data-accion="quitar-guardadas">Quitar las guardadas de la lista (' + c.guardada + ')</button>';
+      }
       cont.innerHTML = '<div class="namnam-imp-resumen"><span>Cola de Cuchara · '
         + hechas + ' de ' + cola.length + ' leídas'
-        + (guardadas ? ' · ' + guardadas + ' guardada' + (guardadas === 1 ? '' : 's') : '')
         + '</span><span class="namnam-imp-barra" aria-hidden="true"><i style="width:' + pct + '%"></i></span></div>'
-        + (cola.filter(function (i) { return i.estado === 'listo'; }).length > 1
-          ? '<div class="namnam-imp-botones"><button type="button" class="namnam-imp-btn" data-accion="guardar-todas">Guardar todas las listas (' + cola.filter(function (i) { return i.estado === 'listo'; }).length + ')</button></div>'
-          : '')
+        + '<p class="namnam-imp-ayuda" role="status">Resumen: ' + esc(partes.join(' · ') || 'sin recetas') + '. '
+        + (persistenciaOk
+            ? 'La cola y tus borradores quedan guardados en este móvil: puedes cerrar y seguir luego donde lo dejaste.'
+            : 'Ojo: este móvil no me ha dejado guardar la cola (sin sitio), así que no cierres hasta terminar.')
+        + '</p>'
+        + (botones ? '<div class="namnam-imp-botones">' + botones + '</div>' : '')
         + cola.map(pintarTarjeta).join('');
     }
     if (panel && scroll != null) panel.scrollTop = scroll;
@@ -7392,6 +7917,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     else if (campo === 'es_publica') b.es_publica = !!marcado;
     else if (campo === 'descripcion_manual') item.descripcionManual = valor;
     else b[campo] = valor;
+    persistirProgramada();
     if (campo === 'titulo' || campo === 'ingredientes' || campo === 'pasos') {
       if (['listo', 'falta', 'no-leido'].indexOf(item.estado) !== -1) {
         item.estado = estadoSegunBorrador(b);
@@ -7455,11 +7981,13 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   }
   function guardar(item, opciones) {
     opciones = opciones || {};
-    if (!item || !item.borrador || item.guardando || item.estado === 'guardada') return;
+    if (!item || !item.borrador || item.guardando || item.estado === 'guardada') {
+      return Promise.resolve(item);
+    }
     var b = item.borrador;
     if (!emailSesion()) {
       item.aviso = 'REGÍSTRATE: para guardar recetas necesitas tu cuenta ÑamÑam. La visitante solo puede mirar.';
-      pintarCola(); return;
+      pintarCola(); return Promise.resolve(item);
     }
     var faltan = [];
     if (!texto(b.titulo)) faltan.push('el título');
@@ -7473,11 +8001,11 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       var tarjeta = document.querySelector('[data-imp-id="' + item.id + '"]');
       var primero = tarjeta && tarjeta.querySelector('.namnam-imp-incompleto');
       if (primero) { primero.scrollIntoView({ block: 'center' }); primero.focus(); }
-      return;
+      return Promise.resolve(item);
     }
     if (!baseSupabase() || !window.SUPABASE_KEY) {
       item.aviso = 'No encuentro la conexión con ÑamÑam (Supabase) en esta página, así que no he guardado nada.';
-      pintarCola(); return;
+      pintarCola(); return Promise.resolve(item);
     }
     if (opciones.guardarIgualmente) item.duplicadaOk = true;
     if (opciones.noVisible) { b.es_publica = false; item.limite10 = false; }
@@ -7512,7 +8040,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
         body: JSON.stringify(payloadReceta(b))
       }, 20000).then(leerJson);
     }).then(function (r) {
-      if (!r) return; /* era duplicada, ya avisado */
+      if (!r) return item; /* era duplicada, ya avisado */
       item.guardando = false;
       if (r.ok) {
         item.estado = 'guardada';
@@ -7522,7 +8050,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
           ' Crédito: ' + (texto(b.autor) || 'sin autor indicado') + '.';
         avisarRes(item, item.aviso);
         pintarCola();
-        return;
+        return item;
       }
       var detalle = '';
       if (r.datos) {
@@ -7541,13 +8069,88 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
           '. Tu borrador sigue aquí, no se ha perdido nada.';
       }
       pintarCola();
+      return item;
     }).catch(function (e) {
       item.guardando = false;
       item.aviso = e && e.message === 'sin-comprobar'
         ? 'No he podido comprobar si esta receta ya estaba guardada (fallo de conexión), así que de momento no he guardado nada. Si quieres seguir igualmente, toca «Guardar receta» otra vez.'
         : 'No se ha podido guardar por un fallo de conexión. Tu borrador sigue aquí, inténtalo otra vez cuando tengas cobertura.';
       pintarCola();
+      return item;
     });
+  }
+  function guardarTodas(noVisibles) {
+    /* Bulk: guarda en serie las listas. Si alguna choca con el límite
+       de 10 públicas, se guarda como no visible automáticamente y se
+       cuenta en el resumen; las duplicadas y las incompletas no se
+       fuerzan, quedan en la cola para revisarlas. */
+    var listas = cola.filter(function (i) { return i.estado === 'listo'; });
+    if (!listas.length) return Promise.resolve(null);
+    var guardadas = 0;
+    var porLimite = 0;
+    var duplicadas = 0;
+    var sinGuardar = 0;
+    ponerAvisoGeneral('Guardando ' + listas.length +
+      (listas.length === 1 ? ' receta' : ' recetas') +
+      (noVisibles ? ' como no visibles' : '') + ', una a una…');
+    return listas.reduce(function (cadena, item) {
+      return cadena.then(function () {
+        var viaLimite = false;
+        return Promise.resolve(
+          guardar(item, noVisibles ? { noVisible: true } : {})
+        ).then(function () {
+          if (item.estado !== 'guardada' && item.limite10 && !noVisibles) {
+            viaLimite = true;
+            return guardar(item, { noVisible: true });
+          }
+        }).then(function () {
+          if (item.estado === 'guardada') {
+            guardadas++;
+            if (viaLimite) porLimite++;
+          } else if (item.estado === 'duplicada') duplicadas++;
+          else sinGuardar++;
+        }, function () { sinGuardar++; });
+      });
+    }, Promise.resolve()).then(function () {
+      var c = contarEstados();
+      var resto = [];
+      if (c.falta) resto.push(c.falta + ' con algo que falta');
+      if (c['no-leido']) resto.push(c['no-leido'] + ' sin leer');
+      if (c.pendiente || c.leyendo) {
+        resto.push((c.pendiente + c.leyendo) + ' aún en la cola');
+      }
+      ponerAvisoGeneral('Resumen de «Guardar todas»: ' + guardadas +
+        (guardadas === 1 ? ' guardada' : ' guardadas') +
+        (porLimite
+          ? ' (' + porLimite + ' como no visible' +
+            (porLimite === 1 ? '' : 's') +
+            ' porque ya tienes 10 públicas)'
+          : '') +
+        (duplicadas
+          ? ' · ' + duplicadas + (duplicadas === 1
+              ? ' duplicada, sin guardar otra vez'
+              : ' duplicadas, sin guardar otra vez')
+          : '') +
+        (sinGuardar
+          ? ' · ' + sinGuardar + ' sin guardar (mira su tarjeta)'
+          : '') +
+        (resto.length ? ' · Quedan: ' + resto.join(', ') + '.' : '.') +
+        ' Lo que queda sigue en tu cola guardada en este móvil.');
+      pintarCola();
+      return { guardadas: guardadas, porLimite: porLimite,
+        duplicadas: duplicadas, sinGuardar: sinGuardar };
+    });
+  }
+  function reintentarItem(item) {
+    if (!item || item.estado === 'guardada' || item.guardando) return;
+    item.estado = 'pendiente';
+    item.borrador = null;
+    item.aviso = '';
+    item.limite10 = false;
+    item.duplicadaOk = false;
+    item.comprobacionFallidaOk = false;
+    item.confirmarRelectura = false;
+    item.intentos = (item.intentos || 0) + 1;
   }
   function repartirEnItem(item) {
     var b = item.borrador;
@@ -7606,12 +8209,14 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
         id: siguienteId++, url: url, clave: clave, plataforma: plataforma(url),
         estado: 'pendiente', borrador: null, aviso: '', guardando: false,
         duplicadaOk: false, limite10: false, comprobacionFallidaOk: false,
-        descripcionManual: '', resEl: resEl || null, resolver: null, promesa: null
+        descripcionManual: '', intentos: 0,
+        resEl: resEl || null, resolver: null, promesa: null
       };
       item.promesa = new Promise(function (resolve) { item.resolver = resolve; });
       cola.push(item);
       nuevos.push(item);
     });
+    persistirCola();
     return { items: nuevos, repetidas: repetidas };
   }
   function procesarCola() {
@@ -7634,15 +8239,21 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
         : 'He puesto el enlace en la cola de Cuchara. Ábrela y revisa lo que falta: no he guardado nada todavía.');
       if (item.resolver) item.resolver(borrador);
     }).catch(function () {
-      item.borrador = borradorVacio(item.url);
-      item.estado = 'no-leido';
-      item.aviso = 'No se pudo leer este enlace y no me invento la receta. Pega tú la descripción o los subtítulos en el desplegable de abajo y te los reparto.';
-      avisarRes(item, 'No se pudo leer ese enlace. En Cuchara puedes pegar la descripción y repartirla.');
-      if (item.resolver) item.resolver(item.borrador);
+      /* Corte inesperado (cierre, recarga o fallo de red a mitad):
+         queda en espera para reanudar con «Seguir leyendo la cola»,
+         no como fallida ni en bucle de reintentos. */
+      pararTrasFallo = true;
+      item.estado = 'pendiente';
+      item.borrador = null;
+      item.aviso = 'Se cortó la lectura de este enlace. Toca «Seguir ' +
+        'leyendo la cola» y lo intento de nuevo; no he guardado nada.';
+      persistirCola();
+      if (item.resolver) item.resolver(null);
     }).then(function () {
       procesando = false;
       pintarCola();
-      procesarCola(); /* siguiente, en serie */
+      if (pararTrasFallo) pararTrasFallo = false;
+      else if (!cerrandoPagina) procesarCola(); /* siguiente, en serie */
     });
   }
 
@@ -7689,6 +8300,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       return true;
     }
 
+    restaurarCola();
     cuerpo.innerHTML = '<p>Pega enlaces de TikTok, Instagram, Facebook, YouTube o de una web de recetas. '
       + 'Puede ser uno o muchos a la vez: los leo uno a uno y <b>no guardo nada hasta que tú lo revises</b>. '
       + 'Si un reel de Instagram no trae los pasos en la descripción, leo también el texto escrito en pantalla del vídeo, aquí en tu móvil. '
@@ -7702,6 +8314,17 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       + '<button type="button" class="namnam-imp-btn" id="namnam-cuchara-importar">Importar con Cuchara</button>'
       + '</div>'
       + '<div class="namnam-imp-aviso-general" id="namnam-cuchara-resultado" role="status"></div>'
+      + '<details class="namnam-imp-video">'
+      + '<summary style="font-weight:900;color:#9B2C6B;cursor:pointer">📥 Importar una colección de Instagram</summary>'
+      + '<p style="margin-top:8px">Con la <b>exportación oficial de Instagram</b> puedo sacar los enlaces de una colección entera (por ejemplo, CENAS UNAI) sin entrar en tu cuenta:</p>'
+      + '<p>1. En Instagram: tu perfil → ☰ → <b>Centro de cuentas</b> → <b>Tu información y permisos</b> → <b>Exportar tu información</b>.<br>'
+      + '2. Elige tu perfil y «Exportar al dispositivo»; personaliza y deja solo <b>«Guardados»</b>, periodo <b>«Todo el tiempo»</b> y formato <b>JSON</b>.<br>'
+      + '3. Cuando Instagram te avise, descarga el ZIP y elígelo aquí (o los archivos <b>saved_collections.json</b> / <b>saved_posts.json</b> sueltos).</p>'
+      + '<p>El archivo se lee <b>solo en tu móvil</b>, no se sube a ningún servidor. Saco únicamente los enlaces de la colección que elijas y van a la cola de siempre: <b>no guardo nada hasta que lo revises</b>.</p>'
+      + '<label class="namnam-imp-btn secundario" for="namnam-imp-coleccion-archivo">📥 Elegir ZIP o JSON de Instagram</label>'
+      + '<input type="file" id="namnam-imp-coleccion-archivo" accept=".zip,.json,application/zip,application/json" multiple>'
+      + '<div id="namnam-imp-coleccion-resultado"></div>'
+      + '</details>'
       + '<details class="namnam-imp-video">'
       + '<summary style="font-weight:900;color:#9B2C6B;cursor:pointer">¿No sale con el enlace? Importar desde un vídeo</summary>'
       + '<p style="margin-top:8px">Último recurso: si Instagram limita la lectura del enlace, '
@@ -7722,7 +8345,9 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
 
     var area = cuerpo.querySelector('#namnam-cuchara-url');
     area.value = textoEnlaces;
-    area.addEventListener('input', function () { textoEnlaces = area.value; });
+    area.addEventListener('input', function () {
+      textoEnlaces = area.value; persistirProgramada();
+    });
     if (avisoGeneral) ponerAvisoGeneral(avisoGeneral);
 
     cuerpo.querySelector('#namnam-cuchara-pegar').addEventListener('click', function () {
@@ -7761,6 +8386,44 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       pintarCola();
       procesarCola();
     });
+
+    cuerpo.querySelector('#namnam-imp-coleccion-archivo')
+      .addEventListener('change', function (e) {
+        var archivos = Array.prototype.slice.call(e.target.files || []);
+        e.target.value = '';
+        if (archivos && archivos.length) {
+          procesarArchivosExportacion(archivos);
+        }
+      });
+    var contColeccion = cuerpo.querySelector('#namnam-imp-coleccion-resultado');
+    contColeccion.addEventListener('change', function (e) {
+      if (e.target.id === 'namnam-imp-coleccion-select') {
+        coleccionElegida = Number(e.target.value) || 0;
+        pintarColeccionesExportadas();
+      }
+    });
+    contColeccion.addEventListener('click', function (e) {
+      if (!e.target.closest ||
+          !e.target.closest('#namnam-imp-coleccion-anadir')) return;
+      var col = coleccionesExportadas[coleccionElegida];
+      if (!col || !col.urls.length) return;
+      if (!emailSesion()) { transformar(seccion); return; }
+      var r = encolar(col.urls, null);
+      ponerAvisoGeneral('Colección «' + col.nombre + '»: ' +
+        (col.urls.length - r.repetidas) +
+        (col.urls.length - r.repetidas === 1 ? ' enlace' : ' enlaces') +
+        ' a la cola. Los leo uno a uno y te dejo cada receta lista ' +
+        'para revisar; la cola queda guardada en tu móvil por si ' +
+        'cierras.' +
+        (r.repetidas
+          ? ' (' + r.repetidas + ' repetido' +
+            (r.repetidas === 1 ? '' : 's') + ', no lo' +
+            (r.repetidas === 1 ? '' : 's') + ' duplico.)'
+          : ''));
+      pintarCola();
+      procesarCola();
+    });
+    pintarColeccionesExportadas();
 
     var enlaceVideo = cuerpo.querySelector('#namnam-imp-video-url');
     enlaceVideo.value = textoEnlaceVideo;
@@ -7801,13 +8464,33 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     contCola.addEventListener('click', function (e) {
       var btn = e.target.closest && e.target.closest('[data-accion]');
       if (!btn || btn.disabled) return;
-      if (btn.getAttribute('data-accion') === 'guardar-todas') {
+      var accionCola = btn.getAttribute('data-accion');
+      if (accionCola === 'guardar-todas' ||
+          accionCola === 'guardar-todas-no-visibles') {
         btn.disabled = true; btn.textContent = 'Guardando todas…';
-        var listas = cola.filter(function (i) { return i.estado === 'listo'; });
-        (function siguiente(n) {
-          if (n >= listas.length) { pintarCola(); return; }
-          Promise.resolve(guardar(listas[n])).then(function () { siguiente(n + 1); }, function () { siguiente(n + 1); });
-        })(0);
+        guardarTodas(accionCola === 'guardar-todas-no-visibles');
+        return;
+      }
+      if (accionCola === 'reanudar') {
+        ponerAvisoGeneral('Sigo leyendo tu cola donde lo dejaste, uno a uno.');
+        procesarCola();
+        return;
+      }
+      if (accionCola === 'reintentar-fallidas') {
+        var fallidas = cola.filter(function (i) {
+          return i.estado === 'no-leido';
+        });
+        fallidas.forEach(reintentarItem);
+        ponerAvisoGeneral('Vuelvo a leer ' + fallidas.length +
+          (fallidas.length === 1 ? ' enlace' : ' enlaces') +
+          ' que no salieron, uno a uno.');
+        pintarCola();
+        procesarCola();
+        return;
+      }
+      if (accionCola === 'quitar-guardadas') {
+        cola = cola.filter(function (i) { return i.estado !== 'guardada'; });
+        pintarCola();
         return;
       }
       var item = buscarItem(btn.getAttribute('data-id'));
@@ -7817,6 +8500,23 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       else if (accion === 'guardar-igual') guardar(item, { guardarIgualmente: true });
       else if (accion === 'guardar-no-visible') guardar(item, { noVisible: true });
       else if (accion === 'repartir') repartirEnItem(item);
+      else if (accion === 'reintentar') {
+        var conContenido = item.borrador &&
+          (item.borrador.ingredientes.length || item.borrador.pasos.length ||
+           texto(item.borrador.titulo));
+        if (conContenido && !item.confirmarRelectura) {
+          item.confirmarRelectura = true;
+          item.aviso = 'Si vuelvo a leer este enlace, sustituyo este ' +
+            'borrador por lo que lea de nuevo (se perderían tus ' +
+            'correcciones). Toca «Volver a leer este enlace» otra vez ' +
+            'si es lo que quieres.';
+          pintarCola();
+        } else {
+          reintentarItem(item);
+          pintarCola();
+          procesarCola();
+        }
+      }
       else if (accion === 'quitar') {
         cola = cola.filter(function (i) { return i !== item; });
         pintarCola();
@@ -7887,6 +8587,19 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     claveCacheOcr: claveCacheOcr,
     completarConTextoEnPantalla: completarConTextoEnPantalla,
     leerTextoEnPantalla: leerTextoEnPantalla,
+    analizarExportacionInstagram: analizarExportacionInstagram,
+    procesarArchivosExportacion: procesarArchivosExportacion,
+    guardarTodas: guardarTodas,
+    persistirCola: persistirCola,
+    restaurarCola: restaurarCola,
+    estadoCola: function () {
+      return { total: cola.length, cuentas: contarEstados(),
+        items: cola.map(function (i) {
+          return { url: i.url, estado: i.estado,
+            titulo: i.borrador ? i.borrador.titulo : '',
+            limite10: !!i.limite10, intentos: i.intentos || 0 };
+        }) };
+    },
     categorias: CATEGORIAS.slice()
   };
 
@@ -7901,7 +8614,15 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     new MutationObserver(programarBusqueda)
       .observe(document.body, { childList: true, subtree: true });
   }
+  window.addEventListener('pagehide', function () {
+    cerrandoPagina = true;
+    cola.forEach(function (i) {
+      if (i.estado === 'leyendo') i.estado = 'pendiente';
+    });
+    persistirCola();
+  });
   setInterval(buscarYTransformar, 1500);
+  restaurarCola();
   buscarYTransformar();
   recogerVideoCompartido();
 })();
