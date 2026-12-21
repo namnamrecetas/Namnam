@@ -3418,7 +3418,7 @@ function buscarContenedorDespensa(){
    div.innerHTML = '<div style="color:#9B2C6B;font-weight:900;font-size:16px;">📷 Escáner Ñam</div>' +
    '<p style="font-size:13px;color:#5A7367;margin:6px 0 0;">Escanea el código de barras o escríbelo. Te digo su nota, lo bueno, lo malo y una alternativa más sana. Datos de Open Food Facts, gratis.</p>' +
    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><input type="text" inputmode="numeric" placeholder="Ej: 8410000000000" style="flex:1 1 120px;min-width:0;box-sizing:border-box;background:#fff;border:1.5px solid #F0DCC0;border-radius:12px;padding:10px;outline:none;" />' +
-   '<button type="button" style="flex:0 0 auto;white-space:nowrap;background:#9B2C6B;color:#fff;border:none;padding:10px 16px;border-radius:12px;font-weight:800;cursor:pointer;">Escanear</button>' + '<button type="button" class="namnam-cam-btn" style="flex:0 0 auto;white-space:nowrap;background:#fff;color:#9B2C6B;border:1.5px solid #9B2C6B;padding:10px 12px;border-radius:12px;font-weight:800;cursor:pointer;">📷 Cámara</button></div>' + '<div class="namnam-cam-box" style="display:none;margin-top:10px;"><div class="namnam-cam-reader" style="width:100%;border-radius:12px;overflow:hidden;"></div><p style="font-size:12px;color:#5A7367;margin:6px 0;">Apunta con la cámara trasera al código de barras. Cuando lo lea, te pone el número solo y te busca el producto.</p><button type="button" class="namnam-cam-cerrar" style="background:#eee;border:none;padding:8px 12px;border-radius:10px;cursor:pointer;">Cerrar cámara</button></div>' +
+   '<button type="button" style="flex:0 0 auto;white-space:nowrap;background:#9B2C6B;color:#fff;border:none;padding:10px 16px;border-radius:12px;font-weight:800;cursor:pointer;">Escanear</button>' + '<button type="button" class="namnam-cam-btn" style="flex:0 0 auto;white-space:nowrap;background:#fff;color:#9B2C6B;border:1.5px solid #9B2C6B;padding:10px 12px;border-radius:12px;font-weight:800;cursor:pointer;">📷 Cámara</button></div>' + '<input type="file" class="namnam-cam-file" accept="image/*" capture="environment" style="display:none;" /><p style="font-size:12px;color:#5A7367;margin:6px 0 0;">Con 📷 Cámara se abre la cámara de tu móvil: haz una foto al código de barras, bien de cerca y con las barras derechas. Yo leo el número de la foto.</p>' +
    '<div class="namnam-escaner-res" style="margin-top:10px;font-size:14px;"></div>';
    var inp = div.querySelector('input');
    var btn = div.querySelector('button');
@@ -3460,243 +3460,102 @@ function buscarContenedorDespensa(){
    }catch(e){ res.textContent='No he podido conectar con la lista. Inténtalo otra vez.'; }
    };
    
-   // CÁMARA - escanear código de barras con la cámara trasera
-   // Arreglo 2026-12-11: antes se creaba Html5Qrcode con un id aleatorio que
-   // aún no existía en el DOM, así que el constructor fallaba antes de pedir
-   // la cámara. Ahora se usa primero BarcodeDetector (nativo en Chrome
-   // Android) y html5-qrcode queda como reserva, creado sobre el elemento
-   // real y esperando el rechazo de start() para mostrar el error correcto.
+   // CÁMARA - foto nativa (2026-12-21, SW v86): nada de visor web en vivo
+   // (daba lag). Se abre la cámara del móvil, vuelve una foto quieta y el
+   // código se decodifica de la imagen: BarcodeDetector nativo primero y
+   // html5-qrcode (ZXing) de reserva sobre el archivo. Manual intacto.
    var camBtn = div.querySelector('.namnam-cam-btn');
-   var camBox = div.querySelector('.namnam-cam-box');
-   var camReader = div.querySelector('.namnam-cam-reader');
-   var camCerrar = div.querySelector('.namnam-cam-cerrar');
-   var camScanner = null;
-   var camStream = null;
-   var camTimer = null;
-   var camGeneracion = 0;
-   var camArrancando = false;
-   var camActiva = false;
-
+   var camFile = div.querySelector('.namnam-cam-file');
+   var camLeyendo = false;
    function estadoCamara(estado){ div.setAttribute('data-namnam-estado-camara', estado); }
-   function pararStream(){
-    if(camTimer){ clearTimeout(camTimer); camTimer = null; }
-    if(camStream){
-     try{ camStream.getTracks().forEach(function(track){ track.stop(); }); }catch(e){}
-     camStream = null;
-    }
-    if(camReader) camReader.innerHTML = '';
-   }
-   async function cerrarCamara(){
-    camGeneracion++;
-    camArrancando = false;
-    camActiva = false;
-    pararStream();
-    var scanner = camScanner;
-    camScanner = null;
-    if(scanner){
-     try{ await scanner.stop(); }catch(e){}
-     try{ scanner.clear(); }catch(e){}
-    }
-    if(camBox) camBox.style.display = 'none';
-    estadoCamara('cerrada');
-   }
-   window.__namnamCerrarEscaner = cerrarCamara;
-   if(camCerrar) camCerrar.onclick = function(){
-    cerrarCamara();
-    if(res) res.textContent = 'Cámara cerrada. Puedes escribir el número a mano.';
-   };
-
+   window.__namnamCerrarEscaner = function(){ if(camFile) camFile.value=''; estadoCamara('cerrada'); };
    function codigoLeido(decoded){
     var code = String(decoded || '').replace(/[^0-9]/g, '');
     if(code.length < 8) return false;
     if(inp) inp.value = code;
     if(res) res.textContent = 'Código leído: ' + code + ' - Buscando...';
-    cerrarCamara();
+    estadoCamara('leido');
     if(btn) btn.click();
     return true;
    }
-   function nombreDeError(e){
-    if(!e) return '';
-    if(e.name) return e.name;
-    var texto = String(e.message || e);
-    var conocidos = ['NotAllowedError','SecurityError','NotFoundError','OverconstrainedError','NotReadableError','AbortError','NotSupportedError'];
-    for(var i = 0; i < conocidos.length; i++){
-     if(texto.indexOf(conocidos[i]) >= 0) return conocidos[i];
-    }
-    if(/permission|denied|not allowed/i.test(texto)) return 'NotAllowedError';
-    return '';
-   }
-   function mensajeErrorCamara(e){
-    var nombre = nombreDeError(e);
-    var sufijo = nombre ? ' (' + nombre + ')' : '';
-    if(!window.isSecureContext){
-     return 'La cámara necesita abrir ÑamÑam desde su dirección segura (https). Puedes escribir el número a mano, que también funciona.';
-    }
-    if(nombre === 'NotAllowedError' || nombre === 'SecurityError'){
-     return 'La cámara está bloqueada para esta web. En Chrome toca el candado junto a la dirección, entra en Ajustes del sitio y pon Cámara en Permitir. También puedes escribir el número a mano.';
-    }
-    if(nombre === 'NotFoundError' || nombre === 'OverconstrainedError'){
-     return 'No encuentro la cámara trasera de este móvil' + sufijo + '. Puedes escribir el número a mano, que también funciona.';
-    }
-    if(nombre === 'NotReadableError' || nombre === 'AbortError'){
-     return 'La cámara está ocupada por otra aplicación' + sufijo + '. Ciérrala e inténtalo otra vez, o escribe el número a mano.';
-    }
-    return 'Tu móvil no permite leer el código con la cámara desde aquí' + sufijo + '. Puedes escribir el número a mano, que también funciona.';
-   }
-   function esErrorDeCamara(e){
-    var nombre = nombreDeError(e);
-    return ['NotAllowedError','SecurityError','NotFoundError','OverconstrainedError','NotReadableError','AbortError'].indexOf(nombre) >= 0;
-   }
-   // Pide la cámara con la petición más compatible posible: si las
-   // restricciones de resolución/orientación rechazan, se reintenta cada vez
-   // con menos exigencias. El permiso denegado no se reintenta.
-   async function pedirCamara(){
-    var intentos = [
-     { video: { facingMode: { ideal: 'environment' }, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24, max: 30 } }, audio: false },
-     { video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
-     { video: true, audio: false }
-    ];
-    var ultimoError = null;
-    for(var i = 0; i < intentos.length; i++){
-     try{
-      return await navigator.mediaDevices.getUserMedia(intentos[i]);
-     }catch(e){
-      ultimoError = e;
-      var nombre = nombreDeError(e);
-      if(nombre === 'NotAllowedError' || nombre === 'SecurityError') throw e;
-     }
-    }
-    throw ultimoError || new Error('sin cámara');
-   }
-
-   async function arrancarNativo(generacion){
-    if(!('BarcodeDetector' in window)){
-     var noSoportado = new Error('BarcodeDetector no disponible');
-     noSoportado.name = 'NotSupportedError';
-     throw noSoportado;
-    }
-    var formatosDeseados = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
-    var formatos = formatosDeseados;
+   async function detectorNativo(){
+    if(!('BarcodeDetector' in window)) return null;
+    var deseados = ['ean_13','ean_8','upc_a','upc_e'];
+    var formatos = deseados;
     if(typeof BarcodeDetector.getSupportedFormats === 'function'){
      var soportados = await BarcodeDetector.getSupportedFormats();
-     formatos = formatosDeseados.filter(function(formato){ return soportados.indexOf(formato) >= 0; });
-     if(!formatos.length){
-      var sinFormatos = new Error('BarcodeDetector sin formatos EAN/UPC');
-      sinFormatos.name = 'NotSupportedError';
-      throw sinFormatos;
-     }
+     formatos = deseados.filter(function(f){ return soportados.indexOf(f) >= 0; });
+     if(!formatos.length) return null;
     }
-    var detector = new BarcodeDetector({ formats: formatos });
-    var stream = await pedirCamara();
-    if(generacion !== camGeneracion){
-     try{ stream.getTracks().forEach(function(track){ track.stop(); }); }catch(e){}
-     return;
-    }
-    camStream = stream;
-    var video = document.createElement('video');
-    video.className = 'namnam-cam-video';
-    video.setAttribute('playsinline', '');
-    video.muted = true;
-    video.autoplay = true;
-    video.style.cssText = 'display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:12px;';
-    camReader.innerHTML = '';
-    camReader.appendChild(video);
-    video.srcObject = stream;
-    try{ await video.play(); }catch(e){}
-    if(generacion !== camGeneracion) return;
-    estadoCamara('nativo');
-    if(res) res.textContent = 'Cámara abierta. Apunta al código de barras.';
-
-    var fallosSeguidos = 0;
-    var inicioDeteccion = Date.now();
-    async function detectar(){
-     if(generacion !== camGeneracion || !camStream) return;
-     if(video.readyState < 2 && Date.now() - inicioDeteccion > 6000){
-      // La cámara nativa no da imagen: probar con la librería de reserva.
-      pararStream();
-      try{
-       await arrancarHtml5(generacion);
-      }catch(errorReserva){
-       if(generacion === camGeneracion){
-        camActiva = false;
-        estadoCamara('error');
-        if(res) res.textContent = mensajeErrorCamara(errorReserva);
-       }
-      }
-      return;
-     }
-     try{
-      if(video.readyState >= 2){
-       var lienzo = camReader.__lienzo || (camReader.__lienzo = document.createElement('canvas'));
-       var vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
-       lienzo.width = 800; lienzo.height = 300;
-       lienzo.getContext('2d').drawImage(video, 0, Math.max(0,(vh-vh*0.45)/2), vw, vh*0.45, 0, 0, 800, 300);
-       var codigos = await detector.detect(lienzo);
-       for(var i = 0; i < codigos.length; i++){
-        if(codigoLeido(codigos[i].rawValue)) return;
-       }
-      }
-      fallosSeguidos = 0;
-     }catch(e){
-      fallosSeguidos++;
-      if(fallosSeguidos >= 8){
-       pararStream();
-       try{
-        await arrancarHtml5(generacion);
-       }catch(errorReserva){
-        if(generacion === camGeneracion){
-         camActiva = false;
-         estadoCamara('error');
-         if(res) res.textContent = mensajeErrorCamara(errorReserva);
-        }
-       }
-       return;
-      }
-     }
-     if(generacion === camGeneracion) camTimer = setTimeout(detectar, 300);
-    }
-    detectar();
+    return new BarcodeDetector({ formats: formatos });
    }
-
+   function lienzoDe(bitmap, maxLado, giro, recorte){
+    var w = bitmap.width, h = bitmap.height;
+    var sx = 0, sy = 0, sw = w, sh = h;
+    if(recorte){ sw = Math.floor(w*0.9); sh = Math.floor(h*0.6); sx = Math.floor((w-sw)/2); sy = Math.floor((h-sh)/2); }
+    var escala = Math.min(1, maxLado / Math.max(sw, sh));
+    var dw = Math.max(1, Math.round(sw*escala)), dh = Math.max(1, Math.round(sh*escala));
+    var canvas = document.createElement('canvas');
+    if(giro === 90 || giro === 270){ canvas.width = dh; canvas.height = dw; }
+    else { canvas.width = dw; canvas.height = dh; }
+    var ctx = canvas.getContext('2d');
+    ctx.translate(canvas.width/2, canvas.height/2);
+    ctx.rotate(giro * Math.PI / 180);
+    ctx.drawImage(bitmap, sx, sy, sw, sh, -dw/2, -dh/2, dw, dh);
+    return canvas;
+   }
+   async function leerConNativo(file){
+    var detector = await detectorNativo();
+    if(!detector || typeof createImageBitmap !== 'function') return null;
+    var bitmap = null;
+    try{ bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch(e){ bitmap = await createImageBitmap(file); }
+    try{
+     var variantes = [
+      function(){ return bitmap; },
+      function(){ return lienzoDe(bitmap, 2000, 0, false); },
+      function(){ return lienzoDe(bitmap, 2000, 0, true); },
+      function(){ return lienzoDe(bitmap, 1600, 90, false); },
+      function(){ return lienzoDe(bitmap, 1600, 270, false); },
+      function(){ return lienzoDe(bitmap, 1600, 180, false); }
+     ];
+     for(var i = 0; i < variantes.length; i++){
+      try{
+       var codigos = await detector.detect(variantes[i]());
+       for(var j = 0; j < codigos.length; j++){
+        var code = String(codigos[j].rawValue || '').replace(/[^0-9]/g,'');
+        if(code.length >= 8) return code;
+       }
+      }catch(e){}
+     }
+     return null;
+    }finally{ try{ if(bitmap.close) bitmap.close(); }catch(e){} }
+   }
    function cargarHtml5(){
     if(window.Html5Qrcode) return Promise.resolve();
     if(window.__namnamHtml5QrcodePromise) return window.__namnamHtml5QrcodePromise;
     var urls = [
-     'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js',
-     'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'
+     'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js',
+     'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'
     ];
     window.__namnamHtml5QrcodePromise = new Promise(function(resolve, reject){
      var indice = 0;
      function probar(){
       if(indice >= urls.length){
        window.__namnamHtml5QrcodePromise = null;
-       var error = new Error('No se pudo cargar el lector de códigos');
-       error.name = 'NotSupportedError';
-       reject(error);
+       reject(new Error('lector no cargado'));
        return;
       }
       var script = document.createElement('script');
       var terminado = false;
-      var limite = setTimeout(function(){
-       if(terminado) return;
-       terminado = true;
-       indice++;
-       probar();
-      }, 12000);
+      var limite = setTimeout(function(){ if(!terminado){ terminado = true; indice++; probar(); } }, 12000);
       script.src = urls[indice];
       script.onload = function(){
-       if(terminado) return;
-       terminado = true;
-       clearTimeout(limite);
-       if(window.Html5Qrcode) resolve();
-       else { indice++; probar(); }
+       if(terminado) return; terminado = true; clearTimeout(limite);
+       if(window.Html5Qrcode) resolve(); else { indice++; probar(); }
       };
       script.onerror = function(){
-       if(terminado) return;
-       terminado = true;
-       clearTimeout(limite);
-       indice++;
-       probar();
+       if(terminado) return; terminado = true; clearTimeout(limite); indice++; probar();
       };
       document.head.appendChild(script);
      }
@@ -3704,111 +3563,56 @@ function buscarContenedorDespensa(){
     });
     return window.__namnamHtml5QrcodePromise;
    }
-
-   async function arrancarHtml5(generacion){
+   async function leerConZxing(file){
     await cargarHtml5();
-    if(generacion !== camGeneracion) return;
-    if(!camReader.id){
-     camReader.id = 'namnam-qr-reader-' + Math.random().toString(36).slice(2);
-    }
-    camReader.innerHTML = '';
-    var opciones = { verbose: false, useBarCodeDetectorIfSupported: true };
-    if(window.Html5QrcodeSupportedFormats){
-     var nombres = ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E'];
-     var formatos = nombres
-      .map(function(nombre){ return window.Html5QrcodeSupportedFormats[nombre]; })
-      .filter(function(formato){ return formato !== undefined; });
-     if(formatos.length) opciones.formatsToSupport = formatos;
-    }
-    var ancho = camReader.clientWidth || 320;
-    var configQr = {
-     fps: 5,
-     qrbox: {
-      width: Math.max(220, Math.min(320, Math.floor(ancho * 0.92))),
-      height: 140
-     },
-     aspectRatio: 1.7777778,
-     disableFlip: false
-    };
-    // Cascada: cámara trasera exacta, trasera preferida y, si no, la que haya.
-    var intentosCamara = [{ facingMode: 'environment' }, { facingMode: { ideal: 'environment' } }, {}];
-    var scanner = null;
-    var ultimoError = null;
-    for(var intento = 0; intento < intentosCamara.length; intento++){
-     if(generacion !== camGeneracion) return;
-     camReader.innerHTML = '';
-     scanner = new Html5Qrcode(camReader.id, opciones);
-     camScanner = scanner;
-     try{
-      await scanner.start(
-       intentosCamara[intento],
-       configQr,
-       function(decoded){ codigoLeido(decoded); },
-       function(){}
-      );
-      ultimoError = null;
-      break;
-     }catch(e){
-      ultimoError = e;
-      try{ await scanner.stop(); }catch(e2){}
-      try{ scanner.clear(); }catch(e2){}
-      if(camScanner === scanner) camScanner = null;
-      var nombreError = nombreDeError(e);
-      if(nombreError === 'NotAllowedError' || nombreError === 'SecurityError') throw e;
-     }
-    }
-    if(ultimoError) throw ultimoError;
-    if(generacion !== camGeneracion){
-     try{ await scanner.stop(); }catch(e){}
-     try{ scanner.clear(); }catch(e){}
-     if(camScanner === scanner) camScanner = null;
-     return;
-    }
-    estadoCamara('html5-qrcode');
-    if(res) res.textContent = 'Cámara abierta. Apunta al código de barras.';
-   }
-
-   if(camBtn) camBtn.onclick = async function(){
-    if(camArrancando || camActiva) return;
-    camArrancando = true;
-    camActiva = true;
-    var generacion = ++camGeneracion;
-    if(camBox) camBox.style.display = 'block';
-    if(res) res.textContent = 'Abriendo cámara... permite el acceso a la cámara cuando te lo pida.';
-    estadoCamara('abriendo');
+    var caja = document.createElement('div');
+    caja.id = 'namnam-qr-foto-' + Math.random().toString(36).slice(2);
+    caja.style.cssText = 'position:fixed;left:-9999px;top:0;width:320px;height:240px;overflow:hidden;';
+    document.body.appendChild(caja);
     try{
-     if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-      var sinCamara = new Error('getUserMedia no disponible');
-      sinCamara.name = 'NotSupportedError';
-      throw sinCamara;
+     var opciones = { verbose: false, useBarCodeDetectorIfSupported: false };
+     if(window.Html5QrcodeSupportedFormats){
+      var formatos = ['EAN_13','EAN_8','UPC_A','UPC_E']
+       .map(function(n){ return window.Html5QrcodeSupportedFormats[n]; })
+       .filter(function(f){ return f !== undefined; });
+      if(formatos.length) opciones.formatsToSupport = formatos;
      }
-     if('BarcodeDetector' in window){
-      try{
-       await arrancarNativo(generacion);
-      }catch(e){
-       if(generacion !== camGeneracion) return;
-       if(esErrorDeCamara(e)) throw e;
-       pararStream();
-       await arrancarHtml5(generacion);
+     var scanner = new Html5Qrcode(caja.id, opciones);
+     var texto = await scanner.scanFile(file, false);
+     try{ scanner.clear(); }catch(e){}
+     var code = String(texto || '').replace(/[^0-9]/g,'');
+     return code.length >= 8 ? code : null;
+    }finally{ caja.remove(); }
+   }
+   if(camBtn && camFile){
+    camBtn.onclick = function(){
+     if(camLeyendo) return;
+     estadoCamara('foto');
+     if(res) res.textContent = 'Haz la foto al código de barras, bien de cerca.';
+     camFile.value = '';
+     camFile.click();
+    };
+    camFile.onchange = async function(){
+     var file = camFile.files && camFile.files[0];
+     if(!file) return;
+     camLeyendo = true;
+     estadoCamara('leyendo-foto');
+     if(res) res.textContent = 'Leyendo el código de la foto...';
+     try{
+      var code = null;
+      try{ code = await leerConNativo(file); }catch(e){}
+      if(!code){ try{ code = await leerConZxing(file); }catch(e){} }
+      if(code){ codigoLeido(code); }
+      else{
+       estadoCamara('sin-lectura');
+       if(res) res.textContent = 'En esa foto no he podido leer el código. Prueba otra vez más de cerca, con buena luz y las barras derechas, o escribe el número a mano.';
       }
-     }else{
-      await arrancarHtml5(generacion);
+     }finally{
+      camLeyendo = false;
+      camFile.value = '';
      }
-    }catch(e){
-     if(generacion === camGeneracion){
-      pararStream();
-      if(camScanner){
-       try{ camScanner.clear(); }catch(errorLimpieza){}
-       camScanner = null;
-      }
-      camActiva = false;
-      estadoCamara('error');
-      if(res) res.textContent = mensajeErrorCamara(e);
-     }
-    }finally{
-     if(generacion === camGeneracion) camArrancando = false;
-    }
-   };
+    };
+   }
 cont.after(div);
   }
   break;
