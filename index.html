@@ -2210,8 +2210,8 @@ Huevos 6 unidades
 Cebolla 1 unidades`,className:"w-full bg-white border border-[#F0DCC0] rounded-xl p-3 outline-none mt-1 [overflow-wrap:anywhere]"})]}),i("label",{className:"block mt-3 font-bold text-sm",children:["Pasos * ",r("span",{className:"font-semibold text-[#5A7367]",children:"1 por línea"}),r("textarea",{value:b,onChange:(L)=>O(L.target.value),rows:5,placeholder:`Pela y corta las patatas
 Fríe las patatas con la cebolla
 Cuaja la tortilla`,className:"w-full bg-white border border-[#F0DCC0] rounded-xl p-3 outline-none mt-1 [overflow-wrap:anywhere]"})]}),i("div",{className:"mt-3 rounded-2xl bg-[#FFF7E6] p-3",children:[i("p",{className:"font-bold text-sm",children:["Hashtags automáticos ",r("span",{className:"font-semibold text-[#5A7367]",children:"La app los pone sola, no hay que escribirlos."})]}),r(_n,{title:v,category:F,difficulty:y,ingredients:B.split(/\r?\n/).map((L)=>L.trim()).filter(Boolean).map(nt)})]}),i("label",{className:"block mt-3 font-bold text-sm",children:["Foto (opcional)",r("input",{type:"file",accept:"image/*",onChange:(L)=>{let zA=L.target.files?.[0];if(!zA)return;let UA=new FileReader;UA.onload=()=>q(String(UA.result)),UA.readAsDataURL(zA)},className:"mt-1 w-full bg-white border border-[#F0DCC0] rounded-xl p-2 text-sm"})]}),j&&r("img",{src:j,alt:" de la foto",className:"mt-2 w-full h-[180px] object-cover rounded-2xl"}),i("label",{className:"block mt-3 font-bold text-sm",children:["Vídeo URL (opcional)",r("input",{value:T,onChange:(L)=>fA(L.target.value),className:"w-full bg-white border border-[#F0DCC0] rounded-xl p-3 outline-none",placeholder:"Pega el enlace del vídeo"})]}),i("div",{className:"mt-5 rounded-2xl border border-[#F0DCC0] bg-[#FFF7E6] p-4",children:[i("p",{className:"font-extrabold text-sm",children:["Tienes ",f," de ",rf," recetas públicas."]}),i("div",{className:"mt-3 grid grid-cols-2 gap-2",role:"group","aria-label":"Visibilidad de la receta",children:[i("button",{type:"button",onClick:()=>dA(!0),"aria-pressed":uA,className:`p-3 rounded-2xl text-left border-2 ${uA?"border-[#1E3A2F] bg-white":"bg-white border-[#F0DCC0]"}`,children:[r("b",{children:"Pública"}),r("span",{className:"block text-[12px] mt-1",children:"La ve todo el mundo"})]}),i("button",{type:"button",onClick:()=>dA(!1),"aria-pressed":!uA,className:`p-3 rounded-2xl text-left border-2 ${!uA?"border-[#1E3A2F] bg-white":"bg-white border-[#F0DCC0]"}`,children:[r("b",{children:"Solo yo"}),r("span",{className:"block text-[12px] mt-1",children:"\uD83D\uDD12 Solo yo"})]})]})]}),i("button",{onClick:()=>void TA(),disabled:rA,className:"mt-5 w-full py-4 rounded-full bg-[#A8E6CF] font-black text-[16px] flex items-center justify-center gap-2 disabled:opacity-50",children:[r(Ce,{size:20})," ",rA?"Guardando en Supabase…":"Guardar"]})]})]})}function fl({user:A,publicCount:f,recipes:n,onSaveSingle:e,onToast:o}){let[t,v]=X.useState(""),[P,z]=X.useState(""),[w,R]=X.useState("Salados"),[U,H]=X.useState(""),[g,N]=X.useState(""),[d,y]=X.useState(""),[l,F]=X.useState(!1),[K,B]=X.useState(""),[c,b]=X.useState(!1),[fase,barraFase]=X.useState(""),[estadoFinal,barraFinal]=X.useState(""),O=t.trim(),j=O?ft(n,O):!1,q=si(O),T=P.trim()||q||"Receta importada",fA=g.split(/\r?\n/).map((h)=>h.trim()).filter(Boolean).map(nt),uA=d.split(/\r?\n/).map((h)=>h.trim()).filter(Boolean),dA=async()=>{if((O.match(/https?:\/\//gi)||[]).length>1){B("Aquí va 1 solo enlace. Importar varios a la vez es Premium 👑"),b(!1);return}if(!/^https?:\/\//i.test(O)){B("Pega 1 enlace que empiece por https://."),b(!1);return}if(j){B("Ya tienes esta receta"),o("Ya tienes esta receta"),b(!1);return}barraFase("enlace"),barraFinal(""),B("Leyendo la receta del enlace… puede tardar un poco si hay que ver el vídeo.");let h=null;try{h=window.namnamImportarEnlaces?(await window.namnamImportarEnlaces([O],null,function(B2,h2,it2){if(it2&&it2.fase)barraFase(it2.fase==="video-espera"?"video":it2.fase);if(h2){if(h2.titulo)z(h2.titulo);if(h2.categoria)R(h2.categoria);if(h2.ingredientes&&h2.ingredientes.length)N(h2.ingredientes.join("\n"));if(h2.pasos&&h2.pasos.length)y(h2.pasos.join("\n"));if(h2.autor)H("Receta de "+h2.autor+". Abre el enlace original para verla completa.");B("Ya tengo la descripción. Completando desde el vídeo…")}}))[0]:null}catch{}if(h){if(h.titulo)z(h.titulo);if(h.categoria)R(h.categoria);if(h.ingredientes&&h.ingredientes.length)N(h.ingredientes.join("\n"));if(h.pasos&&h.pasos.length)y(h.pasos.join("\n"));if(h.autor)H("Receta de "+h.autor+". Abre el enlace original para verla completa.");barraFinal(window.namnamCalidadOk&&window.namnamCalidadOk(h.titulo,h.ingredientes,h.pasos)?"lista":"falta"),barraFase(""),B(h.ingredientes&&h.ingredientes.length&&h.pasos&&h.pasos.length?"Receta leída ✓. Revísala y cambia lo que quieras antes de guardar.":"He leído lo que deja la fuente. "+(h.motivoFalta||"Completa lo que falte viendo el enlace original, sin inventar nada."));b(!0);return}barraFinal("error"),barraFase(""),B("No se pudo leer esta URL, revísala. Puedes completar el título y guardar.");b(!0)},jA=()=>{if(!/^https?:\/\//i.test(O)){B("Pega 1 enlace que empiece por https://.");return}if(j){B("Ya tienes esta receta"),o("Ya tienes esta receta");return}let h=l;if(h&&f>=rf)h=!1,B("Ya tienes 10 recetas públicas. Se ha guardado como Solo yo.");let rA=cz({url:O,title:P.trim()||q||"Receta importada",category:w,description:U,ingredientsText:g,stepsText:d,isPublic:h,ownerEmail:A.email,createdAt:Date.now(),idPrefix:"url-uno"});e(rA),v(""),z(""),R("Salados"),H(""),N(""),y(""),F(!1),b(!1),B(""),o("Receta guardada ✓")};return i("section",{className:"mt-4 rounded-[24px] border border-[#F0DCC0] bg-[#FFF7E6] p-4","aria-label":"Subir por URL uno",children:[r("h2",{className:"text-[19px] font-black text-[#1E3A2F]",children:"1 enlace · "}),r("p",{className:"mt-1 text-sm font-semibold text-[#5A7367]",children:"1 solo enlace. Toca «Revisar» y leo la receta del enlace (descripción y, si hace falta, el vídeo). Sin inventar nada."}),(fase||estadoFinal)&&(()=>{let barra=estadoFinal?{etiqueta:estadoFinal==="lista"?"Lista ✓":estadoFinal==="falta"?"Leída: falta algo":"No se pudo leer",pct:100}:(window.namnamFaseImportacion?window.namnamFaseImportacion(fase):{etiqueta:"Leyendo el enlace…",pct:10});return i("div",{role:"status","aria-live":"polite",className:"mt-3 rounded-xl border p-2 "+(estadoFinal==="lista"?"bg-[#E3F6EC] border-[#A8E6CF]":estadoFinal==="falta"?"bg-[#FFF3D6] border-[#FFD66B]":estadoFinal==="error"?"bg-[#FDE8E8] border-[#F3B8B8]":"bg-[#FDEFF6] border-[#F0C9DE]"),children:[r("p",{className:"text-[13px] font-black "+(estadoFinal==="lista"?"text-[#14663C]":estadoFinal==="falta"?"text-[#8A5A00]":estadoFinal==="error"?"text-[#9B2226]":"text-[#A12A6B]"),children:barra.etiqueta}),i("div",{role:"progressbar","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":barra.pct,className:"mt-1 h-2.5 rounded-full bg-[#F6D9E8] overflow-hidden",children:[r("div",{className:"h-full rounded-full transition-all duration-500 motion-reduce:transition-none "+(estadoFinal==="lista"?"bg-[#2E9E63]":estadoFinal==="falta"?"bg-[#E08A00]":estadoFinal==="error"?"bg-[#C62828]":"bg-[#9B2C6B]"),style:{width:barra.pct+"%"}})]})]})})(),i("label",{className:"mt-3 block font-bold text-sm",children:["Enlace (1 solo)",r("input",{value:t,onChange:(h)=>{v(h.target.value),b(!1)},placeholder:"https://…",className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Título ",r("span",{className:"font-semibold text-[#5A7367]",children:"(se rellena solo desde el enlace, puedes cambiarlo)"}),r("input",{value:P,onChange:(h)=>z(h.target.value),placeholder:"Receta importada",className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Categoría",r("select",{value:w,onChange:(h)=>R(h.target.value),className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 outline-none",children:ot.filter((h)=>h!=="Todas").map((h)=>r("option",{children:h},h))})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Descripción",r("textarea",{value:U,onChange:(h)=>H(h.target.value),rows:2,placeholder:"Si la URL no se puede leer, deja este campo vacío y completa lo que quieras",className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Ingredientes ",r("span",{className:"font-semibold text-[#5A7367]",children:"(1 por línea, si los conoces)"}),r("textarea",{value:g,onChange:(h)=>N(h.target.value),rows:3,placeholder:`Harina 250 g
-Huevos 3 unidades`,className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Pasos ",r("span",{className:"font-semibold text-[#5A7367]",children:"(1 por línea, si los conoces)"}),r("textarea",{value:d,onChange:(h)=>y(h.target.value),rows:3,placeholder:"Paso 1",className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Visibilidad",i("select",{value:l?"Pública":"Solo yo",onChange:(h)=>F(h.target.value==="Pública"),className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 outline-none",children:[r("option",{children:"Pública"}),r("option",{children:"Solo yo"})]})]}),j&&r("p",{role:"alert",className:"mt-2 rounded-xl bg-[#F9D5E8] p-3 text-sm font-bold text-[#A12A6B]",children:"Ya tienes esta receta. No se guardará otra vez."}),c&&!j&&i("div",{className:"mt-3 rounded-2xl border border-[#F0DCC0] bg-white p-3",children:[r("p",{className:"font-black text-[#1E3A2F]",children:""}),r("p",{className:"mt-1 font-bold [overflow-wrap:anywhere]",children:T}),r("p",{className:"mt-1 text-[12px] font-semibold text-[#5A7367] [overflow-wrap:anywhere]",children:O}),i("p",{className:"mt-1 text-[12px] font-bold",children:[w," · ",l?"Pública":"Solo yo"]}),U.trim()&&r("p",{className:"mt-1 text-sm [overflow-wrap:anywhere]",children:U}),r("p",{className:"mt-2 text-[12px] font-bold",children:"Ingredientes:"}),fA.length?r("ul",{className:"mt-1 space-y-1",children:fA.map((h,rA)=>i("li",{className:"text-sm [overflow-wrap:anywhere]",children:[h.name," — ",tt(h.name,h.quantity,h.unit).main]},rA))}):r("p",{className:"mt-1 text-sm font-semibold text-[#5A7367]",children:"Sin ingredientes leídos. Puedes añadirlos arriba."}),r("p",{className:"mt-2 text-[12px] font-bold",children:"Pasos:"}),uA.length?r("ol",{className:"mt-1 space-y-1",children:uA.map((h,rA)=>i("li",{className:"text-sm [overflow-wrap:anywhere]",children:[rA+1,". ",h]},rA))}):r("p",{className:"mt-1 text-sm font-semibold text-[#5A7367]",children:"Sin pasos leídos. Puedes añadirlos arriba."}),r("p",{className:"mt-2 text-[12px] font-bold text-[#5A7367]",children:"Hashtags automáticos:"}),r(_n,{title:T,category:w,difficulty:"Fácil",ingredients:fA})]}),K&&r("p",{role:"status",className:"mt-2 rounded-xl bg-white border border-[#F0DCC0] p-3 text-sm font-bold [overflow-wrap:anywhere]",children:K}),r("button",{type:"button",onClick:dA,disabled:!O,className:"mt-3 w-full rounded-full bg-[#1E3A2F] px-4 py-3.5 font-black text-white disabled:opacity-40",children:"Revisar"}),r("button",{type:"button",onClick:jA,disabled:!O,className:"mt-2 w-full rounded-full bg-[#A8E6CF] px-4 py-3.5 font-black text-[#1E3A2F] disabled:opacity-40",children:"Guardar receta"})]})}function nl({user:A,publicCount:f,recipes:n,onSaveBulk:e,onToast:o}){let[t,v]=X.useState([]),[P,z]=X.useState(""),[w,R]=X.useState(""),U=Math.max(0,rf-f),H=(d,y)=>v((l)=>l.map((F)=>F.key===d?{...F,...y}:F)),g=async()=>{let d=P.split(/\r?\n/).map((K)=>K.trim()).filter(Boolean);if(!d.length){R("Pega al menos un enlace que empiece por https://. Con 1 solo enlace también funciona: se crea 1 borrador.");return}if(d.length>1){let acceso=window.namnamComprobarAccesoPremium?await window.namnamComprobarAccesoPremium():null;if(!acceso||!acceso.esPremium){R(window.namnamAvisoPremiumMasiva||"Esto es Premium 👑 La importación masiva es para cuentas Premium. Con tu cuenta puedes importar de una en una, dentro de tus 5 ÑAMs.");return}}let l=[],nuevos=[];d.forEach((K,B)=>{let ex=t.find((x)=>x.url===K);let sc=(K.match(/\/(?:reel|p)\/([^/?#]+)/)||[])[1]||"";if(ex&&((ex.title&&ex.title.toLowerCase()!==sc.toLowerCase())||ex.ingredientsText||ex.stepsText))return;if(ex){l.push(ex);return}let nd={key:`url-${Date.now()}-${B}-${Math.floor(Math.random()*1e4)}`,url:K,title:"",is_public:!1,readable:!1,reading:!0,fase:"enlace",estadoFinal:"",category:"Salados",description:"",ingredientsText:"",stepsText:""};l.push(nd);nuevos.push(nd)});if(!l.length){R("Esas URLs ya están leídas en la vista previa.");return}v((K)=>[...K,...nuevos]),l.forEach((K)=>H(K.key,{reading:!0,readable:!1,error:"",fase:"enlace",estadoFinal:""})),R(`Leyendo ${l.length} ${l.length===1?"enlace":"enlaces"} a la vez… la descripción se rellena en segundos y el vídeo completa después.`);setTimeout(()=>{let el=document.getElementById("namnam-progreso-global");if(el)el.scrollIntoView({behavior:"smooth",block:"center"})},80);let F=[];try{F=window.namnamImportarEnlaces?await window.namnamImportarEnlaces(l.map((K)=>K.url),function(B,c,it){let K=l[B];if(c&&(c.titulo||(c.ingredientes||[]).length||(c.pasos||[]).length))H(K.key,{title:c.titulo||"",category:c.categoria||"Salados",description:c.autor?"Receta de "+c.autor+". Abre el enlace original para verla completa.":"",ingredientsText:(c.ingredientes||[]).join("\n"),stepsText:(c.pasos||[]).join("\n"),readable:!0,reading:!1,estadoFinal:(it&&it.estado==="listo")||(window.namnamCalidadOk&&window.namnamCalidadOk(c.titulo,c.ingredientes,c.pasos))?"lista":"falta",avisoImportacion:c.motivoFalta||""});else H(K.key,{reading:!1,readable:!1,estadoFinal:"error",error:(c&&c.avisoOrigen)||"No se pudo leer esta URL, revísala. Completa el título para poder guardarla."})},function(B,c,it){let K=l[B],fz=it&&it.fase?(it.fase==="video-espera"?"video":it.fase):"";if(c&&(c.titulo||(c.ingredientes||[]).length||(c.pasos||[]).length))H(K.key,{title:c.titulo||"",category:c.categoria||"Salados",description:c.autor?"Receta de "+c.autor+". Abre el enlace original para verla completa.":"",ingredientsText:(c.ingredientes||[]).join("\n"),stepsText:(c.pasos||[]).join("\n"),readable:!0,reading:!0,error:"",fase:fz||"video"});else if(fz)H(K.key,{reading:!0,fase:fz})}):[]}catch(e){l.forEach((K)=>H(K.key,{reading:!1,readable:!1,estadoFinal:"error",error:"Se cortó la lectura de estos enlaces ("+((e&&e.message)||e)+"). Vuelve a pegarlos para reintentarlo."}))}let K2=0;l.forEach((K,B)=>{let c=F[B];if(c&&(c.titulo||(c.ingredientes||[]).length||(c.pasos||[]).length)){K2++;H(K.key,{title:c.titulo||"",category:c.categoria||"Salados",description:c.autor?"Receta de "+c.autor+". Abre el enlace original para verla completa.":"",ingredientsText:(c.ingredientes||[]).join("\n"),stepsText:(c.pasos||[]).join("\n"),readable:!!(c.titulo||(c.ingredientes||[]).length||(c.pasos||[]).length),reading:!1,error:"",estadoFinal:window.namnamCalidadOk&&window.namnamCalidadOk(c.titulo,c.ingredientes,c.pasos)?"lista":"falta",avisoImportacion:c.motivoFalta||""})}else H(K.key,{reading:!1,readable:!1,estadoFinal:"error",error:(c&&c.avisoOrigen)||"No se pudo leer esta URL, revísala. Completa el título para poder guardarla."})});R(`${K2} de ${l.length} ${l.length===1?"receta leída":"recetas leídas"}. Revisa cada borrador antes de guardar; lo que la fuente no deje leer queda marcado para completarlo viendo el enlace, sin inventar nada.`)},N=()=>{let d=t.filter((c)=>ft(n,c.url)),y=t.filter((c)=>!ft(n,c.url)&&(c.readable||(c.title||"").trim())),l=t.filter((c)=>!ft(n,c.url)&&!c.readable&&!(c.title||"").trim());if(y.length>1&&!(window.namnamAccesoImportacion&&window.namnamAccesoImportacion().esPremium)){R((window.namnamAvisoPremiumMasiva||"Esto es Premium 👑")+" Guarda de una en una desde cada borrador.");return}if(!y.length){if(d.length)R("Ya tienes esta receta. No se guardará otra vez.");else if(l.length)R("No se pudo leer esta URL, revísala. Completa el título para poder guardarla.");else R("Pega enlaces y toca Revisar URLs.");o(d.length?"Ya tienes esta receta":"No se pudo leer esta URL, revísala");return}let F=0,K=y.map((c,b)=>{let O=c.is_public;if(O)if(F>=U)O=!1;else F++;return cz({url:c.url,title:(c.title||"").trim()||"Receta importada",category:c.category||"Salados",description:c.description||"",ingredientsText:c.ingredientsText||"",stepsText:c.stepsText||"",isPublic:O,ownerEmail:A.email,createdAt:Date.now()-b*1000,idPrefix:"url"})});e(K);let B=t.filter((c)=>!y.some((b)=>b.key===c.key));v(B),z(""),R(`Se han guardado ${K.length} recetas ✓${B.length?` · ${B.length} ${B.length===1?"queda":"quedan"} sin guardar: revísa${B.length===1?"la":"las"} y completa el título.`:""}`),o(`Se han guardado ${K.length} recetas ✓`)};return i("section",{className:"mt-4 rounded-[24px] border border-[#F0DCC0] bg-[#FFF7E6] p-4","aria-label":"Subida masiva por URL",children:[r("h2",{className:"text-[19px] font-black text-[#1E3A2F]",children:"Varios enlaces · v107 · "}),r("p",{className:"mt-1 text-sm font-semibold text-[#5A7367]",children:"Solo URL, sin CSV. Leo cada receta de su enlace, varias a la vez, y te dejo los borradores para revisar antes de guardar."}),!(A&&(A.is_admin||A.plan==="Premium"||String(A.email||"").toLowerCase()==="yanih85@gmail.com"))&&r("p",{role:"status",style:{background:"#FDEFF6",border:"2px solid #F0C9DE",borderRadius:"14px",padding:"10px 12px",marginTop:"10px",lineHeight:"1.45",fontWeight:800,color:"#9B2C6B"},children:"👑 Importar varios enlaces o una colección entera es Premium. De una en una, dentro de tus 5 ÑAMs, cuando quieras."}),r("h3",{className:"mt-4 font-black text-[#1E3A2F]",children:"Pega tus enlaces, uno por línea"}),r("p",{className:"mt-1 rounded-xl bg-[#CDEAF2] p-3 text-sm font-extrabold text-[#1E3A2F]",children:"Puedes poner 1 solo enlace, también se lee. Cada línea es 1 receta."}),r("label",{className:"sr-only",htmlFor:"bulk-urls",children:"Pega tus enlaces, uno por línea"}),r("textarea",{id:"bulk-urls",value:P,onChange:(d)=>z(d.target.value),rows:4,placeholder:`https://www.ejemplo.com/receta-1
-https://www.ejemplo.com/receta-2`,className:"mt-2 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 text-sm outline-none [overflow-wrap:anywhere]"}),i("div",{className:"mt-2 grid gap-2",children:[r("button",{type:"button",onClick:g,className:"w-full rounded-full bg-[#1E3A2F] px-4 py-3 font-black text-white",children:"Revisar URLs"}),r("button",{type:"button",onClick:()=>{if(!window.confirm("¿Vaciar la cola? Se quitan los enlaces sin guardar y se cancela la lectura en curso. No se borran tus recetas guardadas ni tu sesión."))return;let n=0;try{n=window.namnamVaciarColaImportacion?window.namnamVaciarColaImportacion():0}catch(e){}v([]),R(`Cola vaciada: ${n} enlace${n===1?"":"s"} fuera. Empezamos de cero cuando quieras.`)},className:"w-full rounded-full bg-[#F9D5E8] px-4 py-3 font-black text-[#A12A6B]",children:"Vaciar cola"})]}),w&&r("p",{role:"status",className:"mt-2 rounded-xl bg-white border border-[#F0DCC0] p-3 text-sm font-bold [overflow-wrap:anywhere]",children:w}),t.length>0&&i("div",{className:"mt-4",children:[i("h3",{className:"font-black text-[#1E3A2F]",children:[" · ",t.length," ",t.length===1?"borrador":"borradores"]}),(()=>{let hechas=t.filter((x)=>!x.reading&&(x.estadoFinal||x.readable||x.error)).length,leyendo=t.some((x)=>x.reading);if(!leyendo&&t.length<2)return null;return i("div",{id:"namnam-progreso-global",role:"status","aria-live":"polite",className:"mt-2 rounded-xl bg-[#FDEFF6] border border-[#F0C9DE] p-2",children:[r("p",{className:"text-[13px] font-black text-[#A12A6B]",children:leyendo?`Leyendo ${t.length} ${t.length===1?"receta":"recetas"}: ${hechas} ${hechas===1?"lista":"listas"}`:`${hechas} de ${t.length} leídas`}),i("div",{role:"progressbar","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":Math.round(hechas/t.length*100),className:"mt-1 h-2.5 rounded-full bg-[#F6D9E8] overflow-hidden",children:[r("div",{className:"h-full rounded-full bg-[#9B2C6B] transition-all duration-500 motion-reduce:transition-none",style:{width:Math.round(hechas/t.length*100)+"%"}})]})]})})(),r("div",{className:"mt-2 space-y-3",children:t.map((d,y)=>{let l=ft(n,d.url),F=(d.ingredientsText||"").split(/\r?\n/).map((c)=>c.trim()).filter(Boolean).map(nt),K=(d.stepsText||"").split(/\r?\n/).map((c)=>c.trim()).filter(Boolean),B=(d.title||"").trim()||"Receta importada";return i("article",{className:"rounded-[20px] border border-[#F0DCC0] bg-white p-3",children:[i("div",{className:"flex items-start justify-between gap-2",children:[i("p",{className:"font-black text-[#1E3A2F]",children:["Receta ",y+1]}),r("button",{type:"button",onClick:()=>{try{window.namnamQuitarDeColaImportacion&&window.namnamQuitarDeColaImportacion(d.url)}catch(e){}v((c)=>c.filter((b)=>b.key!==d.key))},className:"shrink-0 rounded-full bg-[#F9D5E8] px-3 py-2 text-[12px] font-black text-[#A12A6B]",children:"Quitar"})]}),r("p",{className:"mt-1 text-[12px] font-semibold text-[#5A7367] [overflow-wrap:anywhere]",children:d.url}),l&&r("p",{role:"alert",className:"mt-2 rounded-xl bg-[#F9D5E8] p-2 text-[12px] font-bold text-[#A12A6B]",children:"Ya tienes esta receta. No se guardará otra vez."}),(d.reading?d.fase||"enlace":""||d.estadoFinal)&&(()=>{let barra=d.estadoFinal?{etiqueta:d.estadoFinal==="lista"?"Lista ✓":d.estadoFinal==="falta"?"Leída: falta algo":"No se pudo leer",pct:100}:(window.namnamFaseImportacion?window.namnamFaseImportacion(d.reading?d.fase||"enlace":""):{etiqueta:"Leyendo el enlace…",pct:10});return i("div",{role:"status","aria-live":"polite",className:"mt-2 rounded-xl border p-2 "+(d.estadoFinal==="lista"?"bg-[#E3F6EC] border-[#A8E6CF]":d.estadoFinal==="falta"?"bg-[#FFF3D6] border-[#FFD66B]":d.estadoFinal==="error"?"bg-[#FDE8E8] border-[#F3B8B8]":"bg-[#FDEFF6] border-[#F0C9DE]"),children:[r("p",{className:"text-[12px] font-black "+(d.estadoFinal==="lista"?"text-[#14663C]":d.estadoFinal==="falta"?"text-[#8A5A00]":d.estadoFinal==="error"?"text-[#9B2226]":"text-[#A12A6B]"),children:barra.etiqueta}),i("div",{role:"progressbar","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":barra.pct,className:"mt-1 h-2.5 rounded-full bg-[#F6D9E8] overflow-hidden",children:[r("div",{className:"h-full rounded-full transition-all duration-500 motion-reduce:transition-none "+(d.estadoFinal==="lista"?"bg-[#2E9E63]":d.estadoFinal==="falta"?"bg-[#E08A00]":d.estadoFinal==="error"?"bg-[#C62828]":"bg-[#9B2C6B]"),style:{width:barra.pct+"%"}})]})]})})(),d.estadoFinal==="falta"&&d.avisoImportacion&&r("p",{className:"namnam-motivo-falta",children:d.avisoImportacion}),(!d.reading&&!d.readable&&!l&&r("p",{role:"alert",className:"mt-2 rounded-xl bg-[#F9D5E8] p-2 text-[12px] font-bold text-[#A12A6B]",children:d.error||"No se pudo leer esta URL, revísala. Completa el título para poder guardarla."})),i("label",{className:"mt-2 block font-bold text-sm",children:["Título ",r("span",{className:"font-semibold text-[#5A7367]",children:"(se rellena solo, puedes cambiarlo)"}),r("input",{value:d.title,onChange:(c)=>H(d.key,{title:c.target.value,readable:c.target.value.trim()?!0:d.readable}),className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none [overflow-wrap:anywhere]",placeholder:"Receta importada"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Categoría",r("select",{value:d.category||"Salados",onChange:(c)=>H(d.key,{category:c.target.value}),className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none",children:ot.filter((c)=>c!=="Todas").map((c)=>r("option",{children:c},c))})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Descripción",r("textarea",{value:d.description||"",onChange:(c)=>H(d.key,{description:c.target.value}),rows:2,className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Ingredientes ",r("span",{className:"font-semibold text-[#5A7367]",children:"(1 por línea, si los conoces)"}),r("textarea",{value:d.ingredientsText||"",onChange:(c)=>H(d.key,{ingredientsText:c.target.value}),rows:2,className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Pasos ",r("span",{className:"font-semibold text-[#5A7367]",children:"(1 por línea, si los conoces)"}),r("textarea",{value:d.stepsText||"",onChange:(c)=>H(d.key,{stepsText:c.target.value}),rows:2,className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Visibilidad",i("select",{value:d.is_public?"Pública":"Solo yo",onChange:(c)=>H(d.key,{is_public:c.target.value==="Pública"}),className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none",children:[r("option",{children:"Pública"}),r("option",{children:"Solo yo"})]})]}),r("p",{className:"mt-2 text-[12px] font-bold text-[#5A7367]",children:":"}),r("p",{className:"font-bold [overflow-wrap:anywhere]",children:B}),F.length?r("ul",{className:"mt-1 space-y-1",children:F.map((c,b)=>i("li",{className:"text-sm [overflow-wrap:anywhere]",children:[c.name," — ",tt(c.name,c.quantity,c.unit).main]},b))}):r("p",{className:"mt-1 text-sm font-semibold text-[#5A7367]",children:"Sin ingredientes leídos."}),K.length?r("ol",{className:"mt-1 space-y-1",children:K.map((c,b)=>i("li",{className:"text-sm [overflow-wrap:anywhere]",children:[b+1,". ",c]},b))}):r("p",{className:"mt-1 text-sm font-semibold text-[#5A7367]",children:"Sin pasos leídos."}),r("p",{className:"mt-2 text-[12px] font-bold text-[#5A7367]",children:"Hashtags automáticos:"}),r(_n,{title:B,category:d.category||"Salados",difficulty:"Fácil",ingredients:F})]},d.key)})}),r("button",{type:"button",onClick:N,disabled:t.length===0,className:"mt-3 w-full rounded-full bg-[#A8E6CF] px-4 py-3.5 font-black text-[#1E3A2F] disabled:opacity-40",children:"Guardar todas"})]})]})}function el({editing:A,user:f,publicCount:n,onAuth:e,onSave:o,onCancel:t}){let[v,P]=X.useState(A?.title||""),[z,w]=X.useState(A?.description||""),[R,U]=X.useState(A?.prep??""),[H,g]=X.useState(A?.cook??""),[N,d]=X.useState(A?.servings??""),[y,l]=X.useState(A?.difficulty||""),[F,K]=X.useState(A?.category||"Salados"),[B,c]=X.useState(A?.source||"Mi recetario"),[b,O]=X.useState(A?.emoji||"\uD83C\uDF5D"),[j,q]=X.useState(A?.ingredients||[{name:"",quantity:1,unit:"g"}]),[T,fA]=X.useState(A?.steps||[""]),[uA,dA]=X.useState(A?.cover_url||""),[jA,h]=X.useState(A?.videoUrl||""),[rA,MA]=X.useState(""),[qA,DA]=X.useState(A?.is_public??!1),TA=Math.max(0,n-(A?.is_public?1:0)),L=Math.max(0,rf-n),zA=TA>=rf,UA=()=>{if(zA){MA("Ya tienes 10 recetas públicas. Para hacer pública esta, haz privada una de las actuales."),DA(!1);return}MA(""),DA(!0)},vA=()=>{if(DA(!1),rA.startsWith("Ya tienes 10 recetas públicas"))MA("")};if(!f)return i("main",{className:"bg-white rounded-[24px] p-6 mt-4 text-center",children:[r("h1",{className:"text-[26px] font-black text-[#1E3A2F]",children:"Añadir receta"}),r("p",{className:"mt-2 font-semibold",children:"Para crear recetas, primero regístrate."}),r("button",{onClick:e,className:"mt-4 bg-[#A8E6CF] px-6 py-3 rounded-full font-black",children:"Registrarme"})]});let S="w-full bg-white border border-[#F0DCC0] rounded-xl p-3 outline-none",pf=()=>{if(!v.trim()){MA("El título es obligatorio.");return}let J=j.filter((s)=>s.name.trim()),V=T.filter((s)=>s.trim());if(J.length===0){MA("Añade al menos 1 ingrediente.");return}if(V.length===0){MA("Añade al menos 1 paso.");return}if(qA&&zA){MA("Ya tienes 10 recetas públicas. Para hacer pública esta, haz privada una de las actuales."),DA(!1);return}o({id:A?.id||`u${Date.now()}`,title:v.trim(),description:z.trim(),prep:R===""?null:Number(R),cook:H===""?null:Number(H),servings:N===""?null:Number(N),difficulty:y,category:F,tags:$8(v.trim(),F,y,J),emoji:b,source:B.trim()||"Mi recetario",ownerId:f.email,createdAt:A?.createdAt||Date.now(),ingredients:J,steps:V,cover_url:uA||void 0,videoUrl:jA.trim()||void 0,is_public:qA},!!A)};return i("main",{children:[i("div",{className:"mt-4 flex justify-between gap-2",children:[r("button",{onClick:t,className:"flex items-center gap-2 font-extrabold bg-white border border-[#F0DCC0] px-3 py-2 rounded-full",children:"Cancelar"}),r("span",{className:"font-hand text-[22px] text-[#A12A6B]",children:"tu receta, tu toque"})]}),i("div",{className:"bg-white rounded-[24px] p-5 mt-4 border border-[#F0DCC0]",children:[r("h1",{className:"text-[28px] font-black text-[#1E3A2F]",children:A?"Editar receta":"Nueva receta"}),rA&&r("p",{role:"alert",className:"mt-3 bg-[#F9D5E8] text-[#A12A6B] p-3 rounded-xl font-bold text-sm",children:rA}),i("label",{className:"block mt-4 font-bold text-sm",children:["Título *",r("input",{value:v,onChange:(J)=>P(J.target.value),className:S,placeholder:"Ej. Tortilla de patatas"})]}),i("label",{className:"block mt-3 font-bold text-sm",children:["Descripción",r("textarea",{value:z,onChange:(J)=>w(J.target.value),className:S,rows:3})]}),i("div",{className:"grid grid-cols-3 gap-2 mt-3",children:[i("label",{className:"font-bold text-sm",children:["Prep (min)",r("input",{type:"number",min:0,value:R,onChange:(J)=>U(J.target.value===""?"":Number(J.target.value)),className:S})]}),i("label",{className:"font-bold text-sm",children:["Cocción (min)",r("input",{type:"number",min:0,value:H,onChange:(J)=>g(J.target.value===""?"":Number(J.target.value)),className:S})]}),i("label",{className:"font-bold text-sm",children:["Comensales",r("input",{type:"number",min:1,value:N,onChange:(J)=>d(J.target.value===""?"":Number(J.target.value)),className:S})]})]}),i("div",{className:"grid grid-cols-2 gap-2 mt-3",children:[i("label",{className:"font-bold text-sm",children:["Dificultad",i("select",{value:y,onChange:(J)=>l(J.target.value),className:S,children:[r("option",{value:"",children:"Sin indicar"}),r("option",{children:"Fácil"}),r("option",{children:"Media"}),r("option",{children:"Difícil"})]})]}),i("label",{className:"font-bold text-sm",children:["Categoría",r("select",{value:F,onChange:(J)=>K(J.target.value),className:S,children:ot.map((J)=>J!=="Todas"&&r("option",{children:J},J))})]})]}),i("div",{className:"mt-3 rounded-2xl bg-[#FFF7E6] p-3",children:[i("p",{className:"font-bold text-sm",children:["Hashtags automáticos ",r("span",{className:"font-semibold text-[#5A7367]",children:"La app los pone sola, no hay que escribirlos."})]}),r(_n,{title:v,category:F,difficulty:y,ingredients:j})]}),i("label",{className:"block mt-3 font-bold text-sm",children:["Fuente",r("input",{value:B,onChange:(J)=>c(J.target.value),className:S})]}),r("p",{className:"font-bold text-sm mt-4",children:"Elige un emoji"}),r("div",{className:"grid grid-cols-8 gap-1 mt-2",children:k1.map((J)=>r("button",{onClick:()=>O(J),"aria-label":`Emoji ${J}`,className:`text-[26px] py-2 rounded-xl ${b===J?"bg-[#A8E6CF]":"bg-[#FFF7E6]"}`,children:J},J))}),r("h2",{className:"font-black text-[#1E3A2F] text-[18px] mt-5",children:"Ingredientes"}),j.map((J,V)=>i("div",{className:"grid grid-cols-[1fr_70px_100px_auto] gap-1.5 mt-2",children:[r("input",{value:J.name,onChange:(s)=>q(j.map((aA,$A)=>$A===V?{...aA,name:s.target.value}:aA)),placeholder:"Nombre",className:S}),r("input",{type:"number",value:J.quantity,onChange:(s)=>q(j.map((aA,$A)=>$A===V?{...aA,quantity:Number(s.target.value)}:aA)),className:S}),r("select",{value:J.unit,onChange:(s)=>q(j.map((aA,$A)=>$A===V?{...aA,unit:s.target.value}:aA)),className:S,children:Ei.map((s)=>r("option",{children:s},s))}),r("button",{onClick:()=>q(j.filter((s,aA)=>aA!==V)),className:"p-2 bg-[#F9D5E8] rounded-xl text-[#A12A6B]","aria-label":"Eliminar ingrediente",children:r(Mf,{size:16})})]},V)),i("button",{onClick:()=>q([...j,{name:"",quantity:1,unit:"g"}]),className:"mt-2 px-4 py-2 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-extrabold text-sm flex items-center gap-1",children:[r(Ef,{size:16})," Añadir ingrediente"]}),r("h2",{className:"font-black text-[#1E3A2F] text-[18px] mt-5",children:"Pasos"}),T.map((J,V)=>i("div",{className:"mt-2",children:[i("label",{className:"font-bold text-sm",children:["Paso ",V+1]}),r("textarea",{value:J,onChange:(s)=>fA(T.map((aA,$A)=>$A===V?s.target.value:aA)),className:S+" mt-1",rows:2}),i("div",{className:"flex gap-1.5 mt-1",children:[i("button",{onClick:()=>fA(T.filter((s,aA)=>aA!==V)),className:"px-3 py-1.5 rounded-full bg-[#F9D5E8] text-[#A12A6B] font-bold text-[12px] flex items-center gap-1",children:[r(Mf,{size:13})," Eliminar"]}),i("button",{disabled:V===0,onClick:()=>{let s=[...T];[s[V-1],s[V]]=[s[V],s[V-1]],fA(s)},className:"px-3 py-1.5 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-bold text-[12px] flex items-center gap-1 disabled:opacity-40",children:[r(Eo,{size:13})," Subir"]}),i("button",{disabled:V===T.length-1,onClick:()=>{let s=[...T];[s[V+1],s[V]]=[s[V],s[V+1]],fA(s)},className:"px-3 py-1.5 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-bold text-[12px] flex items-center gap-1 disabled:opacity-40",children:[r(Yo,{size:13})," Bajar"]})]})]},V)),i("button",{onClick:()=>fA([...T,""]),className:"mt-2 px-4 py-2 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-extrabold text-sm flex items-center gap-1",children:[r(Ef,{size:16})," Añadir paso"]}),i("label",{className:"block mt-5 font-bold text-sm",children:["Foto (opcional)",r("input",{type:"file",accept:"image/*",onChange:(J)=>{let V=J.target.files?.[0];if(!V)return;let s=new FileReader;s.onload=()=>dA(String(s.result)),s.readAsDataURL(V)},className:"mt-1 w-full bg-white border border-[#F0DCC0] rounded-xl p-2 text-sm"})]}),uA&&r("img",{src:uA,alt:" de la foto",className:"mt-2 w-full h-[180px] object-cover rounded-2xl"}),i("label",{className:"block mt-3 font-bold text-sm",children:["Vídeo URL (opcional)",r("input",{value:jA,onChange:(J)=>h(J.target.value),className:S,placeholder:"Pega el enlace del vídeo"})]}),i("div",{className:"mt-5 rounded-2xl border border-[#F0DCC0] bg-[#FFF7E6] p-4",children:[i("p",{className:"font-extrabold text-sm",children:["Tienes ",n," de ",rf," recetas públicas. Te quedan ",L,"."]}),r("p",{className:"mt-1 text-[13px] font-semibold text-[#5A7367]",children:zA&&!A?.is_public?"Ya tienes el cupo de públicas completo.":"Solo 10 recetas pueden ser públicas."}),i("div",{className:"mt-3 grid grid-cols-2 gap-2",role:"group","aria-label":"Visibilidad de la receta",children:[i("button",{type:"button",onClick:UA,"aria-pressed":qA,className:`p-3 rounded-2xl text-left border-2 ${qA?"border-[#1E3A2F] bg-white":"bg-white border-[#F0DCC0]"}`,children:[r("b",{children:"Pública"}),r("span",{className:"block text-[12px] mt-1",children:"La ve todo el mundo"})]}),i("button",{type:"button",onClick:vA,"aria-pressed":!qA,className:`p-3 rounded-2xl text-left border-2 ${!qA?"border-[#1E3A2F] bg-white":"bg-white border-[#F0DCC0]"}`,children:[r("b",{children:"Privada"}),r("span",{className:"block text-[12px] mt-1",children:"\uD83D\uDD12 Solo yo"})]})]})]}),i("button",{onClick:pf,className:"mt-5 w-full py-4 rounded-full bg-[#A8E6CF] font-black text-[16px] flex items-center justify-center gap-2",children:[r(Ce,{size:20})," Guardar receta"]})]})]})}function ol({recipe:A,user:f,pantryItems:n,onAuth:e,onGoProfile:o,onUpgradeToPremium:t,onBack:v,onToast:P}){return r(tl,{recipe:A,user:f,pantryItems:n||[],onAuth:e,onGoProfile:o,onUpgradeToPremium:t,onBack:v,onToast:P})}// Expande abreviaturas y unidades a palabras completas en español antes de leer en voz alta.
+Huevos 3 unidades`,className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Pasos ",r("span",{className:"font-semibold text-[#5A7367]",children:"(1 por línea, si los conoces)"}),r("textarea",{value:d,onChange:(h)=>y(h.target.value),rows:3,placeholder:"Paso 1",className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Visibilidad",i("select",{value:l?"Pública":"Solo yo",onChange:(h)=>F(h.target.value==="Pública"),className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 outline-none",children:[r("option",{children:"Pública"}),r("option",{children:"Solo yo"})]})]}),j&&r("p",{role:"alert",className:"mt-2 rounded-xl bg-[#F9D5E8] p-3 text-sm font-bold text-[#A12A6B]",children:"Ya tienes esta receta. No se guardará otra vez."}),c&&!j&&i("div",{className:"mt-3 rounded-2xl border border-[#F0DCC0] bg-white p-3",children:[r("p",{className:"font-black text-[#1E3A2F]",children:""}),r("p",{className:"mt-1 font-bold [overflow-wrap:anywhere]",children:T}),r("p",{className:"mt-1 text-[12px] font-semibold text-[#5A7367] [overflow-wrap:anywhere]",children:O}),i("p",{className:"mt-1 text-[12px] font-bold",children:[w," · ",l?"Pública":"Solo yo"]}),U.trim()&&r("p",{className:"mt-1 text-sm [overflow-wrap:anywhere]",children:U}),r("p",{className:"mt-2 text-[12px] font-bold",children:"Ingredientes:"}),fA.length?r("ul",{className:"mt-1 space-y-1",children:fA.map((h,rA)=>i("li",{className:"text-sm [overflow-wrap:anywhere]",children:[h.name," — ",tt(h.name,h.quantity,h.unit).main]},rA))}):r("p",{className:"mt-1 text-sm font-semibold text-[#5A7367]",children:"Sin ingredientes leídos. Puedes añadirlos arriba."}),r("p",{className:"mt-2 text-[12px] font-bold",children:"Pasos:"}),uA.length?r("ol",{className:"mt-1 space-y-1",children:uA.map((h,rA)=>i("li",{className:"text-sm [overflow-wrap:anywhere]",children:[rA+1,". ",h]},rA))}):r("p",{className:"mt-1 text-sm font-semibold text-[#5A7367]",children:"Sin pasos leídos. Puedes añadirlos arriba."}),r("p",{className:"mt-2 text-[12px] font-bold text-[#5A7367]",children:"Hashtags automáticos:"}),r(_n,{title:T,category:w,difficulty:"Fácil",ingredients:fA})]}),K&&r("p",{role:"status",className:"mt-2 rounded-xl bg-white border border-[#F0DCC0] p-3 text-sm font-bold [overflow-wrap:anywhere]",children:K}),r("button",{type:"button",onClick:dA,disabled:!O,className:"mt-3 w-full rounded-full bg-[#1E3A2F] px-4 py-3.5 font-black text-white disabled:opacity-40",children:"Revisar"}),r("button",{type:"button",onClick:jA,disabled:!O,className:"mt-2 w-full rounded-full bg-[#A8E6CF] px-4 py-3.5 font-black text-[#1E3A2F] disabled:opacity-40",children:"Guardar receta"})]})}function nl({user:A,publicCount:f,recipes:n,onSaveBulk:e,onToast:o}){let[t,v]=X.useState([]),[P,z]=X.useState(""),[w,R]=X.useState(""),U=Math.max(0,rf-f),H=(d,y)=>v((l)=>l.map((F)=>F.key===d?{...F,...y}:F)),g=async()=>{let d=P.split(/\r?\n/).map((K)=>K.trim()).filter(Boolean);if(!d.length){R("Pega al menos un enlace que empiece por https://. Con 1 solo enlace también funciona: se crea 1 borrador.");return}if(d.length>1){let acceso=window.namnamComprobarAccesoPremium?await window.namnamComprobarAccesoPremium():null;if(!acceso||!acceso.esPremium){R(window.namnamAvisoPremiumMasiva||"Esto es Premium 👑 La importación masiva es para cuentas Premium. Con tu cuenta puedes importar de una en una, dentro de tus 5 ÑAMs.");return}}let l=[],nuevos=[];d.forEach((K,B)=>{let ex=t.find((x)=>x.url===K);let sc=(K.match(/\/(?:reel|p)\/([^/?#]+)/)||[])[1]||"";if(ex&&((ex.title&&ex.title.toLowerCase()!==sc.toLowerCase())||ex.ingredientsText||ex.stepsText))return;if(ex){l.push(ex);return}let nd={key:`url-${Date.now()}-${B}-${Math.floor(Math.random()*1e4)}`,url:K,title:"",is_public:!1,readable:!1,reading:!0,fase:"enlace",estadoFinal:"",category:"Salados",description:"",ingredientsText:"",stepsText:""};l.push(nd);nuevos.push(nd)});if(!l.length){R("Esas URLs ya están leídas en la vista previa.");return}v((K)=>[...K,...nuevos]),l.forEach((K)=>H(K.key,{reading:!0,readable:!1,error:"",fase:"enlace",estadoFinal:""})),R(`Leyendo ${l.length} ${l.length===1?"enlace":"enlaces"} a la vez… la descripción se rellena en segundos y el vídeo completa después.`);setTimeout(()=>{let el=document.getElementById("namnam-progreso-global");if(el)el.scrollIntoView({behavior:"smooth",block:"center"})},80);let F=[];try{F=window.namnamImportarEnlaces?await window.namnamImportarEnlaces(l.map((K)=>K.url),function(B,c,it){let K=l[B];if(c&&(c.titulo||(c.ingredientes||[]).length||(c.pasos||[]).length))H(K.key,{title:c.titulo||"",category:c.categoria||"Salados",description:c.autor?"Receta de "+c.autor+". Abre el enlace original para verla completa.":"",ingredientsText:(c.ingredientes||[]).join("\n"),stepsText:(c.pasos||[]).join("\n"),readable:!0,reading:!1,estadoFinal:(it&&it.estado==="listo")||(window.namnamCalidadOk&&window.namnamCalidadOk(c.titulo,c.ingredientes,c.pasos))?"lista":"falta",avisoImportacion:c.motivoFalta||""});else H(K.key,{reading:!1,readable:!1,estadoFinal:"error",error:(c&&c.avisoOrigen)||"No se pudo leer esta URL, revísala. Completa el título para poder guardarla."})},function(B,c,it){let K=l[B],fz=it&&it.fase?(it.fase==="video-espera"?"video":it.fase):"";if(c&&(c.titulo||(c.ingredientes||[]).length||(c.pasos||[]).length))H(K.key,{title:c.titulo||"",category:c.categoria||"Salados",description:c.autor?"Receta de "+c.autor+". Abre el enlace original para verla completa.":"",ingredientsText:(c.ingredientes||[]).join("\n"),stepsText:(c.pasos||[]).join("\n"),readable:!0,reading:!0,error:"",fase:fz||"video"});else if(fz)H(K.key,{reading:!0,fase:fz})}):[]}catch(e){l.forEach((K)=>H(K.key,{reading:!1,readable:!1,estadoFinal:"error",error:"Se cortó la lectura de estos enlaces ("+((e&&e.message)||e)+"). Vuelve a pegarlos para reintentarlo."}))}let K2=0;l.forEach((K,B)=>{let c=F[B];if(c&&(c.titulo||(c.ingredientes||[]).length||(c.pasos||[]).length)){K2++;H(K.key,{title:c.titulo||"",category:c.categoria||"Salados",description:c.autor?"Receta de "+c.autor+". Abre el enlace original para verla completa.":"",ingredientsText:(c.ingredientes||[]).join("\n"),stepsText:(c.pasos||[]).join("\n"),readable:!!(c.titulo||(c.ingredientes||[]).length||(c.pasos||[]).length),reading:!1,error:"",estadoFinal:window.namnamCalidadOk&&window.namnamCalidadOk(c.titulo,c.ingredientes,c.pasos)?"lista":"falta",avisoImportacion:c.motivoFalta||""})}else H(K.key,{reading:!1,readable:!1,estadoFinal:"error",error:(c&&c.avisoOrigen)||"No se pudo leer esta URL, revísala. Completa el título para poder guardarla."})});R(`${K2} de ${l.length} ${l.length===1?"receta leída":"recetas leídas"}. Revisa cada borrador antes de guardar; lo que la fuente no deje leer queda marcado para completarlo viendo el enlace, sin inventar nada.`)},N=()=>{let d=t.filter((c)=>ft(n,c.url)),y=t.filter((c)=>!ft(n,c.url)&&(c.readable||(c.title||"").trim())),l=t.filter((c)=>!ft(n,c.url)&&!c.readable&&!(c.title||"").trim());if(y.length>1&&!(window.namnamAccesoImportacion&&window.namnamAccesoImportacion().esPremium)){R((window.namnamAvisoPremiumMasiva||"Esto es Premium 👑")+" Guarda de una en una desde cada borrador.");return}if(!y.length){if(d.length)R("Ya tienes esta receta. No se guardará otra vez.");else if(l.length)R("No se pudo leer esta URL, revísala. Completa el título para poder guardarla.");else R("Pega enlaces y toca Revisar URLs.");o(d.length?"Ya tienes esta receta":"No se pudo leer esta URL, revísala");return}let F=0,K=y.map((c,b)=>{let O=c.is_public;if(O)if(F>=U)O=!1;else F++;return cz({url:c.url,title:(c.title||"").trim()||"Receta importada",category:c.category||"Salados",description:c.description||"",ingredientsText:c.ingredientsText||"",stepsText:c.stepsText||"",isPublic:O,ownerEmail:A.email,createdAt:Date.now()-b*1000,idPrefix:"url"})});e(K);let B=t.filter((c)=>!y.some((b)=>b.key===c.key));v(B),z(""),R(`Se han guardado ${K.length} recetas ✓${B.length?` · ${B.length} ${B.length===1?"queda":"quedan"} sin guardar: revísa${B.length===1?"la":"las"} y completa el título.`:""}`),o(`Se han guardado ${K.length} recetas ✓`)};return i("section",{className:"mt-4 rounded-[24px] border border-[#F0DCC0] bg-[#FFF7E6] p-4","aria-label":"Subida masiva por URL",children:[r("h2",{className:"text-[19px] font-black text-[#1E3A2F]",children:"Varios enlaces · v109 · "}),r("p",{className:"mt-1 text-sm font-semibold text-[#5A7367]",children:"Solo URL, sin CSV. Leo cada receta de su enlace, varias a la vez, y te dejo los borradores para revisar antes de guardar."}),!(A&&(A.is_admin||A.plan==="Premium"||String(A.email||"").toLowerCase()==="yanih85@gmail.com"))&&r("p",{role:"status",style:{background:"#FDEFF6",border:"2px solid #F0C9DE",borderRadius:"14px",padding:"10px 12px",marginTop:"10px",lineHeight:"1.45",fontWeight:800,color:"#9B2C6B"},children:"👑 Importar varios enlaces o una colección entera es Premium. De una en una, dentro de tus 5 ÑAMs, cuando quieras."}),r("h3",{className:"mt-4 font-black text-[#1E3A2F]",children:"Pega tus enlaces, uno por línea"}),r("p",{className:"mt-1 rounded-xl bg-[#CDEAF2] p-3 text-sm font-extrabold text-[#1E3A2F]",children:"Puedes poner 1 solo enlace, también se lee. Cada línea es 1 receta."}),r("label",{className:"sr-only",htmlFor:"bulk-urls",children:"Pega tus enlaces, uno por línea"}),r("textarea",{id:"bulk-urls",value:P,onChange:(d)=>z(d.target.value),rows:4,placeholder:`https://www.ejemplo.com/receta-1
+https://www.ejemplo.com/receta-2`,className:"mt-2 w-full rounded-xl border border-[#F0DCC0] bg-white p-3 text-sm outline-none [overflow-wrap:anywhere]"}),i("div",{className:"mt-2 grid gap-2",children:[r("button",{type:"button",onClick:g,className:"w-full rounded-full bg-[#1E3A2F] px-4 py-3 font-black text-white",children:"Revisar URLs"}),r("button",{type:"button",onClick:()=>{if(!window.confirm("¿Vaciar la cola? Se quitan los enlaces sin guardar y se cancela la lectura en curso. No se borran tus recetas guardadas ni tu sesión."))return;let n=0;try{n=window.namnamVaciarColaImportacion?window.namnamVaciarColaImportacion():0}catch(e){}v([]),R(`Cola vaciada: ${n} enlace${n===1?"":"s"} fuera. Empezamos de cero cuando quieras.`)},className:"w-full rounded-full bg-[#F9D5E8] px-4 py-3 font-black text-[#A12A6B]",children:"Vaciar cola"})]}),w&&r("p",{role:"status",className:"mt-2 rounded-xl bg-white border border-[#F0DCC0] p-3 text-sm font-bold [overflow-wrap:anywhere]",children:w}),t.length>0&&i("div",{className:"mt-4",children:[i("h3",{className:"font-black text-[#1E3A2F]",children:[" · ",t.length," ",t.length===1?"borrador":"borradores"]}),(()=>{let hechas=t.filter((x)=>!x.reading&&(x.estadoFinal||x.readable||x.error)).length,listas=t.filter((x)=>x.estadoFinal==="lista").length,leyendo=t.some((x)=>x.reading);if(!leyendo&&t.length<2)return null;return i("div",{id:"namnam-progreso-global",role:"status","aria-live":"polite",className:"mt-2 rounded-xl bg-[#FDEFF6] border border-[#F0C9DE] p-2",children:[r("p",{className:"text-[13px] font-black text-[#A12A6B]",children:leyendo?`Leyendo ${t.length} ${t.length===1?"receta":"recetas"}: ${hechas} ${hechas===1?"terminada":"terminadas"}, ${listas} ${listas===1?"lista":"listas"}`:`${hechas} de ${t.length} leídas, ${listas} ${listas===1?"lista":"listas"}`}),i("div",{role:"progressbar","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":Math.round(hechas/t.length*100),className:"mt-1 h-2.5 rounded-full bg-[#F6D9E8] overflow-hidden",children:[r("div",{className:"h-full rounded-full bg-[#9B2C6B] transition-all duration-500 motion-reduce:transition-none",style:{width:Math.round(hechas/t.length*100)+"%"}})]})]})})(),r("div",{className:"mt-2 space-y-3",children:t.map((d,y)=>{let l=ft(n,d.url),F=(d.ingredientsText||"").split(/\r?\n/).map((c)=>c.trim()).filter(Boolean).map(nt),K=(d.stepsText||"").split(/\r?\n/).map((c)=>c.trim()).filter(Boolean),B=(d.title||"").trim()||"Receta importada";return i("article",{className:"rounded-[20px] border border-[#F0DCC0] bg-white p-3",children:[i("div",{className:"flex items-start justify-between gap-2",children:[i("p",{className:"font-black text-[#1E3A2F]",children:["Receta ",y+1]}),r("button",{type:"button",onClick:()=>{try{window.namnamQuitarDeColaImportacion&&window.namnamQuitarDeColaImportacion(d.url)}catch(e){}v((c)=>c.filter((b)=>b.key!==d.key))},className:"shrink-0 rounded-full bg-[#F9D5E8] px-3 py-2 text-[12px] font-black text-[#A12A6B]",children:"Quitar"})]}),r("p",{className:"mt-1 text-[12px] font-semibold text-[#5A7367] [overflow-wrap:anywhere]",children:d.url}),l&&r("p",{role:"alert",className:"mt-2 rounded-xl bg-[#F9D5E8] p-2 text-[12px] font-bold text-[#A12A6B]",children:"Ya tienes esta receta. No se guardará otra vez."}),(d.reading?d.fase||"enlace":""||d.estadoFinal)&&(()=>{let barra=d.estadoFinal?{etiqueta:d.estadoFinal==="lista"?"Lista ✓":d.estadoFinal==="falta"?"Leída: falta algo":"No se pudo leer",pct:100}:(window.namnamFaseImportacion?window.namnamFaseImportacion(d.reading?d.fase||"enlace":""):{etiqueta:"Leyendo el enlace…",pct:10});return i("div",{role:"status","aria-live":"polite",className:"mt-2 rounded-xl border p-2 "+(d.estadoFinal==="lista"?"bg-[#E3F6EC] border-[#A8E6CF]":d.estadoFinal==="falta"?"bg-[#FFF3D6] border-[#FFD66B]":d.estadoFinal==="error"?"bg-[#FDE8E8] border-[#F3B8B8]":"bg-[#FDEFF6] border-[#F0C9DE]"),children:[r("p",{className:"text-[12px] font-black "+(d.estadoFinal==="lista"?"text-[#14663C]":d.estadoFinal==="falta"?"text-[#8A5A00]":d.estadoFinal==="error"?"text-[#9B2226]":"text-[#A12A6B]"),children:barra.etiqueta}),i("div",{role:"progressbar","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":barra.pct,className:"mt-1 h-2.5 rounded-full bg-[#F6D9E8] overflow-hidden",children:[r("div",{className:"h-full rounded-full transition-all duration-500 motion-reduce:transition-none "+(d.estadoFinal==="lista"?"bg-[#2E9E63]":d.estadoFinal==="falta"?"bg-[#E08A00]":d.estadoFinal==="error"?"bg-[#C62828]":"bg-[#9B2C6B]"),style:{width:barra.pct+"%"}})]})]})})(),d.estadoFinal==="falta"&&d.avisoImportacion&&r("p",{className:"namnam-motivo-falta",children:d.avisoImportacion}),(!d.reading&&!d.readable&&!l&&r("p",{role:"alert",className:"mt-2 rounded-xl bg-[#F9D5E8] p-2 text-[12px] font-bold text-[#A12A6B]",children:d.error||"No se pudo leer esta URL, revísala. Completa el título para poder guardarla."})),i("label",{className:"mt-2 block font-bold text-sm",children:["Título ",r("span",{className:"font-semibold text-[#5A7367]",children:"(se rellena solo, puedes cambiarlo)"}),r("input",{value:d.title,onChange:(c)=>H(d.key,{title:c.target.value,readable:c.target.value.trim()?!0:d.readable}),className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none [overflow-wrap:anywhere]",placeholder:"Receta importada"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Categoría",r("select",{value:d.category||"Salados",onChange:(c)=>H(d.key,{category:c.target.value}),className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none",children:ot.filter((c)=>c!=="Todas").map((c)=>r("option",{children:c},c))})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Descripción",r("textarea",{value:d.description||"",onChange:(c)=>H(d.key,{description:c.target.value}),rows:2,className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Ingredientes ",r("span",{className:"font-semibold text-[#5A7367]",children:"(1 por línea, si los conoces)"}),r("textarea",{value:d.ingredientsText||"",onChange:(c)=>H(d.key,{ingredientsText:c.target.value}),rows:2,className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Pasos ",r("span",{className:"font-semibold text-[#5A7367]",children:"(1 por línea, si los conoces)"}),r("textarea",{value:d.stepsText||"",onChange:(c)=>H(d.key,{stepsText:c.target.value}),rows:2,className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none [overflow-wrap:anywhere]"})]}),i("label",{className:"mt-2 block font-bold text-sm",children:["Visibilidad",i("select",{value:d.is_public?"Pública":"Solo yo",onChange:(c)=>H(d.key,{is_public:c.target.value==="Pública"}),className:"mt-1 w-full rounded-xl border border-[#F0DCC0] bg-[#FFF7E6] p-3 outline-none",children:[r("option",{children:"Pública"}),r("option",{children:"Solo yo"})]})]}),r("p",{className:"mt-2 text-[12px] font-bold text-[#5A7367]",children:":"}),r("p",{className:"font-bold [overflow-wrap:anywhere]",children:B}),F.length?r("ul",{className:"mt-1 space-y-1",children:F.map((c,b)=>i("li",{className:"text-sm [overflow-wrap:anywhere]",children:[c.name," — ",tt(c.name,c.quantity,c.unit).main]},b))}):r("p",{className:"mt-1 text-sm font-semibold text-[#5A7367]",children:"Sin ingredientes leídos."}),K.length?r("ol",{className:"mt-1 space-y-1",children:K.map((c,b)=>i("li",{className:"text-sm [overflow-wrap:anywhere]",children:[b+1,". ",c]},b))}):r("p",{className:"mt-1 text-sm font-semibold text-[#5A7367]",children:"Sin pasos leídos."}),r("p",{className:"mt-2 text-[12px] font-bold text-[#5A7367]",children:"Hashtags automáticos:"}),r(_n,{title:B,category:d.category||"Salados",difficulty:"Fácil",ingredients:F})]},d.key)})}),r("button",{type:"button",onClick:N,disabled:t.length===0,className:"mt-3 w-full rounded-full bg-[#A8E6CF] px-4 py-3.5 font-black text-[#1E3A2F] disabled:opacity-40",children:"Guardar todas"})]})]})}function el({editing:A,user:f,publicCount:n,onAuth:e,onSave:o,onCancel:t}){let[v,P]=X.useState(A?.title||""),[z,w]=X.useState(A?.description||""),[R,U]=X.useState(A?.prep??""),[H,g]=X.useState(A?.cook??""),[N,d]=X.useState(A?.servings??""),[y,l]=X.useState(A?.difficulty||""),[F,K]=X.useState(A?.category||"Salados"),[B,c]=X.useState(A?.source||"Mi recetario"),[b,O]=X.useState(A?.emoji||"\uD83C\uDF5D"),[j,q]=X.useState(A?.ingredients||[{name:"",quantity:1,unit:"g"}]),[T,fA]=X.useState(A?.steps||[""]),[uA,dA]=X.useState(A?.cover_url||""),[jA,h]=X.useState(A?.videoUrl||""),[rA,MA]=X.useState(""),[qA,DA]=X.useState(A?.is_public??!1),TA=Math.max(0,n-(A?.is_public?1:0)),L=Math.max(0,rf-n),zA=TA>=rf,UA=()=>{if(zA){MA("Ya tienes 10 recetas públicas. Para hacer pública esta, haz privada una de las actuales."),DA(!1);return}MA(""),DA(!0)},vA=()=>{if(DA(!1),rA.startsWith("Ya tienes 10 recetas públicas"))MA("")};if(!f)return i("main",{className:"bg-white rounded-[24px] p-6 mt-4 text-center",children:[r("h1",{className:"text-[26px] font-black text-[#1E3A2F]",children:"Añadir receta"}),r("p",{className:"mt-2 font-semibold",children:"Para crear recetas, primero regístrate."}),r("button",{onClick:e,className:"mt-4 bg-[#A8E6CF] px-6 py-3 rounded-full font-black",children:"Registrarme"})]});let S="w-full bg-white border border-[#F0DCC0] rounded-xl p-3 outline-none",pf=()=>{if(!v.trim()){MA("El título es obligatorio.");return}let J=j.filter((s)=>s.name.trim()),V=T.filter((s)=>s.trim());if(J.length===0){MA("Añade al menos 1 ingrediente.");return}if(V.length===0){MA("Añade al menos 1 paso.");return}if(qA&&zA){MA("Ya tienes 10 recetas públicas. Para hacer pública esta, haz privada una de las actuales."),DA(!1);return}o({id:A?.id||`u${Date.now()}`,title:v.trim(),description:z.trim(),prep:R===""?null:Number(R),cook:H===""?null:Number(H),servings:N===""?null:Number(N),difficulty:y,category:F,tags:$8(v.trim(),F,y,J),emoji:b,source:B.trim()||"Mi recetario",ownerId:f.email,createdAt:A?.createdAt||Date.now(),ingredients:J,steps:V,cover_url:uA||void 0,videoUrl:jA.trim()||void 0,is_public:qA},!!A)};return i("main",{children:[i("div",{className:"mt-4 flex justify-between gap-2",children:[r("button",{onClick:t,className:"flex items-center gap-2 font-extrabold bg-white border border-[#F0DCC0] px-3 py-2 rounded-full",children:"Cancelar"}),r("span",{className:"font-hand text-[22px] text-[#A12A6B]",children:"tu receta, tu toque"})]}),i("div",{className:"bg-white rounded-[24px] p-5 mt-4 border border-[#F0DCC0]",children:[r("h1",{className:"text-[28px] font-black text-[#1E3A2F]",children:A?"Editar receta":"Nueva receta"}),rA&&r("p",{role:"alert",className:"mt-3 bg-[#F9D5E8] text-[#A12A6B] p-3 rounded-xl font-bold text-sm",children:rA}),i("label",{className:"block mt-4 font-bold text-sm",children:["Título *",r("input",{value:v,onChange:(J)=>P(J.target.value),className:S,placeholder:"Ej. Tortilla de patatas"})]}),i("label",{className:"block mt-3 font-bold text-sm",children:["Descripción",r("textarea",{value:z,onChange:(J)=>w(J.target.value),className:S,rows:3})]}),i("div",{className:"grid grid-cols-3 gap-2 mt-3",children:[i("label",{className:"font-bold text-sm",children:["Prep (min)",r("input",{type:"number",min:0,value:R,onChange:(J)=>U(J.target.value===""?"":Number(J.target.value)),className:S})]}),i("label",{className:"font-bold text-sm",children:["Cocción (min)",r("input",{type:"number",min:0,value:H,onChange:(J)=>g(J.target.value===""?"":Number(J.target.value)),className:S})]}),i("label",{className:"font-bold text-sm",children:["Comensales",r("input",{type:"number",min:1,value:N,onChange:(J)=>d(J.target.value===""?"":Number(J.target.value)),className:S})]})]}),i("div",{className:"grid grid-cols-2 gap-2 mt-3",children:[i("label",{className:"font-bold text-sm",children:["Dificultad",i("select",{value:y,onChange:(J)=>l(J.target.value),className:S,children:[r("option",{value:"",children:"Sin indicar"}),r("option",{children:"Fácil"}),r("option",{children:"Media"}),r("option",{children:"Difícil"})]})]}),i("label",{className:"font-bold text-sm",children:["Categoría",r("select",{value:F,onChange:(J)=>K(J.target.value),className:S,children:ot.map((J)=>J!=="Todas"&&r("option",{children:J},J))})]})]}),i("div",{className:"mt-3 rounded-2xl bg-[#FFF7E6] p-3",children:[i("p",{className:"font-bold text-sm",children:["Hashtags automáticos ",r("span",{className:"font-semibold text-[#5A7367]",children:"La app los pone sola, no hay que escribirlos."})]}),r(_n,{title:v,category:F,difficulty:y,ingredients:j})]}),i("label",{className:"block mt-3 font-bold text-sm",children:["Fuente",r("input",{value:B,onChange:(J)=>c(J.target.value),className:S})]}),r("p",{className:"font-bold text-sm mt-4",children:"Elige un emoji"}),r("div",{className:"grid grid-cols-8 gap-1 mt-2",children:k1.map((J)=>r("button",{onClick:()=>O(J),"aria-label":`Emoji ${J}`,className:`text-[26px] py-2 rounded-xl ${b===J?"bg-[#A8E6CF]":"bg-[#FFF7E6]"}`,children:J},J))}),r("h2",{className:"font-black text-[#1E3A2F] text-[18px] mt-5",children:"Ingredientes"}),j.map((J,V)=>i("div",{className:"grid grid-cols-[1fr_70px_100px_auto] gap-1.5 mt-2",children:[r("input",{value:J.name,onChange:(s)=>q(j.map((aA,$A)=>$A===V?{...aA,name:s.target.value}:aA)),placeholder:"Nombre",className:S}),r("input",{type:"number",value:J.quantity,onChange:(s)=>q(j.map((aA,$A)=>$A===V?{...aA,quantity:Number(s.target.value)}:aA)),className:S}),r("select",{value:J.unit,onChange:(s)=>q(j.map((aA,$A)=>$A===V?{...aA,unit:s.target.value}:aA)),className:S,children:Ei.map((s)=>r("option",{children:s},s))}),r("button",{onClick:()=>q(j.filter((s,aA)=>aA!==V)),className:"p-2 bg-[#F9D5E8] rounded-xl text-[#A12A6B]","aria-label":"Eliminar ingrediente",children:r(Mf,{size:16})})]},V)),i("button",{onClick:()=>q([...j,{name:"",quantity:1,unit:"g"}]),className:"mt-2 px-4 py-2 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-extrabold text-sm flex items-center gap-1",children:[r(Ef,{size:16})," Añadir ingrediente"]}),r("h2",{className:"font-black text-[#1E3A2F] text-[18px] mt-5",children:"Pasos"}),T.map((J,V)=>i("div",{className:"mt-2",children:[i("label",{className:"font-bold text-sm",children:["Paso ",V+1]}),r("textarea",{value:J,onChange:(s)=>fA(T.map((aA,$A)=>$A===V?s.target.value:aA)),className:S+" mt-1",rows:2}),i("div",{className:"flex gap-1.5 mt-1",children:[i("button",{onClick:()=>fA(T.filter((s,aA)=>aA!==V)),className:"px-3 py-1.5 rounded-full bg-[#F9D5E8] text-[#A12A6B] font-bold text-[12px] flex items-center gap-1",children:[r(Mf,{size:13})," Eliminar"]}),i("button",{disabled:V===0,onClick:()=>{let s=[...T];[s[V-1],s[V]]=[s[V],s[V-1]],fA(s)},className:"px-3 py-1.5 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-bold text-[12px] flex items-center gap-1 disabled:opacity-40",children:[r(Eo,{size:13})," Subir"]}),i("button",{disabled:V===T.length-1,onClick:()=>{let s=[...T];[s[V+1],s[V]]=[s[V],s[V+1]],fA(s)},className:"px-3 py-1.5 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-bold text-[12px] flex items-center gap-1 disabled:opacity-40",children:[r(Yo,{size:13})," Bajar"]})]})]},V)),i("button",{onClick:()=>fA([...T,""]),className:"mt-2 px-4 py-2 rounded-full bg-[#FFF6E0] border border-[#F0DCC0] font-extrabold text-sm flex items-center gap-1",children:[r(Ef,{size:16})," Añadir paso"]}),i("label",{className:"block mt-5 font-bold text-sm",children:["Foto (opcional)",r("input",{type:"file",accept:"image/*",onChange:(J)=>{let V=J.target.files?.[0];if(!V)return;let s=new FileReader;s.onload=()=>dA(String(s.result)),s.readAsDataURL(V)},className:"mt-1 w-full bg-white border border-[#F0DCC0] rounded-xl p-2 text-sm"})]}),uA&&r("img",{src:uA,alt:" de la foto",className:"mt-2 w-full h-[180px] object-cover rounded-2xl"}),i("label",{className:"block mt-3 font-bold text-sm",children:["Vídeo URL (opcional)",r("input",{value:jA,onChange:(J)=>h(J.target.value),className:S,placeholder:"Pega el enlace del vídeo"})]}),i("div",{className:"mt-5 rounded-2xl border border-[#F0DCC0] bg-[#FFF7E6] p-4",children:[i("p",{className:"font-extrabold text-sm",children:["Tienes ",n," de ",rf," recetas públicas. Te quedan ",L,"."]}),r("p",{className:"mt-1 text-[13px] font-semibold text-[#5A7367]",children:zA&&!A?.is_public?"Ya tienes el cupo de públicas completo.":"Solo 10 recetas pueden ser públicas."}),i("div",{className:"mt-3 grid grid-cols-2 gap-2",role:"group","aria-label":"Visibilidad de la receta",children:[i("button",{type:"button",onClick:UA,"aria-pressed":qA,className:`p-3 rounded-2xl text-left border-2 ${qA?"border-[#1E3A2F] bg-white":"bg-white border-[#F0DCC0]"}`,children:[r("b",{children:"Pública"}),r("span",{className:"block text-[12px] mt-1",children:"La ve todo el mundo"})]}),i("button",{type:"button",onClick:vA,"aria-pressed":!qA,className:`p-3 rounded-2xl text-left border-2 ${!qA?"border-[#1E3A2F] bg-white":"bg-white border-[#F0DCC0]"}`,children:[r("b",{children:"Privada"}),r("span",{className:"block text-[12px] mt-1",children:"\uD83D\uDD12 Solo yo"})]})]})]}),i("button",{onClick:pf,className:"mt-5 w-full py-4 rounded-full bg-[#A8E6CF] font-black text-[16px] flex items-center justify-center gap-2",children:[r(Ce,{size:20})," Guardar receta"]})]})]})}function ol({recipe:A,user:f,pantryItems:n,onAuth:e,onGoProfile:o,onUpgradeToPremium:t,onBack:v,onToast:P}){return r(tl,{recipe:A,user:f,pantryItems:n||[],onAuth:e,onGoProfile:o,onUpgradeToPremium:t,onBack:v,onToast:P})}// Expande abreviaturas y unidades a palabras completas en español antes de leer en voz alta.
 // (fix 2026-12-10) "3 cm" se lee "3 centímetros", "195 ºC" se lee "195 grados".
 window.namnamVozTexto=function(t){
   var s=String(t||"");
@@ -3857,7 +3857,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   // vez para que Yani reciba siempre el código nuevo al reabrir.
   if(!('serviceWorker' in navigator)) return;
   var habiaControlador = !!navigator.serviceWorker.controller;
-  var VERSION = 'namnam-v107';
+  var VERSION = 'namnam-v109';
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(!habiaControlador) return;
     try{
@@ -3867,7 +3867,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
     location.reload();
   });
   function registrar(){
-    navigator.serviceWorker.register('/sw.js?v=107', { updateViaCache: 'none' }).then(function(reg){
+    navigator.serviceWorker.register('/sw.js?v=109', { updateViaCache: 'none' }).then(function(reg){
       try{ reg.update(); }catch(e){}
       if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'});
       reg.addEventListener('updatefound', function(){
@@ -3889,7 +3889,7 @@ nav, .bottom-nav, [class*="bottom"] { padding-bottom: env(safe-area-inset-bottom
   if('caches' in window){
     caches.keys().then(function(keys){
       keys.forEach(function(k){
-        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v107' && k !== 'namnam-compartido-v1'){ caches.delete(k); }
+        if(k.indexOf('namnam-') === 0 && k !== 'namnam-v109' && k !== 'namnam-compartido-v1'){ caches.delete(k); }
       });
     }).catch(function(){});
   }
@@ -5914,7 +5914,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
      pipeline de 2 (descarga/visión solapadas) y OCR serializado con
      cesiones al navegador entre fotogramas para no congelar la interfaz. */
   var MAX_DESCRIPCIONES = 2;
-  var MAX_VIDEOS = 2;
+  var MAX_VIDEOS = 1; /* v108: antes 2; con OCR+vision en paralelo eran hasta 4 decodificadores y loadedmetadata no llegaba */
   var descripcionesEnCurso = 0;
   var videosEnCurso = 0;
   var cadenaOcr = Promise.resolve();
@@ -6103,6 +6103,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     var t = (item && item.tiempos) || {};
     var partes = [];
     [['descripcion', 'descripción'], ['cache', 'caché'],
+     ['servidor', 'servidor'],
      ['descarga', 'descarga'],
      ['ocr', 'texto en pantalla'], ['vision', 'visión'], ['audio', 'audio'],
      ['total', 'total']].forEach(function (par) {
@@ -6218,6 +6219,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
         item.aviso = 'Quedó sin leer la vez anterior. Toca «Seguir ' +
           'leyendo la cola» y lo intento de nuevo.';
       }
+      if (item.borrador) sanearBorrador(item.borrador);
       cola.push(item);
       recuperadas++;
       if (item.id >= siguienteId) siguienteId = item.id + 1;
@@ -7077,6 +7079,21 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     }
     return b;
   }
+  /* v108: saneado anti-basura en TODA fusion (cache compartida,
+     OCR, cola persistida, guardado). Gancho social y generico en
+     mayusculas sin cantidad («OREGANO», «HAMBURGUESAS») nunca son
+     ingrediente, vengan de donde vengan. */
+  function sanearBorrador(b) {
+    if (!b) return b;
+    b.ingredientes = lineas(b.ingredientes).filter(function (l) {
+      return !esGanchoSocial(l) && ingredienteSustancioso(l);
+    });
+    b.pasos = lineas(b.pasos).map(limpiarNotaTecnica)
+      .filter(function (l) {
+        return l && !esGanchoSocial(l) && !/\?\s*$/.test(l);
+      });
+    return b;
+  }
   /* v105 idioma: si lo leído no parece español, se dice y se ofrece
      traducción; el original y el crédito se conservan tal cual. La
      traducción automática fiel queda para el trabajador servidor:
@@ -7108,12 +7125,18 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     { id: 'enlace', etiqueta: 'Leyendo el enlace…', pct: 10 },
     { id: 'descripcion', etiqueta: 'Leyendo la descripción…', pct: 30 },
     { id: 'video', etiqueta: 'Mirando el vídeo…', pct: 45 },
+    { id: 'servidor', etiqueta: 'En el servidor…', pct: 55 },
     { id: 'texto', etiqueta: 'Leyendo el texto en pantalla…', pct: 65 },
     { id: 'pasos', etiqueta: 'Apuntando los pasos que se ven…', pct: 85 },
     { id: 'audio', etiqueta: 'Escuchando el audio del vídeo…', pct: 92 }
   ];
   function faseImportacion(id) {
     if (id === 'video-espera') id = 'video';
+    var enColaServidor = /^servidor-(\d+)$/.exec(texto(id));
+    if (enColaServidor) {
+      return { id: 'servidor', pct: 55, etiqueta:
+        'En el servidor… posición ' + enColaServidor[1] + ' en cola' };
+    }
     for (var i = 0; i < FASES_IMPORTACION.length; i++) {
       if (FASES_IMPORTACION[i].id === id) return FASES_IMPORTACION[i];
     }
@@ -7325,10 +7348,17 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
         texto(c.categoria) && texto(c.categoria) !== 'Salados') {
       borrador.categoria = normalizarCategoria(c.categoria);
     }
+    sanearBorrador(borrador);
     borrador.ingredientes = fusionarSinDuplicar(
-      borrador.ingredientes || [], lineas(c.ingredientes));
+      borrador.ingredientes || [],
+      lineas(c.ingredientes).filter(function (l) {
+        return !esGanchoSocial(l) && ingredienteSustancioso(l);
+      }));
     borrador.pasos = fusionarSinDuplicar(
-      borrador.pasos || [], lineas(c.pasos));
+      borrador.pasos || [],
+      lineas(c.pasos).filter(function (l) {
+        return !esGanchoSocial(l) && !/\?\s*$/.test(l);
+      }));
     if (!texto(borrador.miniatura) &&
         /^https:\/\//.test(texto(c.miniatura))) {
       borrador.miniatura = texto(c.miniatura);
@@ -7344,7 +7374,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
      item._cacheGuardada (la usan las pruebas, la app no la espera). */
   function guardarCacheCompartida(item, borrador) {
     if (!item) return Promise.resolve(null);
-    limpiarPasos(borrador);
+    sanearBorrador(borrador);
     var calidad = calidadReceta(borrador);
     if (!calidad.ing && !calidad.pasos) {
       /* Basura tipo «HAMBURGUESAS» + «cortar patatas»: ni se envía,
@@ -7528,6 +7558,271 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       item.borrador = r.borrador;
       if (!r.necesitaVideo) return cerrarAvisosItem(item, r.borrador);
       return completarVideoItem(item);
+    });
+  }
+
+  /* v109: trabajador servidor (Railway) primero; el video en el
+     movil (v108, un decodificador) queda de respaldo. Solo entra
+     quien ya iba a video: descripcion pintada, cache compartida
+     miss/incompleta, sigue faltando pasos/ingredientes/cantidades
+     y hay token de sesion. Sin token (o sin faltar nada) el flujo
+     es exactamente el de v108. */
+  var URL_TRABAJADOR =
+    'https://trabajador-production-a1e6ae25.up.railway.app';
+  var TIMEOUT_TRABAJADOR_POST_MS = 45000;
+  var TIMEOUT_TRABAJADOR_GET_MS = 15000;
+  var INTERVALO_TRABAJADOR_MS = 3000;
+  var MAX_ESPERA_TRABAJADOR_MS = 240000;
+  function puedeServidor(item) {
+    return !!(item && item.borrador && !item.retirado &&
+      tokenSesionImportacion() && faltaAlgoExtraccion(item.borrador));
+  }
+  function errorTrabajador(r) {
+    var d = (r && r.datos) || {};
+    var detalle = texto(d.detalle || d.error || d.mensaje || '');
+    return 'HTTP ' + (r ? r.status : '?') +
+      (detalle ? ': ' + detalle : '');
+  }
+  function pintarPosicionServidor(item, posicion) {
+    var p = Number(posicion) || 0;
+    item._posicionServidor = p;
+    marcarFase(item, p > 0 ? 'servidor-' + p : 'servidor');
+  }
+  function encolarEnTrabajador(item) {
+    var b = item.borrador;
+    var cuerpo = JSON.stringify({
+      url: item.url,
+      modo: item.origenImportacion || 'una',
+      titulo: texto(b.titulo), autor: texto(b.autor),
+      ingredientes: lineas(b.ingredientes), pasos: lineas(b.pasos),
+      mp4_url: texto(b.video_mp4_url),
+      faltan_cantidades: principalesSinCantidad(b),
+      video_bloqueado: texto(b.videoBloqueado)
+    });
+    function intento(n) {
+      return fetchConTimeout(URL_TRABAJADOR + '/trabajos', {
+        method: 'POST',
+        headers: cabecerasSupabase(
+          { 'Content-Type': 'application/json' },
+          item.origenImportacion),
+        body: cuerpo
+      }, TIMEOUT_TRABAJADOR_POST_MS).then(leerJson).then(function (r) {
+        if (r.ok && r.datos && (r.datos.id || r.datos.estado)) {
+          return r.datos;
+        }
+        var e = new Error(errorTrabajador(r));
+        e.estadoHttp = r.status;
+        throw e;
+      }).catch(function (e) {
+        /* Despertar el trabajador dormido puede tardar 10-30 s: un
+           reintento ante red/timeout/5xx. 401/403/429 no se
+           reintentan: el respaldo del movil sigue disponible. */
+        var reintentable = !e.estadoHttp || e.estadoHttp >= 500;
+        if (!reintentable || n >= 1 || item.retirado) throw e;
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 2000);
+        }).then(function () { return intento(n + 1); });
+      });
+    }
+    return intento(0);
+  }
+  function esperarTrabajador(item, id) {
+    var limite = Date.now() + MAX_ESPERA_TRABAJADOR_MS;
+    var fallosSeguidos = 0;
+    function esperarYConsultar() {
+      return new Promise(function (resolve) {
+        setTimeout(resolve, INTERVALO_TRABAJADOR_MS);
+      }).then(consultar);
+    }
+    function consultar() {
+      if (item.retirado) return Promise.resolve(null);
+      return fetchConTimeout(URL_TRABAJADOR + '/trabajos/' +
+        encodeURIComponent(id), {
+          method: 'GET',
+          headers: cabecerasSupabase(
+            { 'Content-Type': 'application/json' },
+            item.origenImportacion)
+        }, TIMEOUT_TRABAJADOR_GET_MS).then(leerJson).then(function (r) {
+        if (r.status === 404) {
+          var e404 = new Error('trabajo-perdido (HTTP 404)');
+          e404.trabajoPerdido = true;
+          throw e404;
+        }
+        if (!r.ok || !r.datos) {
+          var eHttp = new Error(errorTrabajador(r));
+          eHttp.estadoHttp = r.status;
+          throw eHttp;
+        }
+        fallosSeguidos = 0;
+        var d = r.datos;
+        if (d.estado === 'lista' || d.estado === 'falta_algo') return d;
+        if (d.estado === 'error') {
+          var eEstado = new Error(texto(d.motivo || d.error) ||
+            'el servidor devolvió estado error');
+          eEstado.esEstadoError = true;
+          throw eEstado;
+        }
+        pintarPosicionServidor(item, d.posicion);
+        if (Date.now() >= limite) {
+          throw new Error('sin terminar tras 4 minutos de espera');
+        }
+        return esperarYConsultar();
+      }).catch(function (e) {
+        if (item.retirado) return null;
+        if (e.trabajoPerdido || e.esEstadoError ||
+            e.estadoHttp === 401 || e.estadoHttp === 403 ||
+            Date.now() >= limite) throw e;
+        /* Fallo suelto consultando (red floja): no se tira un
+           trabajo que puede estar leyendose; a los 3 seguidos, si. */
+        fallosSeguidos++;
+        if (fallosSeguidos >= 3) throw e;
+        return esperarYConsultar();
+      });
+    }
+    return consultar();
+  }
+  function fusionarBorradorTrabajador(item, datos) {
+    var b = item.borrador;
+    var w = (datos && datos.borrador) || {};
+    sanearBorrador(b);
+    if (!texto(b.titulo) && texto(w.titulo)) b.titulo = texto(w.titulo);
+    if (!texto(b.autor) && texto(w.autor)) b.autor = texto(w.autor);
+    var ing = lineas(w.ingredientes).filter(function (l) {
+      return !esGanchoSocial(l) && ingredienteSustancioso(l);
+    });
+    var pasos = lineas(w.pasos).map(limpiarNotaTecnica)
+      .filter(function (l) {
+        return l && !esGanchoSocial(l) && !/\?\s*$/.test(l);
+      });
+    /* Misma fusion que vision en el movil: los pasos del video van
+       en su orden y un ingrediente con cantidad sustituye al mismo
+       sin cantidad; nunca se pierde lo que ya traia la descripcion. */
+    if (pasos.length) aplicarPasosVistos(b, pasos);
+    if (ing.length) {
+      aplicarIngredientesVistos(b, ing, !!datos.cantidades_contadas);
+    }
+    /* aplicar* marca el origen como +vision: aqui quien leyo el
+       video fue el servidor, y asi debe constar en la memoria. */
+    b.origen = texto(b.origen).replace('+vision-ing', '+servidor-ing')
+      .replace('+vision', '+servidor');
+    if (datos.cantidades_contadas) {
+      b.cantidadesContadas = true;
+      if (b.origen.indexOf('cantidades-contadas') === -1) {
+        b.origen += '+cantidades-contadas-video';
+      }
+    }
+    if (b.origen.indexOf('+servidor') === -1) b.origen += '+servidor';
+    (Array.isArray(datos.fases) ? datos.fases : []).forEach(function (f) {
+      if (f && texto(f.motivo)) {
+        registrarMotivoFase(b, texto(f.fase) || 'servidor', f.motivo);
+      }
+    });
+    var motivo = texto(datos.motivo);
+    if (motivo && !(b._motivosFases || []).some(function (m) {
+      return m.indexOf(motivo) !== -1;
+    })) registrarMotivoFase(b, 'servidor', motivo);
+    sanearBorrador(b);
+    return b;
+  }
+  function motivosTrabajador(datos) {
+    var partes = [texto(datos && datos.motivo)];
+    (Array.isArray(datos && datos.fases) ? datos.fases : [])
+      .forEach(function (f) { partes.push(texto(f && f.motivo)); });
+    return partes.join(' ');
+  }
+  /* falta_algo del servidor es final honesto (ya hizo OCR, audio y
+     vision: repetir en el movil dobla cuota y espera), salvo que
+     no pudiera leer el video en absoluto: ahi el movil a veces si
+     consigue el MP4 por el respaldo y merece el intento.
+     Copyright no tiene ruta en ningun sitio: final siempre. */
+  function trabajadorSinMp4(datos) {
+    var m = motivosTrabajador(datos);
+    if (/copyright|bloqueado por derechos/i.test(m)) return false;
+    return /no ha dejado leer el v[ií]deo|sin mp4|no (se ha|he) podido (descargar|leer)[^.]*v[ií]deo|mp4 no (legible|disponible)/i
+      .test(m);
+  }
+  function volverAlMovil(item, motivoServidor) {
+    var b = item.borrador;
+    if (motivoServidor) {
+      registrarMotivoFase(b, 'servidor', motivoServidor);
+    }
+    item._servidorFallback = true;
+    item._posicionServidor = 0;
+    item.fase = 'video-espera';
+    if (b) {
+      b.faseImportacion = 'video';
+      b.parcial = true;
+      b.completandoVideo = true;
+    }
+    item.aviso = 'El servidor no ha podido con este vídeo; ' +
+      'lo leo en tu móvil…';
+    notificarParcial(item);
+    persistirCola();
+    pintarCola();
+    procesarCola();
+  }
+  function iniciarServidor(item) {
+    item._servidorIntentado = true;
+    item._servidorFallback = false;
+    var b = item.borrador;
+    var t0 = ahoraMs();
+    pintarPosicionServidor(item, 0);
+    item.aviso = 'Ya tengo la descripción. ' +
+      'Leyendo el vídeo en el servidor…';
+    notificarParcial(item);
+    pintarCola();
+    encolarEnTrabajador(item).then(function (encolado) {
+      if (item.retirado) return null;
+      if (encolado.estado === 'lista' ||
+          encolado.estado === 'falta_algo') return encolado;
+      if (!encolado.id) {
+        throw new Error('el servidor no devolvió id de trabajo');
+      }
+      item._trabajoServidorId = encolado.id;
+      pintarPosicionServidor(item, encolado.posicion);
+      return esperarTrabajador(item, encolado.id);
+    }).then(function (datos) {
+      marcarTiempo(item, 'servidor', t0);
+      if (!datos || item.retirado) return;
+      fusionarBorradorTrabajador(item, datos);
+      var completa = !faltaAlgoExtraccion(b);
+      if (!completa && datos.estado === 'falta_algo' &&
+          trabajadorSinMp4(datos)) {
+        volverAlMovil(item, 'no ha podido leer el vídeo en el ' +
+          'servidor; lo intento en el móvil, que a veces sí ' +
+          'consigue el MP4.');
+        return;
+      }
+      if (!completa && datos.estado === 'lista') {
+        registrarMotivoFase(b, 'servidor', 'el servidor lo dio por ' +
+          'listo, pero revisándolo sigue faltando algo; no lo ' +
+          'marco como lista sin que esté completo.');
+      }
+      var fuentes = Array.isArray(datos.fuentes)
+        ? datos.fuentes.map(texto).filter(Boolean).join(', ')
+        : texto(datos.fuentes);
+      b.avisoOrigen += ' El vídeo lo ha leído el servidor de ' +
+        'ÑamÑam' + (fuentes ? ' (' + fuentes + ')' : '') +
+        '; revísalo igual antes de guardar.';
+      if (completa) {
+        item._avisosFuncion = (item._avisosFuncion || [])
+          .filter(function (a) {
+            return !/no ha dejado leer el vídeo|va a leer el texto|complétalos viendo/
+              .test(a);
+          });
+      } else if (texto(datos.motivo)) {
+        item.motivoVideo = texto(datos.motivo);
+      }
+      b.parcial = false;
+      b.completandoVideo = false;
+      finalizarItem(item, cerrarAvisosItem(item, b));
+      procesarCola();
+    }).catch(function (e) {
+      marcarTiempo(item, 'servidor', t0);
+      if (item.retirado) return;
+      var detalle = texto(e && e.message || e) || 'sin respuesta';
+      volverAlMovil(item, 'servidor no respondió: ' + detalle +
+        '; lo intento en el móvil.');
     });
   }
 
@@ -8256,7 +8551,12 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       if (!tiempos.length) tiempos = [0];
       return tiempos;
     }
-    return esperarEventoVideo(video, 'loadedmetadata', 30000).then(function () {
+    try { video.load(); } catch (e) {}
+    return esperarEventoVideo(video, 'loadeddata', 20000).catch(function (e) {
+      if (video.readyState >= 1 && isFinite(video.duration) &&
+          video.duration > 0) return;
+      throw e;
+    }).then(function () {
       var duracion = video.duration;
       if (!isFinite(duracion) || duracion <= 0) throw new Error('video-no-legible');
       duracionLeida = duracion;
@@ -8394,9 +8694,16 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     } catch (e) { /* sin espacio: se sigue sin caché */ }
   }
   function fusionarTextoEnPantalla(item, borrador, clasificado, lineas) {
+    sanearBorrador(borrador);
     borrador.ingredientes = fusionarSinDuplicar(
-      borrador.ingredientes, clasificado.ingredientes);
-    borrador.pasos = fusionarSinDuplicar(borrador.pasos, clasificado.pasos);
+      borrador.ingredientes,
+      (clasificado.ingredientes || []).filter(function (l) {
+        return !esGanchoSocial(l) && ingredienteSustancioso(l);
+      }));
+    borrador.pasos = fusionarSinDuplicar(borrador.pasos,
+      (clasificado.pasos || []).filter(function (l) {
+        return !esGanchoSocial(l) && !/\?\s*$/.test(l);
+      }));
     var textoVideo = deduplicarOcr(lineas || []);
     if (textoVideo.length) {
       borrador.texto_fuente = (borrador.texto_fuente
@@ -8449,8 +8756,16 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     var video = document.createElement('video');
     video.muted = true; video.playsInline = true; video.preload = 'auto';
     video.src = urlObjeto;
-    function terminar() { try { URL.revokeObjectURL(urlObjeto); } catch (e) {} }
-    return esperarEventoVideo(video, 'loadedmetadata', 30000).then(function () {
+    try { video.load(); } catch (e) {}
+    function terminar() {
+      try { video.removeAttribute('src'); video.load(); } catch (e) {}
+      try { URL.revokeObjectURL(urlObjeto); } catch (e) {}
+    }
+    return esperarEventoVideo(video, 'loadeddata', 20000).catch(function (e) {
+      if (video.readyState >= 1 && isFinite(video.duration) &&
+          video.duration > 0) return;
+      throw e;
+    }).then(function () {
       var duracion = Math.min(video.duration || 0, VIDEO_MAX_SEGUNDOS);
       if (!isFinite(duracion) || duracion <= 0) throw new Error('video-no-legible');
       /* v102: primer y último fotograma pegados a los extremos
@@ -8479,10 +8794,15 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       }
       var fotogramas = [], indice = 0;
       function siguiente() {
-        if (indice >= tiempos.length) return Promise.resolve(fotogramas);
+        if (indice >= tiempos.length) {
+          if (fotogramas.length < Math.ceil(tiempos.length / 2)) {
+            throw new Error('video-lento');
+          }
+          return Promise.resolve(fotogramas);
+        }
         var t = Math.min(tiempos[indice], Math.max(0, duracion - 0.05));
         video.currentTime = t;
-        return esperarEventoVideo(video, 'seeked', 8000).catch(function () {}).then(function () {
+        var dibujar = function () {
           var vw = video.videoWidth || 720, vh = video.videoHeight || 1280;
           var escala = Math.min(1, (anchoMax || 384) / vw);
           var canvas = document.createElement('canvas');
@@ -8494,7 +8814,16 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
             imagen: datos.split(',')[1] || '' });
           indice++;
           return siguiente();
-        });
+        };
+        return esperarEventoVideo(video, 'seeked', 6000).then(dibujar,
+          function () {
+            if (video.readyState >= 2 &&
+                Math.abs((video.currentTime || 0) - t) <= 1.5) {
+              return dibujar();
+            }
+            indice++;
+            return siguiente();
+          });
       }
       return siguiente();
     }).then(function (f) { terminar(); return f; },
@@ -8709,8 +9038,10 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       }).catch(function (e) {
         var m = e && e.message;
         if (m === 'video-no-legible' || m === 'video-lento') {
-          return { pasos: null, ingredientes: [], motivo:
-            'no he podido sacar fotogramas del vídeo en este móvil.' };
+          return { pasos: null, ingredientes: [],
+            extraccionFallida: true, motivo:
+            'no he podido sacar fotogramas del vídeo en este móvil ' +
+            '(el vídeo no se dejó decodificar esta vez).' };
         }
         var esTimeout = e && e.name === 'AbortError';
         if (intento < 2) {
@@ -8824,6 +9155,12 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       borrador.origen = (borrador.origen || 'funcion') + '+audio';
     }
     salida.motivo = resultadoAudio.motivo || '';
+    if (!salida.motivo && faltaAlgoExtraccion(borrador)) {
+      /* v108: el audio se escucho y trajo algo, pero no lo que
+         faltaba: la fase debe aparecer igual, no silencio. */
+      salida.motivo = 'he escuchado el audio del vídeo, pero no ' +
+        'traía las cantidades ni los pasos que faltan.';
+    }
     if (salida.motivo) {
       registrarMotivoFase(borrador, 'audio', salida.motivo);
     }
@@ -8833,7 +9170,11 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
      algo (calidad o cantidades), con fotogramas distintos. */
   function visionSegundaPasadaSiFalta(item, borrador, blob, shortcode,
       lineasOcr) {
-    if (!blob || !faltaAlgoExtraccion(borrador)) {
+    if (!blob || !faltaAlgoExtraccion(borrador) ||
+        borrador._extraccionVisionFallida) {
+      /* v108: si la extraccion de fotogramas ya fallo, la pasada 2
+         repetia el mismo fallo y sumaba ~30 s de espera. Se salta
+         y se pasa al audio, que no necesita fotogramas. */
       return Promise.resolve({ conVision: false, ingVision: false,
         motivo: '' });
     }
@@ -9089,8 +9430,9 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
         return { texto: transcripcion, ingredientes: ingredientes,
           pasos: pasosAudio,
           motivo: (ingredientes.length || pasosAudio.length) ? ''
-            : 'no se han leído ingredientes en pantalla ni se dicen ' +
-              'en el audio; complétalos tú viendo el vídeo, sin inventar.' };
+            : 'he escuchado el audio y no se dicen los pasos, las ' +
+              'cantidades ni los ingredientes que faltan; complétalo ' +
+              'tú viendo el vídeo, sin inventar.' };
       }
       if ([502, 503, 504].indexOf(res.status) !== -1 && intento < 1) {
         return reintentar();
@@ -9229,6 +9571,9 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
             resultadoVision && resultadoVision.cantidadesContadas);
           var motivoVisionTxt = (resultadoVision &&
             resultadoVision.motivo) || '';
+          if (resultadoVision && resultadoVision.extraccionFallida) {
+            borrador._extraccionVisionFallida = true;
+          }
           if (motivoVisionTxt) {
             registrarMotivoFase(borrador, 'visión 1', motivoVisionTxt);
           }
@@ -9380,10 +9725,12 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
         if (trabajo.cancelado) throw new Error('cancelado');
         if (blob.size > VIDEO_MAX_BYTES) throw new Error('video-grande');
         blobVideo = blob;
-        if (borrador.pasos.length <= 1 ||
-            principalesSinCantidad(borrador).length) {
-          /* v99: visión en paralelo desde la descarga; v106 también
-             para contar cantidades que la descripción no da. */
+        if (false && (borrador.pasos.length <= 1 ||
+            principalesSinCantidad(borrador).length)) {
+          /* v108: vision NO en paralelo al OCR: dos <video> del
+             mismo blob decodificando a la vez saturaban el movil
+             (loadedmetadata sin llegar en 30 s). Se lanza tras el
+             OCR, abajo, si sigue faltando algo. */
           var tVision0 = ahoraMs();
           promesaVision = verPasosEnVideo(borrador, blob, shortcode, [], 0, item.origenImportacion)
             .then(function (r) {
@@ -9471,6 +9818,9 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
           resultadoVision && resultadoVision.cantidadesContadas);
         var motivoVisionTxt = (resultadoVision &&
           resultadoVision.motivo) || '';
+        if (resultadoVision && resultadoVision.extraccionFallida) {
+          borrador._extraccionVisionFallida = true;
+        }
         if (motivoVisionTxt) {
           registrarMotivoFase(borrador, 'visión 1', motivoVisionTxt);
         } else if (resultadoVision &&
@@ -10250,6 +10600,10 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
     item.fase = '';
     item.retirado = false;
     item.inicioTotalMs = 0;
+    item._servidorIntentado = false;
+    item._servidorFallback = false;
+    item._posicionServidor = 0;
+    item._trabajoServidorId = null;
     item.intentos = (item.intentos || 0) + 1;
   }
   function repartirEnItem(item) {
@@ -10338,6 +10692,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   }
   function finalizarItem(item, borrador) {
     if (item.retirado) return;
+    sanearBorrador(borrador);
     borrador.parcial = false;
     borrador.completandoVideo = false;
     if (item.inicioTotalMs) marcarTiempo(item, 'total', item.inicioTotalMs);
@@ -10357,11 +10712,25 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       if (!borrador.ingredientes.length) faltan.push('los ingredientes');
       if (!borrador.pasos.length) faltan.push('los pasos');
       if (faltan.length) {
+        var motivoReal = item.motivoVideo ||
+          (borrador._motivosFases || []).join(' ');
+        if (!motivoReal) {
+          var copyrightFinal = borrador.videoBloqueado === 'copyright' ||
+            (item._avisosFuncion || []).some(function (a) {
+              return /copyright_blocked|bloqueado por derechos/.test(a);
+            });
+          motivoReal = copyrightFinal
+            ? 'Instagram marca este vídeo como bloqueado por derechos ' +
+              '(copyright_blocked) y no sirve el MP4 por la vía ' +
+              'pública ni por el respaldo: no he podido leer el texto ' +
+              'en pantalla, ni mirar fotogramas, ni escuchar el audio.'
+            : 'la descripción no lo traía y no he podido sacarlo del ' +
+              'vídeo (sin MP4 legible esta vez).';
+          registrarMotivoFase(borrador, 'vídeo', motivoReal);
+        }
         borrador.motivoFalta = (faltan.length === 1 &&
           faltan[0] === 'el título' ? 'Falta ' : 'Faltan ') +
-          faltan.join(' y ') + ': ' +
-          (item.motivoVideo ||
-           'la descripción no lo traía y no he podido sacarlo del vídeo.');
+          faltan.join(' y ') + ': ' + motivoReal;
       } else if (calidadReceta(borrador).ok &&
           principalesSinCantidad(borrador).length) {
         borrador.motivoFalta = 'Faltan las cantidades de ' +
@@ -10516,6 +10885,17 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
       if (!item) break;
       iniciarDescripcion(item);
     }
+    /* v109: servidor primero y en paralelo para todos los que
+       esperan video (el trabajador lee en serie y dice la
+       posicion; consultar cada 3 s es barato). Al video del movil
+       solo va quien no entra en servidor (sin token) o quien
+       vuelve de el como respaldo, y sigue serial (MAX_VIDEOS=1). */
+    cola.forEach(function (x) {
+      if (x.estado === 'leyendo' && x.fase === 'video-espera' &&
+          !x.retirado && !x._servidorIntentado && puedeServidor(x)) {
+        iniciarServidor(x);
+      }
+    });
     while (videosEnCurso < MAX_VIDEOS) {
       item = null;
       for (i = 0; i < cola.length; i++) {
@@ -11039,6 +11419,7 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
           return { url: i.url, estado: i.estado, fase: i.fase || '',
             titulo: i.borrador ? i.borrador.titulo : '',
             tiempos: i.tiempos || {},
+            posicionServidor: i._posicionServidor || 0,
             fotogramasOcr: i.fotogramasOcr || 0,
             fotogramasSaltados: i.fotogramasSaltados || 0,
             segundaPasadaOcr: !!i.segundaPasadaOcr,
