@@ -12,17 +12,21 @@ solo en memoria mientras el trabajo está en cola/procesándose: no
 se registra, no se devuelve y se borra al terminar.
 
 Procesado en serie (1 vídeo cada vez, el resto en cola):
-descripción completa -> lista sin descargar; si no, MP4 (mp4_url
-de lista blanca o embed público), fotogramas con ffmpeg, OCR
-tesseract spa+eng, audio (oir-receta) y visión (ver-pasos).
+descripción completa (puerta de sustancia+cantidades, la misma
+que la app) -> lista sin descargar; si no, MP4 (mp4_url de lista
+blanca o embed público) y en paralelo: OCR tesseract spa+eng
+--psm 6 sobre 12 fotogramas máx. (hilo principal, CPU), audio
+(oir-receta) y visión1 (ver-pasos) en hilos de red mientras el
+OCR corre. Si descripción+audio ya pasan la puerta antes de
+empezar el OCR, OCR y visión se omiten. Visión2 solo si falta
+algo concreto (cantidades/pasos/ingredientes) y visión1 no
+falló; nunca se reintenta visión tras un 429 (60/día).
 
-Orden OCR -> audio -> visión a propósito para ahorrar cuota:
-el audio suele traer pasos y cantidades dichos (recetas con
-narración) y es más barato que visión; la visión queda para lo
-que ni la pantalla ni la voz dicen (recetas sin narración), y la
-segunda pasada de visión solo si tras todo lo anterior sigue
-faltando algo y la primera no falló. Nunca se reintenta visión
-tras un 429 (tope 60/día compartido).
+Sondeo GET /trabajos/:id instantáneo: al encolar (POST, validado
+contra Supabase + plan en perfiles) se guarda el sha256 del JWT
+del dueño; el GET solo compara esa huella en memoria, sin llamar
+a Supabase. Así el sondeo no se atasca revalidando la sesión
+cuando el OCR satura la CPU (v109: la app abandonaba).
 
 Solo se devuelve lo visto, leído o escuchado; si falta algo,
 fases y motivo reales, nunca suposiciones.
@@ -39,6 +43,7 @@ Entorno opcional:
   RAPIDOCR=1            rapidocr si está instalado (no en Railway)
 """
 import base64, hashlib, hmac, json, os, re, shutil, subprocess, sys
+import unicodedata
 import tempfile, threading, time, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -69,9 +74,6 @@ trabajos = {}
 cerrojo = threading.RLock()  # vista_publica->posicion re-entra
 cola = []  # FIFO: la posición que se devuelve es la real
 semaforo = threading.Semaphore(1)  # Railway free 0.5GB: 1 vídeo cada vez
-# hash(token) -> (email, caduca): solo para no golpear /auth/v1/user
-# en cada sondeo; el token en sí no se guarda aquí.
-cache_sesion = {}
 
 ING = ("aceite sal pimienta queso pollo carne patata papa cebolla ajo "
        "huevo harina leche mantequilla tomate salsa agua azúcar azucar "
@@ -94,6 +96,25 @@ CANTIDAD = re.compile(
     r"(\d|½|¼|¾|\b(un|una|uno|dos|tres|cuatro|cinco|seis|medio|media|"
     r"cucharada|cucharadita|taza|vaso|puñado|pizca|chorrito|loncha|"
     r"rebanada|bloque|gramos?|kilos?|litros?|ml|gr|kg)\b)", re.I)
+# Espejo de la puerta de la app (calidadReceta + principalesSinCantidad
+# + ingredienteSustancioso + tieneCantidad, v109): «al gusto» solo
+# sal/especias/condimentos; un principal sin cantidad no es lista.
+CONDIMENTOS = re.compile(
+    r"\b(sal|pimienta|especias?|sazonador|pimenton|pimentón|comino|"
+    r"oregano|orégano|curry|curcuma|cúrcuma|canela|nuez moscada|"
+    r"guindilla|escamas|perejil|cilantro|romero|tomillo|laurel|"
+    r"ajo en polvo|cebolla en polvo|azucar|azúcar|edulcorante|"
+    r"vinagre|zumo de limon|zumo de limón)\b", re.I)
+GENERICOS_ING = {"hamburguesas", "hamburguesa", "pizza", "pasta",
+                 "ensalada", "sopa", "postre", "receta",
+                 "ingredientes", "preparacion", "preparación"}
+CANTIDAD_PALABRA = re.compile(
+    r"\b(un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|"
+    r"diez|once|doce|media|medio|cuarto|chorrito|chorro|pizca|"
+    r"punado|puñado|nuez|vaso|taza|cucharada|cucharadita|bloques?|"
+    r"pegote|montoncito|poquito|poco|recipiente|lonchas?|"
+    r"rebanadas?|dientes?|filetes?|rodajas?|hasta casi cubrir|"
+    r"hasta cubrir|en spray|aprox)", re.I)
 
 
 def log(*a):
@@ -117,15 +138,25 @@ def sin_urls(texto):
 
 
 def es_basura(linea):
-    """Gancho, precio o palabra genérica en mayúsculas sin cantidad."""
+    """Gancho, precio, genérico suelto o palabra en mayúsculas sin
+    cantidad («ORÉGANO», «HAMBURGUESAS»: nunca ingrediente)."""
     t = (linea or "").strip()
     if not t or GANCHO.search(t) or PRECIO.search(t):
+        return True
+    if normalizar(t) in GENERICOS_ING:
         return True
     palabras = t.split()
     if len(palabras) == 1 and t == t.upper() and len(t) >= 3 \
             and not CANTIDAD.search(t):
         return True
     return False
+
+
+def normalizar(texto):
+    """minúsculas sin acentos, solo letras y espacios (como la app)."""
+    t = unicodedata.normalize("NFD", str(texto or "").lower())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", re.sub(r"[^a-zñ ]", " ", t)).strip()
 
 
 def sanear(lista, maximo=60):
@@ -141,6 +172,49 @@ def sanear(lista, maximo=60):
 def fusionar(destino, nuevos):
     for x in sanear(nuevos):
         if x.lower() not in {d.lower() for d in destino}:
+            destino.append(x)
+
+
+_SIN_NUCLEO = set(
+    "de la el los las un una uno dos tres cuatro cinco seis siete "
+    "ocho nueve diez once doce media medio cuarto al gusto gramos "
+    "gramo kilos kilo litros litro ml gr kg cucharada cucharaditas "
+    "cucharadita taza vaso punado pizca chorrito chorro loncha "
+    "lonchas rebanada rebanadas bloque bloques diente dientes "
+    "filete filetes rodaja rodajas aprox poco poquito".split())
+
+
+def nucleo(ingrediente):
+    """Palabras del nombre sin cantidades ni artículos: «200 g de
+    queso rallado» -> {queso, rallado}; «queso» -> {queso}."""
+    return {p for p in normalizar(ingrediente).split()
+            if p not in _SIN_NUCLEO and len(p) > 2}
+
+
+def fusionar_ingredientes(destino, nuevos):
+    """Como fusionar, pero sin duplicar el mismo ingrediente con y
+    sin cantidad (audio dice «queso», OCR «200 g de queso»: queda
+    el de cantidad; si llega después, sustituye al pelado)."""
+    for x in sanear(nuevos):
+        if not ingrediente_sustancioso(x):
+            continue
+        nx, cubierto, puesto = nucleo(x), False, False
+        for i, d in enumerate(destino):
+            nd = nucleo(d)
+            if not nx or not (nx <= nd or nd <= nx):
+                continue
+            if tiene_cantidad(d) and not tiene_cantidad(x):
+                cubierto = True
+                break
+            if tiene_cantidad(x) and not tiene_cantidad(d):
+                destino[i] = x
+                puesto = True
+                break
+            if x.lower() == d.lower():
+                cubierto = True
+                break
+        if not cubierto and not puesto \
+                and x.lower() not in {d.lower() for d in destino}:
             destino.append(x)
 
 
@@ -177,11 +251,18 @@ def ultimo_json_ndjson(datos):
 
 
 # ---------------------------------------------------------------- autenticación
-def autenticar(cabeceras, modo, usar_cache=False):
-    """Devuelve (cuenta, error) donde error=(http, codigo, detalle).
+def huella_interno():
+    return hashlib.sha256(
+        ("interno\0" + SECRETO).encode()).hexdigest() if SECRETO else ""
 
-    cuenta: {email, es_admin, es_premium, token, apikey, interno}
-    El token solo viaja en memoria hacia ver-pasos/oir-receta.
+
+def autenticar(cabeceras, modo):
+    """Solo para POST /trabajos. Devuelve (cuenta, error).
+
+    cuenta: {email, es_admin, es_premium, token, apikey, interno,
+    huella}. La huella (sha256 del JWT) se guarda con el trabajo
+    para que el sondeo GET compare en memoria sin llamar a
+    Supabase; el token en sí solo vive hasta terminar el trabajo.
     """
     secreto = cabeceras.get("x-trabajador-secreto", "")
     auth = cabeceras.get("authorization", "")
@@ -190,7 +271,7 @@ def autenticar(cabeceras, modo, usar_cache=False):
             and hmac.compare_digest(secreto, SECRETO):
         return {"email": "__interno__", "es_admin": True,
                 "es_premium": True, "token": "", "apikey": "",
-                "interno": True}, None
+                "interno": True, "huella": huella_interno()}, None
     apikey = cabeceras.get("apikey", "") \
         or os.environ.get("SUPABASE_ANON_KEY", "")
     if not token or token == apikey \
@@ -201,31 +282,23 @@ def autenticar(cabeceras, modo, usar_cache=False):
         return None, (401, "sin-sesion",
                       "Falta la clave publicable para comprobar tu sesión.")
     huella = hashlib.sha256(token.encode()).hexdigest()
+    estado, datos = peticion(
+        SUPABASE + "/auth/v1/user",
+        cabeceras={"apikey": apikey,
+                   "Authorization": "Bearer " + token}, timeout=20)
     email = ""
-    if usar_cache:
-        with cerrojo:
-            guardado = cache_sesion.get(huella)
-        if guardado and guardado[1] > time.time():
-            email = guardado[0]
+    if estado == 200:
+        try:
+            email = str(json.loads(datos).get("email") or "").lower()
+        except ValueError:
+            email = ""
     if not email:
-        estado, datos = peticion(
-            SUPABASE + "/auth/v1/user",
-            cabeceras={"apikey": apikey,
-                       "Authorization": "Bearer " + token}, timeout=20)
-        if estado == 200:
-            try:
-                email = str(json.loads(datos).get("email") or "").lower()
-            except ValueError:
-                email = ""
-        if not email:
-            return None, (401, "sesion-no-valida",
-                          "Tu sesión no se ha podido comprobar. Entra "
-                          "otra vez en tu cuenta ÑamÑam.")
-        with cerrojo:
-            cache_sesion[huella] = (email, time.time() + 60)
+        return None, (401, "sesion-no-valida",
+                      "Tu sesión no se ha podido comprobar. Entra "
+                      "otra vez en tu cuenta ÑamÑam.")
     es_admin = email == ADMIN_EMAIL
     es_premium = es_admin
-    if not es_admin and not usar_cache:
+    if not es_admin:
         # Plan con el token del propio usuario (RLS propio/admin):
         # nadie puede leer ni fingir el plan de otra cuenta.
         estado, datos = peticion(
@@ -244,7 +317,7 @@ def autenticar(cabeceras, modo, usar_cache=False):
             es_admin = bool(fila.get("es_admin"))
             es_premium = es_admin or bool(fila.get("es_premium")) \
                 or fila.get("plan") == "Premium"
-    if modo in ("masiva", "coleccion") and not es_premium and not usar_cache:
+    if modo in ("masiva", "coleccion") and not es_premium:
         return None, (403, "premium-masiva",
                       "Esto es Premium 👑 La importación masiva y de "
                       "colecciones es para cuentas Premium. Con tu "
@@ -252,7 +325,7 @@ def autenticar(cabeceras, modo, usar_cache=False):
                       "de tus 5 ÑAMs.")
     return {"email": email, "es_admin": es_admin,
             "es_premium": es_premium, "token": token,
-            "apikey": apikey, "interno": False}, None
+            "apikey": apikey, "interno": False, "huella": huella}, None
 
 
 # ---------------------------------------------------------------- vídeo / OCR
@@ -273,7 +346,7 @@ def descargar(url, destino, intentos=3):
                 total = hecho if modo == "ab" else 0
                 with open(destino, modo) as f:
                     while True:
-                        trozo = r.read(1 << 20)
+                        trozo = r.read(1 << 18)
                         if not trozo:
                             break
                         total += len(trozo)
@@ -312,8 +385,9 @@ def resolver_mp4(url, codigo):
 
 
 def ffmpeg(*args, timeout=180):
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *args],
-                   check=True, timeout=timeout)
+    # 1 hilo: en 1 vCPU, más hilos solo se pelean con el sondeo.
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-threads", "1",
+                    *args], check=True, timeout=timeout)
 
 
 def duracion(mp4):
@@ -326,7 +400,7 @@ def duracion(mp4):
         return 0.0
 
 
-def fotogramas(mp4, carpeta, dur, maximo=20, desplazamiento=0.0,
+def fotogramas(mp4, carpeta, dur, maximo=12, desplazamiento=0.0,
                prefijo="f"):
     """Hasta `maximo` fotogramas 384px repartidos; con desplazamiento
     (pasada 2 de visión) caen en los puntos medios de la pasada 1.
@@ -345,12 +419,15 @@ def fotogramas(mp4, carpeta, dur, maximo=20, desplazamiento=0.0,
 
 
 def ocr(frames):
+    """12 fotogramas máx., tesseract --psm 6 (bloque uniforme: el
+    texto en pantalla de un reel), 1 hilo OpenMP. Los fotogramas
+    viven en disco; en RAM solo líneas de texto."""
     lineas = []
     if os.environ.get("RAPIDOCR"):
         try:
             from rapidocr_onnxruntime import RapidOCR
             motor = RapidOCR()
-            for f, _ in frames:
+            for f, _ in frames[:12]:
                 resultado, _ = motor(str(f))
                 for _, texto, conf in (resultado or []):
                     if conf > 0.6 and len(texto.strip()) > 2:
@@ -359,10 +436,13 @@ def ocr(frames):
         except Exception as e:
             return [], f"rapidocr falló: {sin_urls(e)}"
     if shutil.which("tesseract"):
-        for f, _ in frames:
+        entorno = dict(os.environ, OMP_THREAD_LIMIT="1")
+        for f, _ in frames[:12]:
             out = subprocess.run(
-                ["tesseract", str(f), "stdout", "-l", "spa+eng"],
-                capture_output=True, text=True, timeout=60)
+                ["tesseract", str(f), "stdout", "-l", "spa+eng",
+                 "--psm", "6"],
+                capture_output=True, text=True, timeout=30,
+                env=entorno)
             lineas += [l.strip() for l in out.stdout.splitlines()
                        if len(l.strip()) > 2]
         return lineas, "tesseract"
@@ -396,14 +476,92 @@ def clasificar(lineas, audio=False):
 
 
 # ---------------------------------------------------------------- audio / visión
+def ingrediente_sustancioso(linea):
+    """Espejo de ingredienteSustancioso (app v109) + ganchos."""
+    t = str(linea or "").strip()
+    if not t or es_basura(t):
+        return False
+    letras = re.sub(r"[^A-Za-zÀ-ÿ]", "", t)
+    if len(letras) < 3:
+        return False
+    if not re.search(r"\d", t) and letras == letras.upper() \
+            and len(letras) >= 4:
+        return False
+    return normalizar(t) not in GENERICOS_ING
+
+
+def paso_sustancioso(linea):
+    t = str(linea or "").strip()
+    return bool(t) and not es_basura(t) and not t.endswith("?") \
+        and len(t.split()) >= 3
+
+
+def es_condimento(linea):
+    return bool(CONDIMENTOS.search(str(linea or "").lower()))
+
+
+def tiene_cantidad(linea):
+    """Espejo de tieneCantidad (app v109) + unidades contadas
+    (lonchas/rebanadas/dientes/filetes/rodajas). Nunca inventa
+    gramos/ml: solo reconoce cantidad escrita/dicha/contada.
+    «al gusto» solo cuenta en condimentos."""
+    t = str(linea or "").lower()
+    if re.search(r"\d", t) or re.search(r"[½¼¾⅓⅔⅛]", t):
+        return True
+    if CANTIDAD_PALABRA.search(t):
+        return True
+    if re.search(r"\bpor (bastón|baston|tequeño|tequeno|unidad|"
+                 r"pulguita|pastelito)\b", t):
+        return True
+    return "al gusto" in t and es_condimento(t)
+
+
+def principales_sin_cantidad(borrador):
+    ing = [i for i in (borrador.get("ingredientes") or [])
+           if ingrediente_sustancioso(i)]
+    salida = []
+    for idx, linea in enumerate(ing):
+        if es_condimento(linea) or tiene_cantidad(linea):
+            continue
+        n = nucleo(linea)
+        # Cubierto si el mismo ingrediente ya consta con cantidad
+        # («queso» dicho + «200 g de queso» leído no es falta).
+        if n and any(j != idx and tiene_cantidad(otro)
+                     and n <= nucleo(otro)
+                     for j, otro in enumerate(ing)):
+            continue
+        salida.append(linea)
+    return salida
+
+
 def que_falta(borrador, faltan_cantidades):
+    """Puerta lista, la misma que la app: título + ≥3 ingredientes
+    sustanciosos (o 2 con cantidad) + ≥3 pasos sustanciosos (o 2
+    largos, ≥14 palabras entre ambos) + ningún principal sin
+    cantidad. Devuelve la lista de lo que falta ([] = lista)."""
+    ing = [i for i in (borrador.get("ingredientes") or [])
+           if ingrediente_sustancioso(i)]
+    pasos = [p for p in (borrador.get("pasos") or [])
+             if paso_sustancioso(p)]
+    palabras = sum(len(p.split()) for p in pasos)
     falta = []
-    if not borrador["ingredientes"]:
+    titulo = str(borrador.get("titulo") or "").strip()
+    if not titulo or es_basura(titulo):
+        falta.append("titulo")
+    if not (len(ing) >= 3
+            or (len(ing) >= 2 and any(tiene_cantidad(i) for i in ing))):
         falta.append("ingredientes")
-    if len(borrador["pasos"]) < 2:
+    if not (len(pasos) >= 3 or (len(pasos) >= 2 and palabras >= 14)):
         falta.append("pasos")
-    if faltan_cantidades:
-        falta.append("cantidades de " + ", ".join(faltan_cantidades[:4]))
+    nombres = list(principales_sin_cantidad(borrador))
+    for nombre in (faltan_cantidades or []):
+        n = nucleo(nombre)
+        if n and any(tiene_cantidad(i) and n <= nucleo(i) for i in ing):
+            continue
+        if nombre.lower() not in {x.lower() for x in nombres}:
+            nombres.append(nombre)
+    if nombres:
+        falta.append("cantidades de " + ", ".join(nombres[:4]))
     return falta
 
 
@@ -412,28 +570,45 @@ def actualizar_cantidades(faltan, ingredientes):
     quedan = []
     for nombre in faltan:
         clave = nombre.lower()
-        if any(clave in i.lower() and CANTIDAD.search(i)
+        n = nucleo(nombre)
+        if any(tiene_cantidad(i)
+               and (clave in i.lower() or (n and n <= nucleo(i)))
                for i in ingredientes):
             continue
         quedan.append(nombre)
     return quedan
 
 
+def _dichos(datos):
+    """Segmentos whisper: lista suelta o {segments:[...]}."""
+    segs = datos if isinstance(datos, list) \
+        else (datos or {}).get("segments", [])
+    return [str(s.get("text") or "").strip() for s in segs
+            if isinstance(s, dict) and str(s.get("text") or "").strip()]
+
+
 def escuchar(trabajo, mp4, carpeta, codigo, borrador, faltan):
-    """Fase audio. Devuelve (fase, fuentes_extra). oir-receta responde
-    NDJSON {ok, texto, motivo, pasos[]} con x-namnam-pasos: 1."""
+    """Fase audio en hilo de red. Devuelve (fase, fuente,
+    ingredientes, pasos, titulo): NO toca el borrador compartido,
+    el hilo principal fusiona al terminar (sin carreras).
+    `borrador` es la foto al lanzar, solo para el motivo.
+    oir-receta responde NDJSON {ok, texto, motivo, pasos[]}."""
     falta_antes = que_falta(borrador, faltan)
     if FIXTURES and codigo:
         local = Path(FIXTURES) / f"{codigo}-whisper-small.json"
         if local.exists():
-            segs = json.loads(local.read_text())
-            dichos = [s["text"].strip() for s in segs]
+            dichos = _dichos(json.loads(local.read_text()))
             ing, pasos = clasificar(dichos, audio=True)
-            fusionar(borrador["ingredientes"], ing)
-            fusionar(borrador["pasos"], pasos)
             return ({"fase": "audio",
                      "motivo": f"transcripción local de prueba: "
-                               f"{len(dichos)} frases"}, "audio:fixture")
+                               f"{len(dichos)} frases"},
+                    "audio:fixture", ing, pasos, "")
+    if not trabajo.get("_token") and not os.environ.get("WHISPER_CMD"):
+        return ({"fase": "audio",
+                 "motivo": "sin sesión de usuario no puedo llamar a "
+                           "oir-receta; siguen faltando "
+                           + " y ".join(falta_antes)},
+                "audio:sin-sesion", [], [], "")
     wav = carpeta / "audio.wav"
     try:
         ffmpeg("-i", str(mp4), "-vn", "-ac", "1", "-ar", "16000",
@@ -442,26 +617,17 @@ def escuchar(trabajo, mp4, carpeta, codigo, borrador, faltan):
         return ({"fase": "audio",
                  "motivo": "no se ha podido extraer audio del vídeo; "
                            "siguen faltando " + " y ".join(falta_antes)},
-                "audio:sin-audio")
+                "audio:sin-audio", [], [], "")
     cmd = os.environ.get("WHISPER_CMD", "")
     if cmd:
         salida = carpeta / "transcripcion.json"
         subprocess.run(cmd.format(wav=wav, json=salida), shell=True,
                        check=True, timeout=600)
-        datos = json.loads(salida.read_text())
-        segs = datos if isinstance(datos, list) else datos.get("segments", [])
-        dichos = [s["text"].strip() for s in segs]
+        dichos = _dichos(json.loads(salida.read_text()))
         ing, pasos = clasificar(dichos, audio=True)
-        fusionar(borrador["ingredientes"], ing)
-        fusionar(borrador["pasos"], pasos)
         return ({"fase": "audio",
                  "motivo": f"transcripción local: {len(dichos)} frases"},
-                "audio:whisper-local")
-    if not trabajo.get("_token"):
-        return ({"fase": "audio",
-                 "motivo": "sin sesión de usuario no puedo llamar a "
-                           "oir-receta; siguen faltando "
-                           + " y ".join(falta_antes)}, "audio:sin-sesion")
+                "audio:whisper-local", ing, pasos, "")
     estado, datos = peticion(
         OIR_RECETA_URL, metodo="POST",
         cabeceras={"Authorization": "Bearer " + trabajo["_token"],
@@ -479,27 +645,30 @@ def escuchar(trabajo, mp4, carpeta, codigo, borrador, faltan):
         return ({"fase": "audio",
                  "motivo": f"no he podido escuchar el audio: {detalle}; "
                            "siguen faltando " + " y ".join(falta_antes)},
-                f"audio:error-{error}")
+                f"audio:error-{error}", [], [], "")
     texto = str(resp.get("texto") or "").strip()
     pasos = resp.get("pasos") if isinstance(resp.get("pasos"), list) else []
     ing, pasos_clasificados = clasificar(
         [f.strip() for f in re.split(r"(?<=[.!?])\s+", texto) if f.strip()],
         audio=True)
-    fusionar(borrador["ingredientes"], ing)
-    fusionar(borrador["pasos"], pasos or pasos_clasificados)
+    pasos = [str(p) for p in (pasos or pasos_clasificados)]
     if not texto:
         motivo = ("el vídeo no tiene narración audible (sin-voz); "
                   "siguen faltando " + " y ".join(falta_antes))
     else:
-        motivo = (f"audio escuchado: {len(pasos or pasos_clasificados)} "
-                  f"pasos dichos, {len(ing)} ingredientes dichos")
-    return {"fase": "audio", "motivo": motivo}, "audio:oir-receta"
+        motivo = (f"audio escuchado: {len(pasos)} pasos dichos, "
+                  f"{len(ing)} ingredientes dichos")
+    titulo = str(resp.get("titulo") or "").strip()
+    return {"fase": "audio", "motivo": motivo}, "audio:oir-receta", \
+        ing, pasos, titulo
 
 
 def mirar(trabajo, frames, codigo, borrador, ocr_lineas, faltan,
           pasada):
-    """Fase visión (ver-pasos). Devuelve (fase, ok, contadas, fuente).
-    ok=False si la llamada falló (incluido 429: no se reintenta)."""
+    """Fase visión (ver-pasos) en hilo de red. Devuelve (fase, ok,
+    contadas, fuente, ingredientes, pasos, titulo): no toca el
+    borrador compartido. ok=False si falló (incluido 429: no se
+    reintenta). Los fotogramas se leen de disco de uno en uno."""
     nombre = "vision" if pasada == 1 else "vision2"
     falta_antes = que_falta(borrador, faltan)
     if not trabajo.get("_token"):
@@ -507,7 +676,7 @@ def mirar(trabajo, frames, codigo, borrador, ocr_lineas, faltan,
                  "motivo": "sin sesión de usuario no puedo llamar a "
                            "ver-pasos; siguen faltando "
                            + " y ".join(falta_antes)}, False, False,
-                f"{nombre}:sin-sesion")
+                f"{nombre}:sin-sesion", [], [], "")
     fotogramas_json = []
     for ruta, segundo in frames[:12]:
         fotogramas_json.append({
@@ -523,7 +692,7 @@ def mirar(trabajo, frames, codigo, borrador, ocr_lineas, faltan,
             "pasos_escritos": borrador["pasos"],
             "pasada": pasada,
             "faltan_cantidades": faltan,
-            "faltan_pasos": len(borrador["pasos"]) < 2,
+            "faltan_pasos": "pasos" in falta_antes,
         }}).encode()
     estado, datos = peticion(
         VER_PASOS_URL, metodo="POST",
@@ -542,44 +711,66 @@ def mirar(trabajo, frames, codigo, borrador, ocr_lineas, faltan,
                  "motivo": f"no he podido mirar los fotogramas: "
                            f"{detalle}; siguen faltando "
                            + " y ".join(falta_antes)}, False, False,
-                f"{nombre}:error-{error}")
+                f"{nombre}:error-{error}", [], [], "")
     pasos = []
     for p in resp.get("pasos") or []:
         texto = p.get("texto") if isinstance(p, dict) else p
         if texto:
             pasos.append(str(texto))
     ing = [str(i) for i in (resp.get("ingredientes") or [])]
-    fusionar(borrador["pasos"], pasos)
-    fusionar(borrador["ingredientes"], ing)
     contadas = bool(resp.get("cantidades_contadas"))
     motivo = (f"fotogramas mirados (pasada {pasada}): {len(pasos)} "
               f"pasos vistos, {len(ing)} ingredientes vistos"
               + (", cantidades contadas de lo visible" if contadas else ""))
+    titulo = str(resp.get("titulo") or "").strip()
     return {"fase": nombre, "motivo": motivo}, True, contadas, \
-        f"{nombre}:ver-pasos"
+        f"{nombre}:ver-pasos", ing, pasos, titulo
 
 
 # ---------------------------------------------------------------- procesado
 def procesar(trabajo):
     t0 = time.time()
+    tiempos = {}
     codigo = shortcode(trabajo["url"])
     borrador = {"titulo": trabajo.get("titulo", ""),
                 "autor": trabajo.get("autor", ""),
-                "ingredientes": sanear(trabajo.get("ingredientes")),
+                "ingredientes": [i for i in sanear(
+                    trabajo.get("ingredientes"))
+                    if ingrediente_sustancioso(i)],
                 "pasos": sanear(trabajo.get("pasos"), maximo=40)}
-    faltan = sanear(trabajo.get("faltan_cantidades"), maximo=20)
-    faltan = actualizar_cantidades(faltan, borrador["ingredientes"])
+    faltan = actualizar_cantidades(
+        sanear(trabajo.get("faltan_cantidades"), maximo=20),
+        borrador["ingredientes"])
     fases, fuentes = [], []
     cantidades_contadas = False
-    if not que_falta(borrador, faltan):
+
+    def foto():
+        return {"titulo": borrador["titulo"],
+                "ingredientes": list(borrador["ingredientes"]),
+                "pasos": list(borrador["pasos"])}
+
+    def aplicar(ing, pasos, titulo=""):
+        nonlocal faltan
+        fusionar_ingredientes(borrador["ingredientes"], ing)
+        fusionar(borrador["pasos"], pasos)
+        if titulo and not borrador["titulo"] and not es_basura(titulo):
+            borrador["titulo"] = titulo[:200]
+        faltan = actualizar_cantidades(faltan, borrador["ingredientes"])
+
+    t = time.time()
+    falta = que_falta(borrador, faltan)
+    tiempos["descripcion"] = round(time.time() - t, 3)
+    if not falta:
         fases.append({"fase": "descripcion",
-                      "motivo": "la descripción ya trae ingredientes, "
-                                "pasos y cantidades; no hace falta "
-                                "descargar el vídeo"})
+                      "motivo": "la descripción ya trae título, "
+                                "ingredientes con cantidades y "
+                                "pasos; no hace falta descargar "
+                                "el vídeo"})
         fuentes.append("descripcion:completa")
     else:
         with tempfile.TemporaryDirectory() as tmp:
             carpeta = Path(tmp)
+            t = time.time()
             fuente, mp4_url = None, None
             if trabajo.get("mp4_url") and host_ok(trabajo["mp4_url"]):
                 fuente, mp4_url = "app", trabajo["mp4_url"]
@@ -602,6 +793,7 @@ def procesar(trabajo):
                                   "motivo": "Instagram no ha dejado leer "
                                             "el vídeo esta vez (sin MP4 "
                                             "en el embed público)"})
+                tiempos["descarga"] = round(time.time() - t, 3)
             else:
                 fuentes.append(f"mp4:{fuente}")
                 try:
@@ -610,92 +802,210 @@ def procesar(trabajo):
                         mp4 = Path(mp4_url)
                     else:
                         descargar(mp4_url, mp4)
+                    tiempos["descarga"] = round(time.time() - t, 3)
                     dur = duracion(mp4)
-                    frames = fotogramas(mp4, carpeta, dur, maximo=20)
-                    lineas, via_ocr = ocr(frames)
-                    fuentes.append(f"ocr:{via_ocr}({len(lineas)} líneas)")
-                    ing, pasos = clasificar(lineas)
-                    fusionar(borrador["ingredientes"], ing)
-                    fusionar(borrador["pasos"], pasos)
-                    faltan = actualizar_cantidades(
-                        faltan, borrador["ingredientes"])
-                    fases.append({"fase": "ocr",
-                                  "motivo": (f"texto en pantalla leído "
-                                             f"con {via_ocr}: "
-                                             f"{len(lineas)} líneas, "
-                                             f"{len(ing)} ingredientes, "
-                                             f"{len(pasos)} pasos"
-                                             if lineas or via_ocr in
-                                             ("tesseract", "rapidocr")
-                                             else "sin OCR en servidor: "
-                                                  "no se ha leído texto "
-                                                  "en pantalla")})
-                    # OCR -> audio -> visión1 -> visión2 (cuota, arriba).
-                    if que_falta(borrador, faltan):
-                        fase, fuente_audio = escuchar(
-                            trabajo, mp4, carpeta, codigo, borrador,
-                            faltan)
+                    resultados = {}
+                    foto_inicial, faltan_inicial = foto(), list(faltan)
+                    # Audio (red) arranca ya; visión1 (red) en cuanto
+                    # hay fotogramas; OCR (CPU) en el hilo principal.
+                    # Sin sesión no se lanzan: su fase honesta se
+                    # añade solo si al final sigue faltando algo.
+                    puede_audio = bool(trabajo.get("_token")) or bool(
+                        os.environ.get("WHISPER_CMD")) or (
+                        FIXTURES and codigo and (
+                            Path(FIXTURES)
+                            / f"{codigo}-whisper-small.json").exists())
+                    puede_vision = bool(trabajo.get("_token"))
+
+                    def hilo_audio():
+                        ta = time.time()
+                        try:
+                            resultados["audio"] = escuchar(
+                                trabajo, mp4, carpeta, codigo,
+                                foto_inicial, faltan_inicial)
+                        except Exception as e:
+                            resultados["audio"] = (
+                                {"fase": "audio",
+                                 "motivo": "no he podido escuchar el "
+                                           "audio: " + sin_urls(e)},
+                                "audio:error", [], [], "")
+                        tiempos["audio"] = round(time.time() - ta, 3)
+
+                    hilo_a = None
+                    if puede_audio:
+                        hilo_a = threading.Thread(target=hilo_audio,
+                                                  daemon=True)
+                        hilo_a.start()
+                    t = time.time()
+                    frames = fotogramas(mp4, carpeta, dur, maximo=12)
+                    tiempos["fotogramas"] = round(time.time() - t, 3)
+                    audio_puesto = False
+                    if hilo_a and not hilo_a.is_alive():
+                        hilo_a.join()
+                        fase, fuente_a, ing, pasos, titulo = \
+                            resultados["audio"]
                         fases.append(fase)
-                        fuentes.append(fuente_audio)
-                        faltan = actualizar_cantidades(
-                            faltan, borrador["ingredientes"])
+                        fuentes.append(fuente_a)
+                        aplicar(ing, pasos, titulo)
+                        audio_puesto = True
                     vision_ok = False
-                    if que_falta(borrador, faltan) and frames:
-                        muestra = frames if len(frames) <= 12 else [
-                            frames[round(i * (len(frames) - 1) / 11)]
-                            for i in range(12)]
-                        fase, vision_ok, contadas, fuente_v = mirar(
-                            trabajo, muestra, codigo, borrador, lineas,
-                            faltan, pasada=1)
-                        fases.append(fase)
-                        fuentes.append(fuente_v)
-                        cantidades_contadas |= contadas
-                        if contadas:
-                            faltan = []
-                        faltan = actualizar_cantidades(
-                            faltan, borrador["ingredientes"])
-                    if que_falta(borrador, faltan) and vision_ok:
-                        # Solo si la pasada 1 respondió (aunque se
-                        # abstuviera); tras error/429 no se quema más.
+                    lineas = []
+                    if audio_puesto and not que_falta(borrador, faltan):
+                        # Descripción+audio pasan la puerta: ni OCR
+                        # ni visión (cuota y CPU ahorradas).
+                        fases.append({
+                            "fase": "ocr",
+                            "motivo": "OCR omitido: la descripción y "
+                                      "el audio ya traen título, "
+                                      "cantidades y pasos"})
+                        fuentes.append("ocr:omitido")
+                        tiempos["ocr"] = 0.0
+                    else:
+                        hilo_v = None
+                        if puede_vision and frames:
+                            def hilo_vision():
+                                tv = time.time()
+                                try:
+                                    resultados["vision"] = mirar(
+                                        trabajo, frames, codigo,
+                                        foto_inicial, [],
+                                        faltan_inicial, pasada=1)
+                                except Exception as e:
+                                    resultados["vision"] = (
+                                        {"fase": "vision",
+                                         "motivo": "no he podido mirar "
+                                                   "los fotogramas: "
+                                                   + sin_urls(e)},
+                                        False, False, "vision:error",
+                                        [], [], "")
+                                tiempos["vision1"] = round(
+                                    time.time() - tv, 3)
+                            hilo_v = threading.Thread(
+                                target=hilo_vision, daemon=True)
+                            hilo_v.start()
+                        t = time.time()
+                        lineas, via_ocr = ocr(frames)
+                        tiempos["ocr"] = round(time.time() - t, 3)
+                        fuentes.append(
+                            f"ocr:{via_ocr}({len(lineas)} líneas)")
+                        ing, pasos = clasificar(lineas)
+                        aplicar(ing, pasos)
+                        fases.append({"fase": "ocr",
+                                      "motivo": (
+                                          f"texto en pantalla leído "
+                                          f"con {via_ocr}: "
+                                          f"{len(lineas)} líneas, "
+                                          f"{len(ing)} ingredientes, "
+                                          f"{len(pasos)} pasos"
+                                          if lineas or via_ocr in
+                                          ("tesseract", "rapidocr")
+                                          else "sin OCR en servidor: "
+                                               "no se ha leído texto "
+                                               "en pantalla")})
+                        if hilo_a and not audio_puesto:
+                            hilo_a.join()
+                            fase, fuente_a, ing, pasos, titulo = \
+                                resultados["audio"]
+                            fases.append(fase)
+                            fuentes.append(fuente_a)
+                            aplicar(ing, pasos, titulo)
+                        if hilo_v:
+                            hilo_v.join()
+                            (fase, vision_ok, contadas, fuente_v,
+                             ing, pasos, titulo) = resultados["vision"]
+                            fases.append(fase)
+                            fuentes.append(fuente_v)
+                            aplicar(ing, pasos, titulo)
+                            cantidades_contadas |= contadas
+                            if contadas:
+                                faltan = []
+                        # Sin sesión: fases honestas solo si falta.
+                        if que_falta(borrador, faltan) and not puede_audio:
+                            t = time.time()
+                            fase, fuente_a, ing, pasos, titulo = escuchar(
+                                trabajo, mp4, carpeta, codigo, foto(),
+                                list(faltan))
+                            tiempos["audio"] = round(time.time() - t, 3)
+                            fases.append(fase)
+                            fuentes.append(fuente_a)
+                            aplicar(ing, pasos, titulo)
+                        if que_falta(borrador, faltan) \
+                                and not puede_vision and frames:
+                            t = time.time()
+                            (fase, vision_ok, contadas, fuente_v,
+                             ing, pasos, titulo) = mirar(
+                                trabajo, frames, codigo, foto(),
+                                lineas, list(faltan), pasada=1)
+                            tiempos["vision1"] = round(time.time() - t, 3)
+                            fases.append(fase)
+                            fuentes.append(fuente_v)
+                            aplicar(ing, pasos, titulo)
+                    # Visión2 solo para lo concreto que falta
+                    # (cantidades/pasos/ingredientes), nunca tras
+                    # error/429 de visión1 ni solo por el título.
+                    falta_ahora = que_falta(borrador, faltan)
+                    concreto = [f for f in falta_ahora if f != "titulo"]
+                    if concreto and vision_ok:
+                        t = time.time()
                         medios = fotogramas(mp4, carpeta, dur, maximo=12,
                                             desplazamiento=0.5,
                                             prefijo="m")
                         if medios:
-                            fase, _, contadas, fuente_v2 = mirar(
-                                trabajo, medios, codigo, borrador,
-                                lineas, faltan, pasada=2)
+                            pendientes = (
+                                principales_sin_cantidad(borrador)
+                                + [n for n in faltan
+                                   if n not in principales_sin_cantidad(
+                                       borrador)])
+                            (fase, _, contadas, fuente_v2,
+                             ing, pasos, titulo) = mirar(
+                                trabajo, medios, codigo, foto(),
+                                lineas, pendientes, pasada=2)
+                            tiempos["vision2"] = round(time.time() - t, 3)
                             fases.append(fase)
                             fuentes.append(fuente_v2)
+                            aplicar(ing, pasos, titulo)
                             cantidades_contadas |= contadas
                             if contadas:
                                 faltan = []
-                            faltan = actualizar_cantidades(
-                                faltan, borrador["ingredientes"])
                 except Exception as e:
                     fases.append({"fase": "video",
                                   "motivo": "no he podido leer el vídeo "
                                             "en servidor: "
                                             + sin_urls(e)})
+    # Saneado final: basura fuera venga de donde venga.
+    borrador["ingredientes"] = [i for i in borrador["ingredientes"]
+                                if ingrediente_sustancioso(i)]
+    borrador["pasos"] = sanear(borrador["pasos"], maximo=40)
     falta = que_falta(borrador, faltan)
-    lista = len(borrador["ingredientes"]) >= 1 \
-        and len(borrador["pasos"]) >= 2
+    lista = not falta
     motivo = ""
-    if not lista or faltan:
+    if not lista:
         motivos = [f["motivo"] for f in fases
                    if "faltando" in f["motivo"]
                    or "copyright_blocked" in f["motivo"]
                    or "no he podido" in f["motivo"]
                    or "no ha dejado" in f["motivo"]
                    or "sin narración" in f["motivo"]]
-        motivo = "; ".join(motivos) or (
-            "no se han leído " + " ni ".join(falta)
-            + " en la descripción, la pantalla ni el audio")
+        motivo = "; ".join(motivos)
+        detalle_falta = "Sigue faltando: " + ", ".join(falta) + "."
+        motivo = (motivo + " " + detalle_falta).strip() if motivo \
+            else detalle_falta
+    tiempos["total"] = round(time.time() - t0, 3)
+    # Tiempos por fase a stdout (sin tokens/emails/URLs). En
+    # paralelo, ocr+audio+vision1 se solapan: total es el reloj.
+    log(trabajo.get("id", "?"), "tiempos",
+        " ".join(f"{k}={tiempos[k]}s" for k in
+                 ("descripcion", "descarga", "fotogramas", "ocr",
+                  "audio", "vision1", "vision2", "total")
+                 if k in tiempos),
+        "estado", "lista" if lista else "falta_algo")
     return {"estado": "lista" if lista else "falta_algo",
             "borrador": borrador, "fases": fases, "motivo": motivo,
             "fuentes": fuentes,
             "cantidades_contadas": cantidades_contadas,
             "faltan_cantidades": faltan,
-            "segundos": round(time.time() - t0, 1)}
+            "tiempos": tiempos,
+            "segundos": tiempos["total"]}
 
 
 def purgar():
@@ -705,9 +1015,6 @@ def purgar():
                     if j.get("_terminado")
                     and ahora - j["_terminado"] > CADUCA_TERMINADO]:
             del trabajos[tid]
-        for huella in [h for h, (_, caduca) in cache_sesion.items()
-                       if caduca <= ahora]:
-            del cache_sesion[huella]
 
 
 def posicion(tid):
@@ -727,9 +1034,12 @@ def vista_publica(trabajo):
         "borrador": trabajo.get("borrador") or {
             "titulo": trabajo.get("titulo", ""),
             "autor": trabajo.get("autor", ""),
-            "ingredientes": trabajo.get("ingredientes", []),
+            "ingredientes": [i for i in trabajo.get("ingredientes", [])
+                             if ingrediente_sustancioso(i)],
             "pasos": trabajo.get("pasos", [])},
         "fases": trabajo.get("fases", []),
+        "tiempos": trabajo.get("tiempos", {}),
+        "segundos": trabajo.get("segundos"),
         "motivo": trabajo.get("motivo", ""),
         "fuentes": trabajo.get("fuentes", []),
         "cantidades_contadas": bool(trabajo.get("cantidades_contadas")),
@@ -746,11 +1056,14 @@ def bucle():
             time.sleep(0.2)
             continue
         with semaforo:
+            espera_cola = 0.0
             with cerrojo:
                 if tid not in trabajos:
                     continue
                 trabajos[tid]["estado"] = "leyendo"
                 trabajo = dict(trabajos[tid])
+                espera_cola = round(
+                    time.time() - trabajo.get("_encolado", time.time()), 3)
             try:
                 resultado = procesar(trabajo)
             except Exception as e:
@@ -766,15 +1079,19 @@ def bucle():
                                  "ingredientes": trabajo.get(
                                      "ingredientes", []),
                                  "pasos": trabajo.get("pasos", [])}}
+            if isinstance(resultado.get("tiempos"), dict):
+                resultado["tiempos"]["cola"] = espera_cola
             with cerrojo:
                 if tid in trabajos:
                     trabajos[tid].update(resultado)
                     trabajos[tid]["_terminado"] = time.time()
-                    # El token y la URL firmada mueren con el trabajo.
+                    # El token y la URL firmada mueren con el trabajo;
+                    # la huella se queda (solo RAM) para sondear el
+                    # resultado hasta la purga de los 30 minutos.
                     trabajos[tid]["_token"] = ""
                     trabajos[tid]["_apikey"] = ""
                     trabajos[tid]["mp4_url"] = ""
-            log(tid, resultado["estado"])
+            log(tid, resultado["estado"], "espera_cola", f"{espera_cola}s")
 
 
 # ---------------------------------------------------------------- HTTP
@@ -820,16 +1137,33 @@ class Manejador(BaseHTTPRequestHandler):
         if not m:
             return self._json(404, {"error": "ruta-no-encontrada",
                                     "detalle": "Ruta no encontrada."})
-        cuenta, error = autenticar(self.headers, "una", usar_cache=True)
-        if error:
-            return self._error(error)
+        # Sondeo instantáneo: huella del JWT contra la guardada al
+        # encolar. Sin llamada a Supabase, sin revalidar sesión:
+        # bajo carga OCR esto responde en milisegundos (v109 la
+        # revalidación de 20 s hacía abandonar a la app).
+        auth = self.headers.get("authorization", "")
+        token = auth[7:].strip() if auth.lower().startswith("bearer ") \
+            else ""
+        secreto = self.headers.get("x-trabajador-secreto", "")
+        if token:
+            huella = hashlib.sha256(token.encode()).hexdigest()
+        elif SECRETO and secreto \
+                and hmac.compare_digest(secreto, SECRETO):
+            huella = huella_interno()
+        else:
+            return self._json(401, {
+                "error": "sin-sesion",
+                "detalle": "Para importar necesitas tu cuenta ÑamÑam."})
         purgar()
         with cerrojo:
             trabajo = trabajos.get(m.group(1))
-            propio = trabajo and trabajo["_owner"] == cuenta["email"]
+            propio = bool(trabajo and trabajo.get("_huella")
+                          and hmac.compare_digest(
+                              trabajo["_huella"], huella))
             vista = vista_publica(trabajo) if propio else None
         if not vista:
-            # Ajeno, purgado o inexistente: misma respuesta, sin pistas.
+            # Ajeno, purgado, inexistente o JWT que no es el que
+            # encoló: misma respuesta, sin pistas ni datos.
             return self._json(404, {
                 "error": "trabajo-perdido",
                 "detalle": "Este trabajo ya no está en el servidor "
@@ -903,6 +1237,8 @@ class Manejador(BaseHTTPRequestHandler):
                 "mp4_url": mp4_url if host_ok(mp4_url) else "",
                 "video_bloqueado": bool(datos.get("video_bloqueado")),
                 "_owner": cuenta["email"],
+                "_huella": cuenta["huella"],
+                "_encolado": time.time(),
                 "_token": cuenta["token"], "_apikey": cuenta["apikey"],
                 "_terminado": 0,
             }
