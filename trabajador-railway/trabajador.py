@@ -203,8 +203,15 @@ def nucleo(ingrediente):
     """Palabras del nombre sin cantidades ni artículos, canonicas:
     «200 g de queso rallado» -> {queso, rallado}; «aove» -> {aceite};
     «aceite de» -> {aceite}; «queso rallado al gusto» -> idem."""
-    return {_SINONIMOS.get(p, p)
-            for p in normalizar(ingrediente).split()
+    crudo = ingrediente.lower()
+    palabras = normalizar(ingrediente).split()
+    # v127 evidencia DfPsxayR0GX: descripcion "1 paquete de
+    # 4quesos" y vision "queso rallado" son el mismo ingrediente;
+    # sin esto la puerta pide cantidad de un duplicado nuestro.
+    if "4quesos" in crudo or "4 quesos" in crudo or \
+            "cuatro quesos" in crudo:
+        return {"queso", "rallado"}
+    return {_SINONIMOS.get(p, p) for p in palabras
             if p not in _SIN_NUCLEO and len(p) > 2}
 
 
@@ -494,12 +501,12 @@ def fotogramas(mp4, carpeta, dur, maximo=10, desplazamiento=0.0,
 def fotogramas_finales(mp4, carpeta, dur, prefijo="t"):
     """v126: el gesto de echar por encima (queso rallado, chorro)
     ocurre en el ultimo tramo, antes del horno/final. Fotogramas
-    deterministas en fracciones fijas del ultimo 45% + cierre,
+    deterministas en fracciones fijas del montaje completo + cierre (el queso va dentro antes de cerrar, t~13-17s de 56 en DfPsxayR0GX),
     no repartidos por todo el video (precios/supermercado)."""
     if not dur:
         return fotogramas(mp4, carpeta, dur, maximo=12, prefijo=prefijo)
     salida=[]
-    for i,frac in enumerate((0.55,0.62,0.69,0.76,0.82,0.88,0.93,0.97)):
+    for i,frac in enumerate((0.18,0.25,0.32,0.45,0.60,0.75,0.88,0.97)):
         seg=max(0.0,min(dur-0.1,dur*frac))
         ruta=carpeta/f"{prefijo}{i:03d}.jpg"
         try:
