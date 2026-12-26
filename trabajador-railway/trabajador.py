@@ -874,7 +874,7 @@ def procesar(trabajo):
         nonlocal faltan
         fusionar_ingredientes(borrador["ingredientes"], ing)
         fusionar(borrador["pasos"], pasos)
-        if titulo and not borrador["titulo"] and not es_basura(titulo):
+        if titulo and (not borrador["titulo"] or borrador["titulo"].lower().startswith("receta de @")) and not es_basura(titulo):
             borrador["titulo"] = titulo[:200]
         faltan = actualizar_cantidades(faltan, borrador["ingredientes"])
 
@@ -925,6 +925,19 @@ def procesar(trabajo):
                         descargar(mp4_url, mp4)
                     tiempos["descarga"] = round(time.time() - t, 3)
                     dur = duracion(mp4)
+                    try:
+                        _mini = carpeta / "miniatura.jpg"
+                        ffmpeg("-ss", str(max(0.5, (dur or 4) * 0.6)),
+                               "-i", str(mp4), "-frames:v", "1",
+                               "-vf", "scale=480:-2", "-q:v", "6",
+                               str(_mini))
+                        _datos = _mini.read_bytes()
+                        if 0 < len(_datos) <= 90000:
+                            borrador["miniatura"] = (
+                                "data:image/jpeg;base64,"
+                                + base64.b64encode(_datos).decode())
+                    except Exception:
+                        pass
                     resultados = {}
                     foto_inicial, faltan_inicial = foto(), list(faltan)
                     # Audio (red) arranca ya; visión1 (red) en cuanto
