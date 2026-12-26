@@ -491,6 +491,27 @@ def fotogramas(mp4, carpeta, dur, maximo=10, desplazamiento=0.0,
     return [(r, round(base + i * paso)) for i, r in enumerate(rutas)]
 
 
+def fotogramas_finales(mp4, carpeta, dur, prefijo="t"):
+    """v126: el gesto de echar por encima (queso rallado, chorro)
+    ocurre en el ultimo tramo, antes del horno/final. Fotogramas
+    deterministas en fracciones fijas del ultimo 45% + cierre,
+    no repartidos por todo el video (precios/supermercado)."""
+    if not dur:
+        return fotogramas(mp4, carpeta, dur, maximo=12, prefijo=prefijo)
+    salida=[]
+    for i,frac in enumerate((0.55,0.62,0.69,0.76,0.82,0.88,0.93,0.97)):
+        seg=max(0.0,min(dur-0.1,dur*frac))
+        ruta=carpeta/f"{prefijo}{i:03d}.jpg"
+        try:
+            ffmpeg("-ss",f"{seg:.2f}","-i",str(mp4),"-frames:v","1",
+                   "-vf","scale=640:-2","-q:v","3",str(ruta))
+        except Exception:
+            continue
+        if ruta.exists() and ruta.stat().st_size>0:
+            salida.append((ruta,round(seg)))
+    return salida
+
+
 def ocr(frames):
     """12 fotogramas máx., tesseract --psm 6 (bloque uniforme: el
     texto en pantalla de un reel), 1 hilo OpenMP. Los fotogramas
@@ -810,6 +831,7 @@ def mirar(trabajo, frames, codigo, borrador, ocr_lineas, faltan,
                    f"reasoning={diag.get('reasoning_len')} "
                    f"fotogramas={diag.get('fotogramas')}]")
     titulo = str(resp.get("titulo") or "").strip()
+    log(trabajo.get("id","?"), nombre, "ingredientes", ing[:12])
     return {"fase": nombre, "motivo": motivo}, True, contadas, \
         f"{nombre}:ver-pasos", ing, pasos, titulo
 
@@ -1147,9 +1169,8 @@ def procesar(trabajo):
                             f.startswith("cantidades de")
                             for f in falta3):
                         t = time.time()
-                        medios3 = fotogramas(
-                            mp4, carpeta, dur, maximo=12,
-                            desplazamiento=0.25, prefijo="t")
+                        medios3 = fotogramas_finales(
+                            mp4, carpeta, dur, prefijo="t")
                         if medios3:
                             (fase, _, contadas, fuente_v3,
                              ing, pasos, titulo) = mirar(
@@ -1169,9 +1190,8 @@ def procesar(trabajo):
                         # dirigida con otros fotogramas.
                         sin_cant = principales_sin_cantidad(borrador)
                         if sin_cant and vision_ok:
-                            medios4 = fotogramas(
-                                mp4, carpeta, dur, maximo=12,
-                                desplazamiento=0.5, prefijo="u")
+                            medios4 = fotogramas_finales(
+                                mp4, carpeta, dur, prefijo="u")
                             if medios4:
                                 (fase, _, contadas, fuente_v3,
                                  ing, pasos, titulo) = mirar(
