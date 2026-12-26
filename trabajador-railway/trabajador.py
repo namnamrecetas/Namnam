@@ -749,7 +749,7 @@ def mirar(trabajo, frames, codigo, borrador, ocr_lineas, faltan,
     contadas, fuente, ingredientes, pasos, titulo): no toca el
     borrador compartido. ok=False si falló (incluido 429: no se
     reintenta). Los fotogramas se leen de disco de uno en uno."""
-    nombre = "vision" if pasada == 1 else "vision2"
+    nombre = {1:"vision",2:"vision2"}.get(pasada,"vision3")
     falta_antes = que_falta(borrador, faltan)
     if not trabajo.get("_token"):
         return ({"fase": nombre,
@@ -1088,6 +1088,30 @@ def procesar(trabajo):
                             cantidades_contadas |= contadas
                             if contadas:
                                 faltan = []
+                    # v117: pasada dirigida SOLO a la cantidad
+                    # que falta (gesto contado), si pasos/titulo ok.
+                    falta3 = que_falta(borrador, faltan)
+                    sin_cant = principales_sin_cantidad(borrador)
+                    if sin_cant and vision_ok and all(
+                            f.startswith("cantidades de")
+                            for f in falta3):
+                        t = time.time()
+                        medios3 = fotogramas(
+                            mp4, carpeta, dur, maximo=12,
+                            desplazamiento=0.25, prefijo="t")
+                        if medios3:
+                            (fase, _, contadas, fuente_v3,
+                             ing, pasos, titulo) = mirar(
+                                trabajo, medios3, codigo, foto(),
+                                lineas, sin_cant, pasada=3)
+                            tiempos["vision3"] = round(
+                                time.time() - t, 3)
+                            fases.append(fase)
+                            fuentes.append(fuente_v3)
+                            aplicar(ing, pasos, titulo)
+                            cantidades_contadas |= contadas
+                            if contadas:
+                                faltan = []
                 except Exception as e:
                     fases.append({"fase": "video",
                                   "motivo": "no he podido leer el vídeo "
@@ -1098,9 +1122,13 @@ def procesar(trabajo):
     borrador["ingredientes"] = deduplicar_ingredientes(
         borrador["ingredientes"])
     if DECISIONES_FUSION:
+        pegadas = [d for d in DECISIONES_FUSION
+                   if d.startswith("cantidad de")]
         fases.append({"fase": "fusion",
-                      "motivo": "fusión de ingredientes: "
-                                + "; ".join(DECISIONES_FUSION[:8])})
+                      "motivo": "ingredientes fusionados sin "
+                                "duplicados"
+                                + (": " + "; ".join(pegadas[:3])
+                                   if pegadas else "")})
         DECISIONES_FUSION.clear()
     borrador["pasos"] = sanear(borrador["pasos"], maximo=40)
     falta = que_falta(borrador, faltan)
@@ -1123,7 +1151,7 @@ def procesar(trabajo):
     log(trabajo.get("id", "?"), "tiempos",
         " ".join(f"{k}={tiempos[k]}s" for k in
                  ("descripcion", "descarga", "fotogramas", "ocr",
-                  "audio", "vision1", "vision2", "total")
+                  "audio", "vision1", "vision2", "vision3", "total")
                  if k in tiempos),
         "estado", "lista" if lista else "falta_algo")
     return {"estado": "lista" if lista else "falta_algo",
