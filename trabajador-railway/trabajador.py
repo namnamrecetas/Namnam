@@ -527,7 +527,8 @@ def portada_receta_info(mp4, carpeta, dur, portada_https=""):
     """
     if dur:
         for frac in (0.97, 0.92, 0.85):
-            for ancho, calidad in ((400, "7"), (320, "9")):
+            for ancho, calidad in ((400, "7"), (320, "9"),
+                                   (280, "10"), (240, "12")):
                 ruta = carpeta / f"portada{int(frac * 100)}-{ancho}.jpg"
                 try:
                     ffmpeg("-ss", f"{max(0.0, dur * frac):.2f}",
@@ -1589,14 +1590,24 @@ class Manejador(BaseHTTPRequestHandler):
                 "error": "url-no-valida",
                 "detalle": "Ese enlace no es un reel, publicación o "
                            "vídeo de Instagram que pueda leer."})
+        # v140: la app pasa el MP4 ya resuelto por importar-receta
+        # (como en /trabajos); el embed publico solo es reserva,
+        # porque puede venir sin video_url (probado 2026-12-26).
+        mp4_app = str(datos.get("mp4_url") or "").strip()[:2000]
         try:
-            fuente, mp4_url, portada_https = resolver_mp4(url, codigo)
+            if mp4_app and host_ok(mp4_app):
+                fuente, mp4_url, portada_https = "app", mp4_app, ""
+            else:
+                fuente, mp4_url, portada_https = resolver_mp4(
+                    url, codigo)
             if not mp4_url:
+                log(f"portada {codigo} sin-video fuente={fuente}")
                 return self._json(422, {
                     "error": "sin-video",
                     "detalle": "Instagram no ha dejado leer el "
                                "vídeo esta vez (sin MP4 en el "
-                               "embed público)."})
+                               "embed público y sin MP4 de la "
+                               "función de importación)."})
             with tempfile.TemporaryDirectory() as tmp:
                 carpeta = Path(tmp)
                 mp4 = carpeta / "video.mp4"
@@ -1607,13 +1618,17 @@ class Manejador(BaseHTTPRequestHandler):
                 mini, origen = portada_receta_info(
                     mp4, carpeta, duracion(mp4), portada_https)
             if not mini:
+                log(f"portada {codigo} sin-portada fuente={fuente}")
                 return self._json(422, {
                     "error": "sin-portada",
                     "detalle": "No he podido sacar una foto del "
                                "plato final de este vídeo."})
+            log(f"portada {codigo} ok origen={origen} "
+                f"fuente={fuente} len={len(mini)}")
             return self._json(200, {"ok": True, "miniatura": mini,
                                     "origen": origen})
         except Exception as e:
+            log(f"portada {codigo} fallo {sin_urls(e)[:160]}")
             return self._json(502, {
                 "error": "portada-fallo",
                 "detalle": "No he podido sacar la foto del plato "
