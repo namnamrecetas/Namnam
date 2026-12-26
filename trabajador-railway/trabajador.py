@@ -574,15 +574,15 @@ def caja_plato(mp4, carpeta, frac, dur):
             fila += score[y * W + x]
             integral[y+1][x+1] = integral[y][x+1] + fila
     mejor = None
-    for wf in ((1.0, .94, .88) if W >= H else (.92, .84, .76)):
-        cw, ch = int(W * wf), int(W * wf * 9 / 16)
+    for wf in (1.0,):  # v146 sin zoom: plato entero reconocible
+        cw, ch = int(W * wf), int(W * wf * 3 / 4)
         if ch > H or cw < 16 or ch < 9:
             continue
         for y in range(0, H - ch + 1, 2):
             for x in range(0, W - cw + 1, 2):
                 total = (integral[y+ch][x+cw] - integral[y][x+cw]
                          - integral[y+ch][x] + integral[y][x])
-                val = (total / (cw * ch) * (.92 + .08 * wf)
+                val = (total / (cw * ch)
                        - abs((y + ch/2) / H - .55) * .03)
                 if mejor is None or val > mejor[0]:
                     mejor = (val, x/W, y/H, cw/W, ch/H)
@@ -590,10 +590,119 @@ def caja_plato(mp4, carpeta, frac, dur):
         return None
     _, x, y, cw, ch = mejor
     return (f"crop=iw*{cw:.4f}:ih*{ch:.4f}:iw*{x:.4f}:ih*{y:.4f},"
+            "scale=360:270,pad=480:270:60:0:color=0xFFF8F0,scale=480:270")
+
+
+def filtro_caja_vision(caja, aspecto=16/9):
+    """v149: ventana 16:9 inscrita en la caja del plato (0-1000)
+    con margen 6%: la comida llena la tarjeta, sin entorno ni
+    estirar. Devuelve filtro crop+scale o None si caja invalida.
+    Necesita el aspecto del fotograma: se pasa como fracciones
+    sobre iw/ih usando el aspecto real via variables de ffmpeg
+    no es posible; el trabajador calcula con W/H del analisis."""
+    try:
+        x0,y0,x1,y1 = (float(caja["x_min"])/1000, float(caja["y_min"])/1000,
+                       float(caja["x_max"])/1000, float(caja["y_max"])/1000)
+    except Exception:
+        return None
+    if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
+        return None
+    if x1-x0 < .12 or y1-y0 < .12:
+        return None
+    return (x0,y0,x1,y1)
+
+
+def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una"):
+    """v149: pide a ver-pasos (tarea portada) la caja del plato
+    terminado en los fotogramas 97/92/85%. Devuelve (frac, filtro)
+    o None: sin sesion, error, 429 o caja invalida -> el llamador
+    cae a saliencia (caja_plato). Una sola llamada de vision."""
+    if not token or not dur:
+        return None
+    fracs=(0.99,0.98,0.96,0.92,0.88,0.86,0.82,0.75); fotogramas=[]
+    for i,frac in enumerate(fracs):
+        ruta=carpeta/f"portada-vision{i}.jpg"
+        try:
+            ffmpeg("-ss",f"{max(0.0,dur*frac):.2f}","-i",str(mp4),
+                   "-frames:v","1","-vf","scale=640:-2","-q:v","4",str(ruta))
+            fotogramas.append({"imagen":base64.b64encode(
+                ruta.read_bytes()).decode(),
+                "segundo":round(dur*frac)})
+        except Exception:
+            return None
+    cuerpo=json.dumps({"shortcode":"","modo":modo,
+        "fotogramas":fotogramas,
+        "contexto":{"tarea":"portada"}}).encode()
+    estado,datos=peticion(VER_PASOS_URL,metodo="POST",
+        cabeceras={"Authorization":"Bearer "+token,"apikey":apikey or "",
+                   "x-namnam-modo":modo,
+                   "Content-Type":"application/json"},
+        cuerpo=cuerpo,timeout=90)
+    resp=ultimo_json_ndjson(datos) or {}
+    if estado!=200 or not resp.get("ok"):
+        return None
+    caja=filtro_caja_vision(resp.get("caja") or {})
+    if not caja:
+        return None
+    indice=resp.get("fotograma")
+    indice=indice if isinstance(indice,int) and 0<=indice<len(fracs) else 0
+    # Aspecto real del fotograma elegido (PPM 180px de caja_plato
+    # no sirve aqui: se lee el JPEG con ffmpeg probe simple).
+    ruta=carpeta/f"portada-vision{indice}.jpg"
+    datos_jpg=ruta.read_bytes()
+    W=H=None
+    i=2
+    while i+9<len(datos_jpg):
+        if datos_jpg[i]!=0xFF:
+            break
+        marca=datos_jpg[i+1]
+        largo=int.from_bytes(datos_jpg[i+2:i+4],"big")
+        if marca in (0xC0,0xC1,0xC2):
+            H=int.from_bytes(datos_jpg[i+5:i+7],"big")
+            W=int.from_bytes(datos_jpg[i+7:i+9],"big")
+            break
+        i+=2+largo
+    if not W or not H:
+        return None
+    x0,y0,x1,y1=caja
+    # v150 (Yani 23:41): la banda horizontal D solo si el plato
+    # cabe en ella. Si el plato completo es alto/vertical y la
+    # banda lo cortaria (huevos rotos: bandeja vertical), NO se
+    # fuerza landscape: portada vertical con el plato entero,
+    # recortada a su caja con margen; la tarjeta (mismo tamano)
+    # la pinta con contain, sin recortar nada.
+    caja_w,caja_h=(x1-x0)*W,(y1-y0)*H
+    banda_h=W*9/16
+    vertical=(caja_h>caja_w*1.08 and caja_h>banda_h*1.2) or \
+        ((resp.get("caja") or {}).get("vertical") is True
+         and caja_h>caja_w)
+    if vertical:
+        mx,my=(x1-x0)*.04,(y1-y0)*.04
+        vx0,vy0=max(0,x0-mx),max(0,y0-my)
+        vx1,vy1=min(1,x1+mx),min(1,y1+my)
+        aspecto=((vx1-vx0)*W)/max(1.0,(vy1-vy0)*H)
+        salida_h=480
+        salida_w=max(120,min(480,int(round(salida_h*aspecto/2)*2)))
+        filtro=(f"crop=iw*{vx1-vx0:.4f}:ih*{vy1-vy0:.4f}:"
+                f"iw*{vx0:.4f}:ih*{vy0:.4f},"
+                f"scale={salida_w}:{salida_h}")
+        return fracs[indice],filtro,(salida_w,salida_h)
+    # Regla D: banda 16:9 a TODO el ancho, sin zoom de caja; la
+    # vision solo elige foco_y (componentes principales).
+    cw=W; ch=cw*9/16
+    if ch>H:
+        ch=H; cw=ch*16/9
+    foco=float((resp.get("caja") or {}).get("foco_y") or
+               (y0+y1)*500)/1000
+    cx,cy=W/2,foco*H
+    x=min(max(0,cx-cw/2),W-cw)/W; y=min(max(0,cy-ch/2),H-ch)/H
+    filtro=(f"crop=iw*{cw/W:.4f}:ih*{ch/H:.4f}:iw*{x:.4f}:ih*{y:.4f},"
             "scale=480:270")
+    return fracs[indice],filtro,(480,270)
 
 
-def portada_receta_info(mp4, carpeta, dur, portada_https=""):
+def portada_receta_info(mp4, carpeta, dur, portada_https="",
+                        token="", apikey="", modo="una"):
     """v139: portada = foto del plato final, no la del video.
     Yani 22:54: la og:image trae el boton de play incrustado y la
     cara del creador; en la tarjeta parece un video que no existe.
@@ -604,15 +713,27 @@ def portada_receta_info(mp4, carpeta, dur, portada_https=""):
     queda si ningun fotograma final vale. Devuelve (valor, origen).
     """
     if dur:
-        for frac in (0.97, 0.92, 0.85):
-            filtro = caja_plato(mp4, carpeta, frac, dur) \
+        # v150: caja del plato por vision primero; saliencia
+        # (caja_plato v146) solo de reserva si vision no da caja.
+        vision = caja_vision_portada(mp4, carpeta, dur, token,
+                                     apikey, modo)
+        intentos = [(vision[0], vision[1],
+                      "fotograma-vertical" if vision[2][1] > vision[2][0]
+                      else "fotograma-vision", vision[2])] \
+            if vision else []
+        intentos += [(frac, None, "fotograma-final", (480, 270))
+                     for frac in (0.99, 0.98, 0.96, 0.92, 0.88, 0.86, 0.82, 0.75)]
+        for frac, filtro_vision, origen, salida in intentos:
+            filtro = filtro_vision or caja_plato(mp4, carpeta, frac, dur) \
                 or "scale=480:270"
-            for ancho, calidad in ((480, "8"), (420, "9"),
-                                   (360, "10"), (300, "12"),
-                                   (240, "14")):
+            for escala, calidad in ((1.0, "8"), (0.875, "9"),
+                                    (0.75, "10"), (0.625, "12"),
+                                    (0.5, "14")):
+                ancho = max(60, int(round(salida[0] * escala / 2) * 2))
+                alto = max(60, int(round(salida[1] * escala / 2) * 2))
                 ruta = carpeta / f"portada{int(frac * 100)}-{ancho}.jpg"
-                vf = filtro.replace("scale=480:270",
-                                    f"scale={ancho}:{ancho*9//16}")
+                vf = filtro.replace(f"scale={salida[0]}:{salida[1]}",
+                                    f"scale={ancho}:{alto}")
                 try:
                     ffmpeg("-ss", f"{max(0.0, dur * frac):.2f}",
                            "-i", str(mp4), "-frames:v", "1",
@@ -631,15 +752,17 @@ def portada_receta_info(mp4, carpeta, dur, portada_https=""):
                     break
                 return ("data:image/jpeg;base64,"
                         + base64.b64encode(datos).decode(),
-                        "fotograma-final")
+                        origen)
     if portada_https and host_ok(portada_https) \
             and len(portada_https) <= 500:
         return portada_https, "og-image"
     return "", ""
 
 
-def portada_receta(mp4, carpeta, dur, portada_https=""):
-    return portada_receta_info(mp4, carpeta, dur, portada_https)[0]
+def portada_receta(mp4, carpeta, dur, portada_https="",
+                   token="", apikey="", modo="una"):
+    return portada_receta_info(mp4, carpeta, dur, portada_https,
+                               token, apikey, modo)[0]
 
 def fotogramas_finales(mp4, carpeta, dur, prefijo="t"):
     """v126: el gesto de echar por encima (queso rallado, chorro)
@@ -1138,8 +1261,11 @@ def procesar(trabajo):
                     dur = duracion(mp4)
                     # v137: portada plato final (og:image o tramo
                     # final), nunca fotograma al 60%.
-                    _portada = portada_receta(mp4, carpeta, dur,
-                                              portada_https)
+                    _portada = portada_receta(
+                        mp4, carpeta, dur, portada_https,
+                        trabajo.get("_token",""),
+                        trabajo.get("_apikey",""),
+                        trabajo.get("modo","una"))
                     if _portada:
                         borrador["miniatura"] = _portada
                     resultados = {}
@@ -1697,7 +1823,9 @@ class Manejador(BaseHTTPRequestHandler):
                 else:
                     descargar(mp4_url, mp4)
                 mini, origen = portada_receta_info(
-                    mp4, carpeta, duracion(mp4), portada_https)
+                    mp4, carpeta, duracion(mp4), portada_https,
+                    cuenta.get("token",""), cuenta.get("apikey",""),
+                    "una")
             if not mini:
                 log(f"portada {codigo} sin-portada fuente={fuente}")
                 return self._json(422, {
