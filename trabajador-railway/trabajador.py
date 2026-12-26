@@ -190,7 +190,9 @@ def titulo_descriptivo(ingredientes, pasos):
         ("atún", "atun"), ("chorizo", "chorizo"), ("bacon", "bacon"),
         ("espinacas", "espinacas"), ("champiñones", "champinones"))
         if clave in ing]
-    if "pan de molde" in todo and re.search(r"plieg|dobla|pan de molde", todo):
+    if "teque" in todo:
+        forma = "Tequeños"
+    elif "pan de molde" in todo and re.search(r"plieg|dobla|pan de molde", todo):
         forma = "Sándwiches de pan de molde"
     elif re.search(r"enroll|rollito", todo):
         forma = "Rollitos"
