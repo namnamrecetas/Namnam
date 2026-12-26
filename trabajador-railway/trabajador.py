@@ -73,7 +73,8 @@ CADUCA_TERMINADO = 30 * 60  # s; después, 404 trabajo-perdido
 trabajos = {}
 cerrojo = threading.RLock()  # vista_publica->posicion re-entra
 cola = []  # FIFO: la posición que se devuelve es la real
-semaforo = threading.Semaphore(1)  # Railway free 0.5GB: 1 vídeo cada vez
+semaforo = threading.Semaphore(2)  # v155: 2 recetas en paralelo (red/vision); OCR con cerrojo propio
+cerrojo_ocr = threading.Semaphore(1)
 
 ING = ("aceite sal pimienta queso pollo carne patata papa cebolla ajo "
        "huevo harina leche mantequilla tomate salsa agua azúcar azucar "
@@ -196,7 +197,17 @@ _CONFLICTOS = [({"rallado", "rallada"}, {"lonchas", "feta", "fetas",
                                         "rebanada", "rebanadas"}),
                ({"cocido", "cocida"}, {"serrano", "iberico"}),
                ({"crema"}, {"rallado", "rallada", "lonchas"})]
-DECISIONES_FUSION = []
+_local_fusion = threading.local()
+class _Decisiones:
+    @property
+    def _l(self):
+        if not hasattr(_local_fusion,"l"): _local_fusion.l=[]
+        return _local_fusion.l
+    def append(self,x): self._l.append(x)
+    def clear(self): self._l.clear()
+    def __bool__(self): return bool(self._l)
+    def __iter__(self): return iter(list(self._l))
+DECISIONES_FUSION = _Decisiones()  # v155 hilo-local (paralelo)
 
 
 def nucleo(ingrediente):
@@ -1232,6 +1243,7 @@ def procesar(trabajo):
                 try:
                     fuente, mp4_url, portada_https = resolver_mp4(
                         trabajo["url"], codigo)
+                    hilo_p.join(timeout=30)
                 except Exception as e:
                     fases.append({"fase": "video",
                                   "motivo": "Instagram no dejó resolver "
@@ -1261,13 +1273,20 @@ def procesar(trabajo):
                     dur = duracion(mp4)
                     # v137: portada plato final (og:image o tramo
                     # final), nunca fotograma al 60%.
-                    _portada = portada_receta(
-                        mp4, carpeta, dur, portada_https,
-                        trabajo.get("_token",""),
-                        trabajo.get("_apikey",""),
-                        trabajo.get("modo","una"))
-                    if _portada:
-                        borrador["miniatura"] = _portada
+                    # v155: portada (vision, ~20 s) en hilo de red,
+                    # no bloquea audio/fotogramas/vision de receta.
+                    def hilo_portada():
+                        tp=time.time()
+                        try:
+                            _p = portada_receta(mp4, carpeta, dur,
+                                portada_https, trabajo.get("_token",""),
+                                trabajo.get("_apikey",""),
+                                trabajo.get("modo","una"))
+                            if _p: borrador["miniatura"] = _p
+                        except Exception: pass
+                        tiempos["portada"]=round(time.time()-tp,3)
+                    hilo_p=threading.Thread(target=hilo_portada,daemon=True)
+                    hilo_p.start()
                     resultados = {}
                     foto_inicial, faltan_inicial = foto(), list(faltan)
                     # Audio (red) arranca ya; visión1 (red) en cuanto
@@ -1348,7 +1367,8 @@ def procesar(trabajo):
                                 target=hilo_vision, daemon=True)
                             hilo_v.start()
                         t = time.time()
-                        lineas, via_ocr = ocr(frames)
+                        with cerrojo_ocr:
+                            lineas, via_ocr = ocr(frames)
                         tiempos["ocr"] = round(time.time() - t, 3)
                         fuentes.append(
                             f"ocr:{via_ocr}({len(lineas)} líneas)")
@@ -1409,7 +1429,7 @@ def procesar(trabajo):
                     # error/429 de visión1 ni solo por el título.
                     falta_ahora = que_falta(borrador, faltan)
                     concreto = [f for f in falta_ahora if f != "titulo"]
-                    if concreto and vision_ok:
+                    if concreto and vision_ok and not all(f.startswith("cantidades de") for f in concreto):  # v155 solo cantidades -> dirigida directa
                         t = time.time()
                         medios = fotogramas(mp4, carpeta, dur, maximo=12,
                                             desplazamiento=0.5,
@@ -1473,6 +1493,7 @@ def procesar(trabajo):
                                 cantidades_contadas |= contadas
                                 if contadas:
                                     faltan = []
+                    hilo_p.join(timeout=30)
                 except Exception as e:
                     fases.append({"fase": "video",
                                   "motivo": "no he podido leer el vídeo "
@@ -1731,6 +1752,15 @@ class Manejador(BaseHTTPRequestHandler):
                        if j["estado"] in ("en_cola", "leyendo")]
             mios = [j for j in activos
                     if j["_owner"] == cuenta["email"]]
+            # v155: mismo enlace ya activo del mismo usuario =
+            # mismo trabajo (logs 2026-12-27: tequenos/cena
+            # encolados dos veces, posiciones 1-3, >1 min).
+            for j in mios:
+                if j.get("url") == url:
+                    log(j["id"], "duplicado_devuelto")
+                    return self._json(202, {"id": j["id"],
+                        "estado": j["estado"],
+                        "posicion": posicion(j["id"])})
             tope = TOPE_ACTIVOS_PREMIUM if cuenta["es_premium"] \
                 else TOPE_ACTIVOS_GRATIS
             if len(mios) >= tope:
@@ -1849,7 +1879,7 @@ class Manejador(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     puerto = int(os.environ.get("PORT", os.environ.get("PUERTO", "8791")))
-    threading.Thread(target=bucle, daemon=True).start()
+    for _ in range(2): threading.Thread(target=bucle, daemon=True).start()  # v155 paralelo
     log(f"escuchando en :{puerto}")
     servidor = ThreadingHTTPServer(("0.0.0.0", puerto), Manejador)
     servidor.daemon_threads = True
