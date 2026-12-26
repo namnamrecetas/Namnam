@@ -112,8 +112,9 @@ CANTIDAD_PALABRA = re.compile(
     r"\b(un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|"
     r"diez|once|doce|media|medio|cuarto|chorrito|chorro|pizca|"
     r"punado|puñado|nuez|vaso|taza|cucharada|cucharadita|bloques?|"
-    r"pegote|montoncito|poquito|poco|recipiente|lonchas?|"
-    r"rebanadas?|dientes?|filetes?|rodajas?|hasta casi cubrir|"
+    r"pegote|montoncito|poquito|poco|recipiente|lonchas?|fetas?|"
+    r"taquitos?|dados?|tiras?|rebanadas?|dientes?|filetes?|"
+    r"rodajas?|hasta casi cubrir|"
     r"hasta cubrir|en spray|aprox)", re.I)
 
 
@@ -180,42 +181,94 @@ _SIN_NUCLEO = set(
     "ocho nueve diez once doce media medio cuarto al gusto gramos "
     "gramo kilos kilo litros litro ml gr kg cucharada cucharaditas "
     "cucharadita taza vaso punado pizca chorrito chorro loncha "
-    "lonchas rebanada rebanadas bloque bloques diente dientes "
-    "filete filetes rodaja rodajas aprox poco poquito".split())
+    "lonchas feta fetas taquito taquitos dado dados tira tiras "
+    "rebanada rebanadas bloque bloques diente dientes "
+    "filete filetes rodaja rodajas aprox poco poquito generoso "
+    "generosa colmado colmada corto corta sopera sopero visible "
+    "racion porcion unidad por con para contado contada pastelito pulguita "
+    "tequeno baston".split())
+# v116: el mismo ingrediente con otro nombre es el mismo:
+# «aove» (descripcion) = «aceite de oliva» / «aceite» (vision).
+_SINONIMOS = {"aove": "aceite", "papas": "patatas",
+              "mozarella": "mozzarella"}
+# Modificadores que chocan: no fusionar formas distintas.
+_CONFLICTOS = [({"rallado", "rallada"}, {"lonchas", "feta", "fetas",
+                                        "rebanada", "rebanadas"}),
+               ({"cocido", "cocida"}, {"serrano", "iberico"}),
+               ({"crema"}, {"rallado", "rallada", "lonchas"})]
+DECISIONES_FUSION = []
 
 
 def nucleo(ingrediente):
-    """Palabras del nombre sin cantidades ni artículos: «200 g de
-    queso rallado» -> {queso, rallado}; «queso» -> {queso}."""
-    return {p for p in normalizar(ingrediente).split()
+    """Palabras del nombre sin cantidades ni artículos, canonicas:
+    «200 g de queso rallado» -> {queso, rallado}; «aove» -> {aceite};
+    «aceite de» -> {aceite}; «queso rallado al gusto» -> idem."""
+    return {_SINONIMOS.get(p, p)
+            for p in normalizar(ingrediente).split()
             if p not in _SIN_NUCLEO and len(p) > 2}
 
 
+def _mismo_ingrediente(na, nb, linea_a="", linea_b=""):
+    if not na or not nb or not (na <= nb or nb <= na):
+        return False
+    ta = set(normalizar(linea_a).split())
+    tb = set(normalizar(linea_b).split())
+    for x, y in _CONFLICTOS:
+        if (ta & x and tb & y) or (ta & y and tb & x):
+            return False
+    return True
+
+
 def fusionar_ingredientes(destino, nuevos):
-    """Como fusionar, pero sin duplicar el mismo ingrediente con y
-    sin cantidad (audio dice «queso», OCR «200 g de queso»: queda
-    el de cantidad; si llega después, sustituye al pelado)."""
+    """Sin duplicar el mismo ingrediente con nombre variante
+    (v116: «aove»=«aceite», «Queso rallado»=«queso rallado al
+    gusto», «aceite de»=«aceite»). La cantidad contada de vision
+    se pega al ingrediente de la descripcion; si ninguno trae
+    cantidad queda uno solo (nunca el duplicado que luego la
+    puerta rechazaba). Cada decision se registra."""
     for x in sanear(nuevos):
         if not ingrediente_sustancioso(x):
             continue
-        nx, cubierto, puesto = nucleo(x), False, False
+        nx, hecho = nucleo(x), False
         for i, d in enumerate(destino):
-            nd = nucleo(d)
-            if not nx or not (nx <= nd or nd <= nx):
+            if not _mismo_ingrediente(nx, nucleo(d), x, d):
                 continue
-            if tiene_cantidad(d) and not tiene_cantidad(x):
-                cubierto = True
-                break
             if tiene_cantidad(x) and not tiene_cantidad(d):
+                DECISIONES_FUSION.append(
+                    f"cantidad de «{x}» pegada a «{d}»")
                 destino[i] = x
-                puesto = True
-                break
-            if x.lower() == d.lower():
-                cubierto = True
-                break
-        if not cubierto and not puesto \
-                and x.lower() not in {d.lower() for d in destino}:
+            elif tiene_cantidad(d) and not tiene_cantidad(x):
+                DECISIONES_FUSION.append(
+                    f"«{x}» ya consta con cantidad en «{d}»")
+            elif "al gusto" in x.lower() and \
+                    "al gusto" not in d.lower():
+                DECISIONES_FUSION.append(
+                    f"«{x}» es el mismo que «{d}», sin duplicar")
+            elif "al gusto" in d.lower() and \
+                    "al gusto" not in x.lower() and \
+                    not tiene_cantidad(d):
+                DECISIONES_FUSION.append(
+                    f"«{d}» sustituido por «{x}», sin duplicar")
+                destino[i] = x
+            else:
+                DECISIONES_FUSION.append(
+                    f"«{x}» duplicado de «{d}», sin duplicar")
+            hecho = True
+            break
+        if not hecho and x.lower() not in {d.lower()
+                                           for d in destino}:
             destino.append(x)
+
+
+def deduplicar_ingredientes(lista):
+    """Pase final antes de la puerta: la lista que ya traia
+    duplicados de descripcion/OCR/audio/vision queda en uno por
+    ingrediente, prefiriendo el que trae cantidad."""
+    salida = []
+    for x in lista:
+        if ingrediente_sustancioso(x):
+            fusionar_ingredientes(salida, [x])
+    return salida
 
 
 # ---------------------------------------------------------------- HTTP saliente
@@ -531,7 +584,8 @@ def tiene_cantidad(linea):
     if CANTIDAD_PALABRA.search(t):
         return True
     if re.search(r"\bpor (bastón|baston|tequeño|tequeno|unidad|"
-                 r"pulguita|pastelito)\b", t):
+                 r"pulguita|pastelito|ración|racion|porción|porcion|"
+                 r"persona|huevo)\b", t):
         return True
     return "al gusto" in t and es_condimento(t)
 
@@ -547,7 +601,8 @@ def principales_sin_cantidad(borrador):
         # Cubierto si el mismo ingrediente ya consta con cantidad
         # («queso» dicho + «200 g de queso» leído no es falta).
         if n and any(j != idx and tiene_cantidad(otro)
-                     and n <= nucleo(otro)
+                     and _mismo_ingrediente(n, nucleo(otro),
+                                            linea, otro)
                      for j, otro in enumerate(ing)):
             continue
         salida.append(linea)
@@ -576,10 +631,14 @@ def que_falta(borrador, faltan_cantidades):
     nombres = list(principales_sin_cantidad(borrador))
     for nombre in (faltan_cantidades or []):
         n = nucleo(nombre)
-        if n and any(tiene_cantidad(i) and n <= nucleo(i) for i in ing):
+        if n and any(tiene_cantidad(i)
+                     and _mismo_ingrediente(n, nucleo(i), nombre, i)
+                     for i in ing):
             continue
-        if nombre.lower() not in {x.lower() for x in nombres}:
-            nombres.append(nombre)
+        if any(_mismo_ingrediente(n, nucleo(x), nombre, x)
+               for x in nombres):
+            continue
+        nombres.append(nombre)
     if nombres:
         falta.append("cantidades de " + ", ".join(nombres[:4]))
     return falta
@@ -592,7 +651,8 @@ def actualizar_cantidades(faltan, ingredientes):
         clave = nombre.lower()
         n = nucleo(nombre)
         if any(tiene_cantidad(i)
-               and (clave in i.lower() or (n and n <= nucleo(i)))
+               and (clave in i.lower()
+                    or _mismo_ingrediente(n, nucleo(i), nombre, i))
                for i in ingredientes):
             continue
         quedan.append(nombre)
@@ -1033,9 +1093,15 @@ def procesar(trabajo):
                                   "motivo": "no he podido leer el vídeo "
                                             "en servidor: "
                                             + sin_urls(e)})
-    # Saneado final: basura fuera venga de donde venga.
-    borrador["ingredientes"] = [i for i in borrador["ingredientes"]
-                                if ingrediente_sustancioso(i)]
+    # Saneado final: basura fuera y un solo ejemplar por
+    # ingrediente (v116), venga de donde venga.
+    borrador["ingredientes"] = deduplicar_ingredientes(
+        borrador["ingredientes"])
+    if DECISIONES_FUSION:
+        fases.append({"fase": "fusion",
+                      "motivo": "fusión de ingredientes: "
+                                + "; ".join(DECISIONES_FUSION[:8])})
+        DECISIONES_FUSION.clear()
     borrador["pasos"] = sanear(borrador["pasos"], maximo=40)
     falta = que_falta(borrador, faltan)
     lista = not falta
