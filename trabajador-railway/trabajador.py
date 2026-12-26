@@ -742,6 +742,13 @@ def mirar(trabajo, frames, codigo, borrador, ocr_lineas, faltan,
     motivo = (f"fotogramas mirados (pasada {pasada}): {len(pasos)} "
               f"pasos vistos, {len(ing)} ingredientes vistos"
               + (", cantidades contadas de lo visible" if contadas else ""))
+    diag = resp.get("diagnostico") or {}
+    if diag and not pasos and not ing:
+        motivo += (f" [diag modelo={diag.get('modelo')} "
+                   f"finish={diag.get('finish_reason')} "
+                   f"content={diag.get('content_len')} "
+                   f"reasoning={diag.get('reasoning_len')} "
+                   f"fotogramas={diag.get('fotogramas')}]")
     titulo = str(resp.get("titulo") or "").strip()
     return {"fase": nombre, "motivo": motivo}, True, contadas, \
         f"{nombre}:ver-pasos", ing, pasos, titulo
