@@ -161,6 +161,53 @@ def normalizar(texto):
     return re.sub(r"\s+", " ", re.sub(r"[^a-zñ ]", " ", t)).strip()
 
 
+def es_titulo_generico(titulo):
+    """v156: gancho social («IDEA DE CENA RAPIDA Y SALUDABLE EN
+    10 MINUTOS», DasE5lYM-2r) no nombra el plato: descripcion,
+    hashtags, OCR y audio tampoco lo nombran en ese reel."""
+    t = normalizar(titulo)
+    if not t:
+        return False
+    if re.match(r"(idea|receta|plato|cena|comida|desayuno|merienda|almuerzo)\b", t) and not re.search(
+            r"\b(de|con) (pollo|queso|jamon|huevo|huevos|patata|patatas|pasta|arroz|atun|salmon|ternera|cerdo|chocolate|limon|manzana|verduras?)\b", t):
+        return True
+    if re.search(r"\ben \d+ minutos?\b", str(titulo or "").lower()) and re.search(
+            r"\b(cena|comida|desayuno|merienda|receta|idea)\b", t):
+        return True
+    return bool(re.match(
+        r"(cena|comida|desayuno|merienda|receta) (rapida|facil|saludable|sana|nutritiva|express|viral)\b", t))
+
+
+def titulo_descriptivo(ingredientes, pasos):
+    """Titulo de lo visto hacer: forma + relleno principal +
+    aparato si consta. Describe, no inventa nombre propio.
+    Cena DasE5lYM-2r -> «Sándwiches de pan de molde con jamón
+    y queso en freidora de aire»."""
+    ing = normalizar(" ".join(ingredientes or []))
+    todo = normalizar(" ".join(list(ingredientes or []) + list(pasos or [])))
+    rellenos = [r for r, clave in (
+        ("jamón", "jamon"), ("queso", "queso"), ("pollo", "pollo"),
+        ("atún", "atun"), ("chorizo", "chorizo"), ("bacon", "bacon"),
+        ("espinacas", "espinacas"), ("champiñones", "champinones"))
+        if clave in ing]
+    if "pan de molde" in todo and re.search(r"plieg|dobla|pan de molde", todo):
+        forma = "Sándwiches de pan de molde"
+    elif re.search(r"enroll|rollito", todo):
+        forma = "Rollitos"
+    elif re.search(r"tapas? de empanada|empanadilla", todo):
+        forma = "Empanadillas"
+    elif "tortilla" in todo:
+        forma = "Tortilla"
+    else:
+        return ""
+    titulo = forma
+    if rellenos:
+        titulo += " con " + " y ".join(rellenos[:2])
+    if re.search(r"freidora de aire|air ?fryer", todo):
+        titulo += " en freidora de aire"
+    return titulo
+
+
 def sanear(lista, maximo=60):
     salida, vistos = [], set()
     for x in (lista or [])[:maximo]:
@@ -926,7 +973,7 @@ def que_falta(borrador, faltan_cantidades):
     palabras = sum(len(p.split()) for p in pasos)
     falta = []
     titulo = str(borrador.get("titulo") or "").strip()
-    if not titulo or es_basura(titulo):
+    if not titulo or es_basura(titulo) or es_titulo_generico(titulo):
         falta.append("titulo")
     if not (len(ing) >= 3
             or (len(ing) >= 2 and any(tiene_cantidad(i) for i in ing))):
@@ -1218,7 +1265,7 @@ def procesar(trabajo):
         nonlocal faltan
         fusionar_ingredientes(borrador["ingredientes"], ing)
         fusionar(borrador["pasos"], pasos)
-        if titulo and (not borrador["titulo"] or borrador["titulo"].lower().startswith("receta de @")) and not es_basura(titulo):
+        if titulo and (not borrador["titulo"] or borrador["titulo"].lower().startswith("receta de @") or es_titulo_generico(borrador["titulo"])) and not es_basura(titulo) and not es_titulo_generico(titulo):
             borrador["titulo"] = titulo[:200]
         faltan = actualizar_cantidades(faltan, borrador["ingredientes"])
 
@@ -1513,6 +1560,17 @@ def procesar(trabajo):
                                    if pegadas else "")})
         DECISIONES_FUSION.clear()
     borrador["pasos"] = sanear(borrador["pasos"], maximo=40)
+    # v156: gancho generico o sin titulo -> descriptivo de lo visto.
+    if (not borrador["titulo"] or borrador["titulo"].lower().startswith("receta de @")
+            or es_titulo_generico(borrador["titulo"])):
+        descriptivo = titulo_descriptivo(
+            borrador["ingredientes"], borrador["pasos"])
+        if descriptivo:
+            borrador["titulo"] = descriptivo
+            fases.append({"fase": "titulo",
+                          "motivo": "la publicación no nombra el plato; "
+                                    "título descriptivo de lo visto: "
+                                    + descriptivo})
     falta = que_falta(borrador, faltan)
     lista = not falta
     motivo = ""
