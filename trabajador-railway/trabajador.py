@@ -516,37 +516,48 @@ RE_PORTADA_MALA = re.compile(
     r"mercadona|lidl|aldi|carrefour|dia\b)", re.I)
 
 
-def portada_receta(mp4, carpeta, dur, portada_https=""):
-    """v137: portada = plato final. Manda la original de Instagram
-    (https og:image); sin ella, fotograma del tramo final
-    (97/92/85/78%) rechazando por OCR precio/supermercado. Nunca el
-    60%: ahi el plato esta a medias («fotos sin sentido», Yani)."""
+def portada_receta_info(mp4, carpeta, dur, portada_https=""):
+    """v139: portada = foto del plato final, no la del video.
+    Yani 22:54: la og:image trae el boton de play incrustado y la
+    cara del creador; en la tarjeta parece un video que no existe.
+    Manda el fotograma del tramo final (97/92/85%) recortado a la
+    franja central de comida (fuera cara/texto de arriba y abajo),
+    rechazando por OCR precio/supermercado. La og:image https solo
+    queda si ningun fotograma final vale. Devuelve (valor, origen).
+    """
+    if dur:
+        for frac in (0.97, 0.92, 0.85):
+            for ancho, calidad in ((400, "7"), (320, "9")):
+                ruta = carpeta / f"portada{int(frac * 100)}-{ancho}.jpg"
+                try:
+                    ffmpeg("-ss", f"{max(0.0, dur * frac):.2f}",
+                           "-i", str(mp4), "-frames:v", "1",
+                           "-vf", "crop=iw:floor(ih*0.60/2)*2:0:"
+                                  "floor(ih*0.22/2)*2,"
+                                  f"scale={ancho}:-2",
+                           "-q:v", calidad, str(ruta))
+                    datos = ruta.read_bytes()
+                except Exception:
+                    continue
+                if not (0 < len(datos) <= 21000):
+                    continue
+                try:
+                    lineas, _ = ocr([(ruta, round(dur * frac))])
+                except Exception:
+                    lineas = []
+                if any(RE_PORTADA_MALA.search(l) for l in lineas):
+                    break
+                return ("data:image/jpeg;base64,"
+                        + base64.b64encode(datos).decode(),
+                        "fotograma-final")
     if portada_https and host_ok(portada_https) \
             and len(portada_https) <= 500:
-        return portada_https
-    if not dur:
-        return ""
-    for frac in (0.97, 0.92, 0.85, 0.78):
-        ruta = carpeta / f"portada{int(frac * 100)}.jpg"
-        try:
-            ffmpeg("-ss", f"{max(0.0, dur * frac):.2f}", "-i", str(mp4),
-                   "-frames:v", "1", "-vf", "scale=320:-2",
-                   "-q:v", "7", str(ruta))
-            datos = ruta.read_bytes()
-        except Exception:
-            continue
-        if not (0 < len(datos) <= 28000):
-            continue
-        try:
-            lineas, _ = ocr([(ruta, round(dur * frac))])
-        except Exception:
-            lineas = []
-        if any(RE_PORTADA_MALA.search(l) for l in lineas):
-            continue
-        return ("data:image/jpeg;base64,"
-                + base64.b64encode(datos).decode())
-    return ""
+        return portada_https, "og-image"
+    return "", ""
 
+
+def portada_receta(mp4, carpeta, dur, portada_https=""):
+    return portada_receta_info(mp4, carpeta, dur, portada_https)[0]
 
 def fotogramas_finales(mp4, carpeta, dur, prefijo="t"):
     """v126: el gesto de echar por encima (queso rallado, chorro)
@@ -1473,6 +1484,8 @@ class Manejador(BaseHTTPRequestHandler):
         return self._json(200, vista)
 
     def do_POST(self):
+        if urlparse(self.path).path == "/portada":
+            return self._portada()
         if urlparse(self.path).path != "/trabajos":
             return self._json(404, {"error": "ruta-no-encontrada",
                                     "detalle": "Ruta no encontrada."})
@@ -1548,6 +1561,63 @@ class Manejador(BaseHTTPRequestHandler):
         log(tid, "en_cola", "posicion", pos, "modo", modo)
         return self._json(202, {"id": tid, "estado": "en_cola",
                                 "posicion": pos})
+
+    def _portada(self):
+        """v139: solo la portada plato-final de un reel (backfill
+        de recetas ya guardadas con og:image+play). Sesion valida,
+        modo una; no crea trabajo ni toca la cola."""
+        largo = int(self.headers.get("Content-Length", 0) or 0)
+        if largo > MAX_CUERPO:
+            return self._json(413, {"error": "cuerpo-grande",
+                                    "detalle": "La petición es "
+                                               "demasiado grande."})
+        try:
+            datos = json.loads(self.rfile.read(largo) or b"{}")
+            if not isinstance(datos, dict):
+                raise ValueError
+        except ValueError:
+            return self._json(400, {"error": "json",
+                                    "detalle": "El cuerpo no es JSON "
+                                               "válido."})
+        cuenta, error = autenticar(self.headers, "una")
+        if error:
+            return self._error(error)
+        url = str(datos.get("url") or "").strip()[:500]
+        codigo = shortcode(url)
+        if not codigo:
+            return self._json(400, {
+                "error": "url-no-valida",
+                "detalle": "Ese enlace no es un reel, publicación o "
+                           "vídeo de Instagram que pueda leer."})
+        try:
+            fuente, mp4_url, portada_https = resolver_mp4(url, codigo)
+            if not mp4_url:
+                return self._json(422, {
+                    "error": "sin-video",
+                    "detalle": "Instagram no ha dejado leer el "
+                               "vídeo esta vez (sin MP4 en el "
+                               "embed público)."})
+            with tempfile.TemporaryDirectory() as tmp:
+                carpeta = Path(tmp)
+                mp4 = carpeta / "video.mp4"
+                if fuente == "fixture-local":
+                    mp4 = Path(mp4_url)
+                else:
+                    descargar(mp4_url, mp4)
+                mini, origen = portada_receta_info(
+                    mp4, carpeta, duracion(mp4), portada_https)
+            if not mini:
+                return self._json(422, {
+                    "error": "sin-portada",
+                    "detalle": "No he podido sacar una foto del "
+                               "plato final de este vídeo."})
+            return self._json(200, {"ok": True, "miniatura": mini,
+                                    "origen": origen})
+        except Exception as e:
+            return self._json(502, {
+                "error": "portada-fallo",
+                "detalle": "No he podido sacar la foto del plato "
+                           "final: " + sin_urls(e)})
 
     def log_message(self, *a):
         pass
