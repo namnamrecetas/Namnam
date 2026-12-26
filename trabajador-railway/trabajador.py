@@ -822,7 +822,7 @@ def portada_receta(mp4, carpeta, dur, portada_https="",
     return portada_receta_info(mp4, carpeta, dur, portada_https,
                                token, apikey, modo)[0]
 
-def fotogramas_finales(mp4, carpeta, dur, prefijo="t"):
+def fotogramas_finales(mp4, carpeta, dur, prefijo="t", desplazamiento=0.0):
     """v126: el gesto de echar por encima (queso rallado, chorro)
     ocurre en el ultimo tramo, antes del horno/final. Fotogramas
     deterministas en fracciones fijas del montaje completo + cierre (el queso va dentro antes de cerrar, t~13-17s de 56 en DfPsxayR0GX),
@@ -831,6 +831,7 @@ def fotogramas_finales(mp4, carpeta, dur, prefijo="t"):
         return fotogramas(mp4, carpeta, dur, maximo=12, prefijo=prefijo)
     salida=[]
     for i,frac in enumerate((0.18,0.25,0.32,0.45,0.60,0.75,0.88,0.97)):
+        frac=min(0.99,frac+desplazamiento)  # v157 2a mirada: otros fotogramas, no los mismos
         seg=max(0.0,min(dur-0.1,dur*frac))
         ruta=carpeta/f"{prefijo}{i:03d}.jpg"
         try:
@@ -1502,9 +1503,13 @@ def procesar(trabajo):
                     # que falta (gesto contado), si pasos/titulo ok.
                     falta3 = que_falta(borrador, faltan)
                     sin_cant = principales_sin_cantidad(borrador)
+                    # v157: el titulo generico/ausente NO bloquea la
+                    # dirigida (cena DasE5lYM-2r: falta=[titulo,
+                    # cantidades] y nunca se conto; el descriptivo
+                    # se pone al final). Solo bloquea otro concreto.
                     if sin_cant and vision_ok and all(
                             f.startswith("cantidades de")
-                            for f in falta3):
+                            for f in falta3 if f != "titulo"):
                         t = time.time()
                         medios3 = fotogramas_finales(
                             mp4, carpeta, dur, prefijo="t")
@@ -1528,7 +1533,8 @@ def procesar(trabajo):
                         sin_cant = principales_sin_cantidad(borrador)
                         if sin_cant and vision_ok:
                             medios4 = fotogramas_finales(
-                                mp4, carpeta, dur, prefijo="u")
+                                mp4, carpeta, dur, prefijo="u",
+                                desplazamiento=0.04)
                             if medios4:
                                 (fase, _, contadas, fuente_v3,
                                  ing, pasos, titulo) = mirar(
