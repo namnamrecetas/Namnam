@@ -113,7 +113,7 @@ CANTIDAD_PALABRA = re.compile(
     r"\b(un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|"
     r"diez|once|doce|media|medio|cuarto|chorrito|chorro|pizca|"
     r"punado|puñado|nuez|vaso|taza|cucharada|cucharadita|bloques?|"
-    r"pegote|montoncito|poquito|poco|recipiente|lonchas?|fetas?|"
+    r"pegote|montoncito|poquito|poco|recipiente|cuencos?|lonchas?|fetas?|"
     r"taquitos?|dados?|tiras?|rebanadas?|dientes?|filetes?|"
     r"rodajas?|hasta casi cubrir|"
     r"hasta cubrir|en spray|aprox)", re.I)
@@ -930,7 +930,9 @@ def tiene_cantidad(linea):
     """Espejo de tieneCantidad (app v109) + unidades contadas
     (lonchas/rebanadas/dientes/filetes/rodajas). Nunca inventa
     gramos/ml: solo reconoce cantidad escrita/dicha/contada.
-    «al gusto» solo cuenta en condimentos."""
+    «al gusto» solo cuenta en condimentos. v158: «huevo batido
+    en cuenco (contado)» es cantidad contada (1 cuenco visto);
+    no se infiere el numero de huevos."""
     t = str(linea or "").lower()
     if re.search(r"\d", t) or re.search(r"[½¼¾⅓⅔⅛]", t):
         return True
