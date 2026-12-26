@@ -516,25 +516,107 @@ RE_PORTADA_MALA = re.compile(
     r"mercadona|lidl|aldi|carrefour|dia\b)", re.I)
 
 
+def caja_plato(mp4, carpeta, frac, dur):
+    """v144: caja 16:9 cerrada sobre el plato en el fotograma final.
+
+    Yani 23:18: girar el fotograma entero dejaba mesa, mano y
+    decoracion alrededor. Saliencia simple (saturacion + borde +
+    tono calido) sobre una copia 180px en PPM, sin dependencias:
+    la ventana 16:9 que mas comida concentra, algo mas cerrada en
+    vertical (76-92% del ancho) que en horizontal (88-100%).
+    Devuelve filtro crop+scale 480x270 o None si algo falla.
+    """
+    ruta = carpeta / f"analisis{int(frac * 100)}.ppm"
+    try:
+        ffmpeg("-ss", f"{max(0.0, dur * frac):.2f}", "-i", str(mp4),
+               "-frames:v", "1", "-vf", "scale=180:-2", str(ruta))
+        datos = ruta.read_bytes()
+    except Exception:
+        return None
+    # Cabecera P6: magic, ancho, alto, maxval (comentarios con #).
+    partes, i = [], 0
+    while len(partes) < 4:
+        while i < len(datos) and datos[i:i+1].isspace():
+            i += 1
+        if datos[i:i+1] == b"#":
+            while i < len(datos) and datos[i:i+1] != b"\n":
+                i += 1
+            continue
+        j = i
+        while j < len(datos) and not datos[j:j+1].isspace():
+            j += 1
+        partes.append(datos[i:j]); i = j
+    i += 1
+    if partes[0] != b"P6":
+        return None
+    W, H = int(partes[1]), int(partes[2])
+    pix = datos[i:i + W * H * 3]
+    if W < 16 or H < 16 or len(pix) < W * H * 3:
+        return None
+    gris = [0.0] * (W * H)
+    score = [0.0] * (W * H)
+    for k in range(W * H):
+        r, g, b = pix[k*3]/255, pix[k*3+1]/255, pix[k*3+2]/255
+        mx, mn = max(r, g, b), min(r, g, b)
+        sat = (mx - mn) / mx if mx > 0 else 0.0
+        gris[k] = (r + g + b) / 3
+        score[k] = sat * 1.2 + max(0.0, r - b) * 0.7
+    for y in range(H):
+        for x in range(W):
+            k = y * W + x
+            gx = abs(gris[k] - gris[k-1]) if x else 0.0
+            gy = abs(gris[k] - gris[k-W]) if y else 0.0
+            score[k] += min(1.0, (gx + gy) * 4) * 0.8
+    integral = [[0.0] * (W + 1) for _ in range(H + 1)]
+    for y in range(H):
+        fila = 0.0
+        for x in range(W):
+            fila += score[y * W + x]
+            integral[y+1][x+1] = integral[y][x+1] + fila
+    mejor = None
+    for wf in ((1.0, .94, .88) if W >= H else (.92, .84, .76)):
+        cw, ch = int(W * wf), int(W * wf * 9 / 16)
+        if ch > H or cw < 16 or ch < 9:
+            continue
+        for y in range(0, H - ch + 1, 2):
+            for x in range(0, W - cw + 1, 2):
+                total = (integral[y+ch][x+cw] - integral[y][x+cw]
+                         - integral[y+ch][x] + integral[y][x])
+                val = (total / (cw * ch) * (.92 + .08 * wf)
+                       - abs((y + ch/2) / H - .55) * .03)
+                if mejor is None or val > mejor[0]:
+                    mejor = (val, x/W, y/H, cw/W, ch/H)
+    if not mejor:
+        return None
+    _, x, y, cw, ch = mejor
+    return (f"crop=iw*{cw:.4f}:ih*{ch:.4f}:iw*{x:.4f}:ih*{y:.4f},"
+            "scale=480:270")
+
+
 def portada_receta_info(mp4, carpeta, dur, portada_https=""):
     """v139: portada = foto del plato final, no la del video.
     Yani 22:54: la og:image trae el boton de play incrustado y la
     cara del creador; en la tarjeta parece un video que no existe.
-    Manda el fotograma COMPLETO del tramo final (97/92/85%), sin
-    recorte central: v140 recortaba al 60% y Yani 23:07 no intuia
-    el plato. Rechaza por OCR precio/supermercado. La og:image solo
+    Manda el fotograma del tramo final (97/92/85%) recortado
+    cerrado al plato en 16:9 (caja_plato): v141 entero dejaba el
+    entorno y v143 girado tambien (Yani 23:18). Rechaza por OCR
+    precio/supermercado. La og:image solo
     queda si ningun fotograma final vale. Devuelve (valor, origen).
     """
     if dur:
         for frac in (0.97, 0.92, 0.85):
-            for ancho, calidad in ((360, "8"), (320, "9"),
-                                   (280, "10"), (240, "12"),
-                                   (200, "14")):
+            filtro = caja_plato(mp4, carpeta, frac, dur) \
+                or "scale=480:270"
+            for ancho, calidad in ((480, "8"), (420, "9"),
+                                   (360, "10"), (300, "12"),
+                                   (240, "14")):
                 ruta = carpeta / f"portada{int(frac * 100)}-{ancho}.jpg"
+                vf = filtro.replace("scale=480:270",
+                                    f"scale={ancho}:{ancho*9//16}")
                 try:
                     ffmpeg("-ss", f"{max(0.0, dur * frac):.2f}",
                            "-i", str(mp4), "-frames:v", "1",
-                           "-vf", f"scale={ancho}:-2",
+                           "-vf", vf,
                            "-q:v", calidad, str(ruta))
                     datos = ruta.read_bytes()
                 except Exception:
