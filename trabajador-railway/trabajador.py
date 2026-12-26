@@ -860,7 +860,7 @@ def guardar_en_cache(trabajo, resultado):
         # validar; una miniatura data: tumbaba el guardado (413).
         mini = str(borrador_cache.get("miniatura") or "")
         borrador_cache["miniatura"] = mini if (
-            mini.startswith("https://") and len(mini) <= 500) else ""
+            (mini.startswith("https://") and len(mini) <= 500) or (mini.startswith("data:image/") and len(mini) <= 30000)) else ""
         cuerpo = json.dumps({
             "accion": "guardar", "modo": trabajo.get("modo", "una"),
             "url": trabajo["url"],
@@ -996,10 +996,10 @@ def procesar(trabajo):
                         _mini = carpeta / "miniatura.jpg"
                         ffmpeg("-ss", str(max(0.5, (dur or 4) * 0.6)),
                                "-i", str(mp4), "-frames:v", "1",
-                               "-vf", "scale=480:-2", "-q:v", "6",
+                               "-vf", "scale=320:-2", "-q:v", "7",
                                str(_mini))
                         _datos = _mini.read_bytes()
-                        if 0 < len(_datos) <= 90000:
+                        if 0 < len(_datos) <= 20000:
                             borrador["miniatura"] = (
                                 "data:image/jpeg;base64,"
                                 + base64.b64encode(_datos).decode())
