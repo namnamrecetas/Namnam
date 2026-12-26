@@ -520,27 +520,26 @@ def portada_receta_info(mp4, carpeta, dur, portada_https=""):
     """v139: portada = foto del plato final, no la del video.
     Yani 22:54: la og:image trae el boton de play incrustado y la
     cara del creador; en la tarjeta parece un video que no existe.
-    Manda el fotograma del tramo final (97/92/85%) recortado a la
-    franja central de comida (fuera cara/texto de arriba y abajo),
-    rechazando por OCR precio/supermercado. La og:image https solo
+    Manda el fotograma COMPLETO del tramo final (97/92/85%), sin
+    recorte central: v140 recortaba al 60% y Yani 23:07 no intuia
+    el plato. Rechaza por OCR precio/supermercado. La og:image solo
     queda si ningun fotograma final vale. Devuelve (valor, origen).
     """
     if dur:
         for frac in (0.97, 0.92, 0.85):
-            for ancho, calidad in ((400, "7"), (320, "9"),
-                                   (280, "10"), (240, "12")):
+            for ancho, calidad in ((360, "8"), (320, "9"),
+                                   (280, "10"), (240, "12"),
+                                   (200, "14")):
                 ruta = carpeta / f"portada{int(frac * 100)}-{ancho}.jpg"
                 try:
                     ffmpeg("-ss", f"{max(0.0, dur * frac):.2f}",
                            "-i", str(mp4), "-frames:v", "1",
-                           "-vf", "crop=iw:floor(ih*0.60/2)*2:0:"
-                                  "floor(ih*0.22/2)*2,"
-                                  f"scale={ancho}:-2",
+                           "-vf", f"scale={ancho}:-2",
                            "-q:v", calidad, str(ruta))
                     datos = ruta.read_bytes()
                 except Exception:
                     continue
-                if not (0 < len(datos) <= 21000):
+                if not (0 < len(datos) <= 34000):
                     continue
                 try:
                     lineas, _ = ocr([(ruta, round(dur * frac))])
