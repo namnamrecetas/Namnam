@@ -400,17 +400,37 @@ def duracion(mp4):
         return 0.0
 
 
-def fotogramas(mp4, carpeta, dur, maximo=12, desplazamiento=0.0,
+def fotogramas(mp4, carpeta, dur, maximo=10, desplazamiento=0.0,
                prefijo="f"):
-    """Hasta `maximo` fotogramas 384px repartidos; con desplazamiento
-    (pasada 2 de visión) caen en los puntos medios de la pasada 1.
+    """v114: fotogramas 640px (384 era demasiado pequeño para contar
+    lonchas/piezas: visión devolvía 0/0 en 2,3,4 el 2026-12-26).
+    Pasada 1: cambios de escena (momentos de añadir/montar) +
+    relleno uniforme hasta maximo. Pasada 2: puntos medios.
     Devuelve [(ruta, segundo_aprox)]."""
     paso = max(1.0, dur / maximo) if dur else 2.0
+    if not desplazamiento:
+        for sync in (["-fps_mode", "vfr"], ["-vsync", "vfr"]):
+            try:
+                ffmpeg("-i", str(mp4), "-vf",
+                       "select='gt(scene,0.28)',scale=640:-2",
+                       *sync, "-frames:v", str(maximo),
+                       "-q:v", "3", str(carpeta / f"{prefijo}s%03d.jpg"))
+                break
+            except Exception:
+                for r in carpeta.glob(f"{prefijo}s*.jpg"):
+                    r.unlink(missing_ok=True)
+        escena = sorted(carpeta.glob(f"{prefijo}s*.jpg"))
+        if len(escena) >= 4:
+            # segundos aproximados repartidos (orden real conservado)
+            return [(r, round((i + 0.5) * dur / len(escena)) if dur else i)
+                    for i, r in enumerate(escena[:maximo])]
+        for r in escena:
+            r.unlink(missing_ok=True)
     args = []
     if desplazamiento:
         args += ["-ss", f"{paso * desplazamiento:.2f}"]
-    args += ["-i", str(mp4), "-vf", f"fps=1/{paso:.2f},scale=384:-2",
-             "-frames:v", str(maximo), "-q:v", "4",
+    args += ["-i", str(mp4), "-vf", f"fps=1/{paso:.2f},scale=640:-2",
+             "-frames:v", str(maximo), "-q:v", "3",
              str(carpeta / f"{prefijo}%03d.jpg")]
     ffmpeg(*args)
     rutas = sorted(carpeta.glob(f"{prefijo}*.jpg"))[:maximo]
@@ -437,7 +457,7 @@ def ocr(frames):
             return [], f"rapidocr falló: {sin_urls(e)}"
     if shutil.which("tesseract"):
         entorno = dict(os.environ, OMP_THREAD_LIMIT="1")
-        for f, _ in frames[:12]:
+        for f, _ in frames[:8]:
             out = subprocess.run(
                 ["tesseract", str(f), "stdout", "-l", "spa+eng",
                  "--psm", "6"],
@@ -725,6 +745,40 @@ def mirar(trabajo, frames, codigo, borrador, ocr_lineas, faltan,
     titulo = str(resp.get("titulo") or "").strip()
     return {"fase": nombre, "motivo": motivo}, True, contadas, \
         f"{nombre}:ver-pasos", ing, pasos, titulo
+
+
+CACHE_URL = os.environ.get(
+    "CACHE_IMPORTACION_URL", SUPABASE + "/functions/v1/cache-importacion")
+
+def guardar_en_cache(trabajo, resultado):
+    """v114 (receta 5): el resultado se guarda en la caché compartida
+    al terminar, aunque el móvil se desconecte y nunca recoja el
+    trabajo. Re-pegar el enlace lo recoge de caché. Solo si lista
+    (la RPC además aplica su puerta y nunca degrada). Devuelve
+    True/False; nunca lanza ni registra token/email."""
+    if resultado.get("estado") != "lista" or not trabajo.get("_token"):
+        return False
+    try:
+        cuerpo = json.dumps({
+            "accion": "guardar", "modo": trabajo.get("modo", "una"),
+            "url": trabajo["url"],
+            "borrador": resultado.get("borrador") or {},
+            "cantidades_contadas": bool(
+                resultado.get("cantidades_contadas")),
+        }).encode()
+        estado, datos = peticion(
+            CACHE_URL, metodo="POST",
+            cabeceras={"Authorization": "Bearer " + trabajo["_token"],
+                       "apikey": trabajo.get("_apikey", ""),
+                       "x-namnam-modo": trabajo.get("modo", "una"),
+                       "Content-Type": "application/json"},
+            cuerpo=cuerpo, timeout=30)
+        resp = ultimo_json_ndjson(datos) or {}
+        ok = estado == 200 and bool(resp.get("ok", True))
+        log(trabajo.get("id", "?"), "cache_guardada", ok)
+        return ok
+    except Exception:
+        return False
 
 
 # ---------------------------------------------------------------- procesado
@@ -1081,6 +1135,10 @@ def bucle():
                                  "pasos": trabajo.get("pasos", [])}}
             if isinstance(resultado.get("tiempos"), dict):
                 resultado["tiempos"]["cola"] = espera_cola
+            # Antes de borrar el token: persistir en caché compartida
+            # aunque el móvil no recoja el resultado (v114).
+            resultado["cache_guardada"] = guardar_en_cache(
+                trabajo, resultado)
             with cerrojo:
                 if tid in trabajos:
                     trabajos[tid].update(resultado)
