@@ -826,10 +826,16 @@ def guardar_en_cache(trabajo, resultado):
     if resultado.get("estado") != "lista" or not trabajo.get("_token"):
         return False
     try:
+        borrador_cache = dict(resultado.get("borrador") or {})
+        # La funcion limita el cuerpo a 64 KB y descarta data: al
+        # validar; una miniatura data: tumbaba el guardado (413).
+        mini = str(borrador_cache.get("miniatura") or "")
+        borrador_cache["miniatura"] = mini if (
+            mini.startswith("https://") and len(mini) <= 500) else ""
         cuerpo = json.dumps({
             "accion": "guardar", "modo": trabajo.get("modo", "una"),
             "url": trabajo["url"],
-            "borrador": resultado.get("borrador") or {},
+            "borrador": borrador_cache,
             "cantidades_contadas": bool(
                 resultado.get("cantidades_contadas")),
         }).encode()
@@ -842,7 +848,8 @@ def guardar_en_cache(trabajo, resultado):
             cuerpo=cuerpo, timeout=30)
         resp = ultimo_json_ndjson(datos) or {}
         ok = estado == 200 and bool(resp.get("ok", True))
-        log(trabajo.get("id", "?"), "cache_guardada", ok)
+        log(trabajo.get("id", "?"), "cache_guardada", ok,
+            "http", estado, resp.get("error") or "")
         return ok
     except Exception:
         return False
@@ -1156,6 +1163,26 @@ def procesar(trabajo):
                             cantidades_contadas |= contadas
                             if contadas:
                                 faltan = []
+                        # v125: el gesto es inconstante (queso rallado
+                        # contado en v117, no en v124). Si sigue
+                        # faltando solo cantidad, segunda mirada
+                        # dirigida con otros fotogramas.
+                        sin_cant = principales_sin_cantidad(borrador)
+                        if sin_cant and vision_ok:
+                            medios4 = fotogramas(
+                                mp4, carpeta, dur, maximo=12,
+                                desplazamiento=0.5, prefijo="u")
+                            if medios4:
+                                (fase, _, contadas, fuente_v3,
+                                 ing, pasos, titulo) = mirar(
+                                    trabajo, medios4, codigo, foto(),
+                                    lineas, sin_cant, pasada=3)
+                                fases.append(fase)
+                                fuentes.append(fuente_v3)
+                                aplicar(ing, pasos, titulo)
+                                cantidades_contadas |= contadas
+                                if contadas:
+                                    faltan = []
                 except Exception as e:
                     fases.append({"fase": "video",
                                   "motivo": "no he podido leer el vídeo "
