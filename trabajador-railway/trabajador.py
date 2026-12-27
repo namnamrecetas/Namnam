@@ -273,7 +273,11 @@ def nucleo(ingrediente):
     «200 g de queso rallado» -> {queso, rallado}; «aove» -> {aceite};
     «aceite de» -> {aceite}; «queso rallado al gusto» -> idem."""
     crudo = ingrediente.lower()
-    palabras = normalizar(ingrediente).split()
+    # v184: el parentesis es coletilla, no nombre («Caldo de
+    # pollo (hasta tener la textura del video)» = caldo de
+    # pollo; la cantidad contada se le pega al fusionar).
+    palabras = normalizar(
+        re.sub(r"\([^)]*\)", " ", ingrediente)).split()
     # v127 evidencia DfPsxayR0GX: descripcion "1 paquete de
     # 4quesos" y vision "queso rallado" son el mismo ingrediente;
     # sin esto la puerta pide cantidad de un duplicado nuestro.
@@ -981,10 +985,40 @@ def es_linea_preparacion(linea):
     return len(palabras) >= 3
 
 
+def es_cabecera_seccion(linea):
+    """v184: «Paso a paso en el video» sin dos puntos es
+    cabecera, nunca ingrediente."""
+    x = normalizar(str(linea or "")).strip()
+    return bool(re.match(
+        r"(paso a paso|modo de preparacion|como se hace|"
+        r"preparacion|elaboracion|instrucciones|ingredientes)\b",
+        x)) and not re.search(r"\d", x)
+
+
+def es_fragmento_titulo(linea):
+    """v184: fragmento de titulo OCR («Be SALSA BRAV») nunca
+    ingrediente: sin numero, mayoria mayusculas y una palabra
+    entera en mayusculas de 4+ letras."""
+    t = str(linea or "")
+    if re.search(r"\d", t):
+        return False
+    palabras = t.split()
+    if len(palabras) < 2:
+        return False
+    letras = re.sub(r"[^A-Za-zÀ-ÿ]", "", t)
+    mayus = re.sub(r"[^A-ZÀ-Þ]", "", t)
+    if len(letras) < 4 or len(mayus) / len(letras) < 0.6:
+        return False
+    return any(len(re.sub(r"[^A-Za-zÀ-ÿ]", "", w)) >= 4 and
+               re.sub(r"[^A-Za-zÀ-ÿ]", "", w).isupper()
+               for w in palabras)
+
+
 def ingrediente_sustancioso(linea):
     """Espejo de ingredienteSustancioso (app v109) + ganchos."""
     t = str(linea or "").strip()
-    if not t or es_basura(t) or es_linea_preparacion(t):
+    if not t or es_basura(t) or es_linea_preparacion(t) \
+            or es_cabecera_seccion(t) or es_fragmento_titulo(t):
         return False
     letras = re.sub(r"[^A-Za-zÀ-ÿ]", "", t)
     if len(letras) < 3:
@@ -1671,6 +1705,14 @@ def procesar(trabajo):
             i for i in borrador["ingredientes"]
             if not es_linea_preparacion(i)]
         fusionar(borrador["pasos"], _prep)
+    # v184: el plato no es ingrediente de si mismo («salsa
+    # kebab, un chorro sobre el wrap (contado)» en Salsa Kebab).
+    _tt = nucleo(borrador.get("titulo") or "")
+    if len(_tt) >= 2:
+        borrador["ingredientes"] = [
+            i for i in borrador["ingredientes"]
+            if not (_tt <= nucleo(i)
+                    and re.search(r"chorro|contado", i, re.I))]
     borrador["ingredientes"] = deduplicar_ingredientes(
         borrador["ingredientes"])
     if DECISIONES_FUSION:
