@@ -681,7 +681,7 @@ def filtro_caja_vision(caja, aspecto=16/9):
     return (x0,y0,x1,y1)
 
 
-def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una", fracs=None):
+def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una", fracs=None, codigo=""):
     """v149: pide a ver-pasos (tarea portada) la caja del plato
     terminado en los fotogramas 97/92/85%. Devuelve (frac, filtro)
     o None: sin sesion, error, 429 o caja invalida -> el llamador
@@ -704,7 +704,7 @@ def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una", fracs=None
                 "segundo":round(dur*frac)})
         except Exception:
             return None
-    cuerpo=json.dumps({"shortcode":"","modo":modo,
+    cuerpo=json.dumps({"shortcode":codigo or "","modo":modo,
         "fotogramas":fotogramas,
         "contexto":{"tarea":"portada"}}).encode()
     estado,datos=peticion(VER_PASOS_URL,metodo="POST",
@@ -714,7 +714,14 @@ def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una", fracs=None
         cuerpo=cuerpo,timeout=90)
     resp=ultimo_json_ndjson(datos) or {}
     if estado!=200 or not resp.get("ok"):
+        # v174: motivo exacto en log, nunca sin-fotograma a secas.
+        log("portada-vision", codigo or "?", "estado", estado,
+            "error", str(resp.get("error") or "")[:80],
+            "codigo", str(resp.get("codigo") or "")[:160])
         return None
+    log("portada-vision", codigo or "?", "ok",
+        "modelo", str((resp.get("diagnostico") or {}).get("modelo") or "")[:80],
+        "caja", bool(resp.get("caja")))
     caja=filtro_caja_vision(resp.get("caja") or {})
     if not caja:
         return None
@@ -804,13 +811,14 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
         # v150: caja del plato por vision primero; saliencia
         # (caja_plato v146) solo de reserva si vision no da caja.
         vision = caja_vision_portada(mp4, carpeta, dur, token,
-                                     apikey, modo)
+                                     apikey, modo, codigo=codigo)
         if not vision:
             # v165: segunda mirada con fotogramas desplazados;
             # antes un solo rechazo dejaba og:image o vacio.
             vision = caja_vision_portada(
                 mp4, carpeta, dur, token, apikey, modo,
-                fracs=(0.0,0.04,0.10,0.70,0.78,0.84,0.90,0.94,0.97,0.995))
+                fracs=(0.0,0.04,0.10,0.70,0.78,0.84,0.90,0.94,0.97,0.995),
+                codigo=codigo)
         intentos = [(vision[0], vision[1],
                       "fotograma-vertical" if vision[2][1] > vision[2][0]
                       else "fotograma-vision", vision[2])] \
@@ -856,9 +864,9 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
 
 
 def portada_receta(mp4, carpeta, dur, portada_https="",
-                   token="", apikey="", modo="una"):
+                   token="", apikey="", modo="una", codigo=""):
     return portada_receta_info(mp4, carpeta, dur, portada_https,
-                               token, apikey, modo)[0]
+                               token, apikey, modo, codigo)[0]
 
 def fotogramas_finales(mp4, carpeta, dur, prefijo="t", desplazamiento=0.0):
     """v126: el gesto de echar por encima (queso rallado, chorro)
@@ -1383,7 +1391,7 @@ def procesar(trabajo):
                             _p = portada_receta(mp4, carpeta, dur,
                                 portada_https, trabajo.get("_token",""),
                                 trabajo.get("_apikey",""),
-                                trabajo.get("modo","una"))
+                                trabajo.get("modo","una"), codigo)
                             if _p: borrador["miniatura"] = _p
                             log(trabajo.get("id","?"),"portada",
                                 "ok" if _p else "sin-fotograma")
@@ -1604,7 +1612,17 @@ def procesar(trabajo):
                                 cantidades_contadas |= contadas
                                 if contadas:
                                     faltan = []
-                    hilo_p.join(timeout=30)
+                    # v174 (logs 04:12/04:20 DUso/DUxy): join(30)
+                    # abandonaba la portada, el trabajo terminaba,
+                    # TemporaryDirectory borraba video.mp4 y el hilo
+                    # moria con "No such file" -> sin foto. La
+                    # portada se espera SIEMPRE dentro de la carpeta
+                    # temporal; ver-pasos acota cada proveedor.
+                    hilo_p.join(timeout=240)
+                    if hilo_p.is_alive():
+                        log(trabajo.get("id","?"),"portada",
+                            "sigue-tras-240s-esperando")
+                        hilo_p.join()
                 except Exception as e:
                     fases.append({"fase": "video",
                                   "motivo": "no he podido leer el vídeo "
@@ -1660,7 +1678,8 @@ def procesar(trabajo):
     log(trabajo.get("id", "?"), "tiempos",
         " ".join(f"{k}={tiempos[k]}s" for k in
                  ("descripcion", "descarga", "fotogramas", "ocr",
-                  "audio", "vision1", "vision2", "vision3", "total")
+                  "audio", "vision1", "vision2", "vision3", "portada",
+                  "total")
                  if k in tiempos),
         "estado", "lista" if lista else "falta_algo")
     return {"estado": "lista" if lista else "falta_algo",
