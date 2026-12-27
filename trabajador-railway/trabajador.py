@@ -1624,7 +1624,17 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
         # v187: reserva >=55 (antes 60): las puertas duras y el
         # OCR limpio no cambian; brava v186 tenia una segunda
         # candidata 55-59 que se saltaba en silencio.
-        for cand in heuristicas[:10]:
+        # v198: la reserva prueba antes el tramo medio/final que
+        # la apertura: el cartel/proceso inicial (patatas crudas
+        # con bolsa y texto, DMpiRIeNIKB 0,06 con 70 puntos) ganaba
+        # por puntos a la candidata del plato ya hecho (0,68).
+        # La apertura solo entra si ninguna posterior >=55 pasa;
+        # plated-only-at-start sigue cubierto. Puertas intactas.
+        reserva = sorted(
+            heuristicas[:10],
+            key=lambda c: (0 if c["frac"] >= 0.15 else 1,
+                           -c["puntos"]))
+        for cand in reserva:
             if cand.get("rescate"):
                 resultado = _renderizar_portada_heuristica(
                     mp4, carpeta, dur, cand, codigo=codigo,
