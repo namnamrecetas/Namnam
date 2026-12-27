@@ -1725,8 +1725,11 @@ def es_cabecera_seccion(linea):
     cabecera, nunca ingrediente."""
     x = normalizar(str(linea or "")).strip()
     return bool(re.match(
-        r"(paso a paso|modo de preparacion|como se hace|"
-        r"preparacion|elaboracion|instrucciones|ingredientes)\b",
+        r"(paso a paso|passo a passo|modo de preparacion|modo de preparo|"
+        r"como se hace|como fazer|preparacion|preparo|"
+        r"elaboracion|instrucciones|instrucoes|ingredientes|"
+        r"ingredienti|preparazione|procedimento|come si fa|"
+        r"preparation|instructions|directions|method)\b",
         x)) and not re.search(r"\d", x)
 
 
