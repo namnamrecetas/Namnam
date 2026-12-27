@@ -20,6 +20,50 @@ const MODELO_OPENROUTER = Deno.env.get("OPENROUTER_MODELO") ||
 // v115: reserva probada en ver-despensa (foto de despensa en móvil).
 const MODELOS_OPENROUTER=[MODELO_OPENROUTER,"openrouter/free","nvidia/nemotron-3.5-super-vl:free","nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free","google/gemma-4-26b-a4b-it:free"]; // v177 router+omni vision
 const MODELO_RESERVA = "@cf/meta/llama-4-scout-17b-16e-instruct";
+// v185 mas IA de vision gratis sin tarjeta (Yani 2026-12-27,
+// cadena quemada en salsas: Flash/OpenRouter 429/503, Lite/Groq
+// flojo). OVHcloud anonimo NO necesita clave ni cuenta: 2/min
+// por IP y modelo (docs OVHcloud), EU, Qwen VL. El resto entra
+// solo si su clave esta en secretos Supabase; sin clave se
+// salta, nunca en la app: ZAI_API_KEY (GLM-4.6V-Flash gratis,
+// limites no publicados, ~1 concurrente), SAMBANOVA_API_KEY
+// (gemma-4-31B-it, 20/dia y 200k tokens/dia por modelo sin
+// metodo de pago), GITHUB_MODELS_TOKEN (PAT fino solo
+// models:read, openai/gpt-4o-mini 15/min 150/dia, 8k entrada;
+// uso gratuito de prototipado), NVIDIA_API_KEY (Nemotron 3.5
+// Super VL, ~40/min no publicado; trial solo evaluacion).
+// Antes de cobrar Premium: revisar terminos GitHub/NVIDIA.
+// v185b (Yani: mas IA antes de publicar): Kilo Gateway
+// anonimo sin clave/cuenta 200/h por IP (Nemotron VL/Omni,
+// IP Supabase compartida, puede entrenar), VAAYA_API_KEY
+// (Gemma4-26B vision 200k tokens/dia 30/min, GitHub >=90d),
+// ZENMUX_API_KEY (GLM-4.6V-Flash-free, limites no publicados,
+// saldo >=0), MIXLAYER_API_KEY (Qwen3.5-4B-free vision, sin
+// prepago, limites no publicados), MOONDREAM_API_KEY (5$/mes
+// renovables, 2/s, solo base64), DASHSCOPE_API_KEY (Alibaba
+// Singapur Qwen3-VL, ~1M tokens/modelo 90 dias; SOLO con
+// Free Quota Only activado o factura al pasar la cuota).
+// v185c (Yani: aun mas IA gratis, sin tarjeta): GrexLabs
+// anonimo Nemotron VL (sin clave/cuenta; 100/dia por IP segun
+// su pagina, IP Supabase compartida) y, solo si su clave esta
+// en secretos Supabase, Requesty (Gemma4-31B vision 200/dia
+// 20/min, saldo cero), WowRouter (Gemma4-31B/Kimi :free, saldo
+// cero; NO cargar saldo: la ruta real puede cobrar modelos de
+// pago), Routeway (Gemma4 variantes :free 200/dia, cola baja),
+// OrcaRouter (GLM/DeepSeek -free 50/dia, GitHub establecido;
+// sin -free cobra), Inferbase (100 gestionadas/dia y 0,50$/dia,
+// entrada 8192: 3 fotogramas), Plugsky (plugsky-lite vision
+// 100/dia 50k tokens/dia, salida <=2000), BazaarLink
+// (Qwen3.7-Flash:free 60 unidades ponderadas/dia), LLMTR
+// (Nemotron VL-free, cuota diaria no publicada; puede retener
+// imagenes), TokenHarbor (DeepSeek/MiMo :free, cupo 7 dias;
+// activar rutas en panel, puede retener), FreeInference
+// Harvard (Qwen3.6-35B, investigacion/educacion: revisar antes
+// de Premium), SimpleLLM (Gemma4-E4B, 1 concurrente, cupos no
+// publicados) y Pollinations (modelos precio cero 20/min y
+// 2000/24h, exige saldo Quest positivo ganado sin tarjeta;
+// no comprar saldo). Ninguna clave en la app.
+const MODELOS_OVH = ["qwen3-vl-30b-a3b", "Qwen2.5-VL-72B-Instruct"];
 const MAX_FOTOGRAMAS = 12;
 const MAX_B64_POR_FOTO = 450000; // v114 fotogramas 640px
 const TOPE_DIA = 300; // v174: tope nuestro, no del proveedor
@@ -292,19 +336,52 @@ Deno.serve(async (req) => {
     return json({ ok: true, secretos: {
       GEMINI_API_KEY: !!claveGemini,
       OPENROUTER_API_KEY: !!claveOpenRouter,
+      GROQ_API_KEY: !!Deno.env.get("GROQ_API_KEY"),
+      ZAI_API_KEY: !!Deno.env.get("ZAI_API_KEY"),
+      SAMBANOVA_API_KEY: !!Deno.env.get("SAMBANOVA_API_KEY"),
+      GITHUB_MODELS_TOKEN: !!Deno.env.get("GITHUB_MODELS_TOKEN"),
+      NVIDIA_API_KEY: !!Deno.env.get("NVIDIA_API_KEY"),
+      VAAYA_API_KEY: !!Deno.env.get("VAAYA_API_KEY"),
+      ZENMUX_API_KEY: !!Deno.env.get("ZENMUX_API_KEY"),
+      MIXLAYER_API_KEY: !!Deno.env.get("MIXLAYER_API_KEY"),
+      MOONDREAM_API_KEY: !!Deno.env.get("MOONDREAM_API_KEY"),
+      DASHSCOPE_API_KEY: !!Deno.env.get("DASHSCOPE_API_KEY"),
+      REQUESTY_API_KEY: !!Deno.env.get("REQUESTY_API_KEY"),
+      WOWROUTER_API_KEY: !!Deno.env.get("WOWROUTER_API_KEY"),
+      ROUTEWAY_API_KEY: !!Deno.env.get("ROUTEWAY_API_KEY"),
+      ORCAROUTER_API_KEY: !!Deno.env.get("ORCAROUTER_API_KEY"),
+      INFERBASE_API_KEY: !!Deno.env.get("INFERBASE_API_KEY"),
+      PLUGSKY_API_KEY: !!Deno.env.get("PLUGSKY_API_KEY"),
+      BAZAARLINK_API_KEY: !!Deno.env.get("BAZAARLINK_API_KEY"),
+      LLMTR_API_KEY: !!Deno.env.get("LLMTR_API_KEY"),
+      TOKEN_HARBOR_API_KEY: !!Deno.env.get("TOKEN_HARBOR_API_KEY"),
+      FREEINFERENCE_API_KEY: !!Deno.env.get("FREEINFERENCE_API_KEY"),
+      SIMPLELLM_API_KEY: !!Deno.env.get("SIMPLELLM_API_KEY"),
+      POLLINATIONS_API_KEY: !!Deno.env.get("POLLINATIONS_API_KEY"),
+      INTERN_AI_API_KEY: !!Deno.env.get("INTERN_AI_API_KEY"),
+      ENRAI_API_KEY: !!Deno.env.get("ENRAI_API_KEY"),
+      CHEAPLLM_API_KEY: !!Deno.env.get("CHEAPLLM_API_KEY"),
+      ZRO_API_KEY: !!Deno.env.get("ZRO_API_KEY"),
+      LLM_KIWI_API_KEY: !!Deno.env.get("LLM_KIWI_API_KEY"),
+      MEGANOVA_API_KEY: !!Deno.env.get("MEGANOVA_API_KEY"),
+      INPHERIO_API_KEY: !!Deno.env.get("INPHERIO_API_KEY"),
+      PARALON_API_KEY: !!Deno.env.get("PARALON_API_KEY"),
+      BF16_API_KEY: !!Deno.env.get("BF16_API_KEY"),
+      UNCENSOREDLABS_API_KEY: !!Deno.env.get("UNCENSOREDLABS_API_KEY"),
+      OVH_ANONIMO: true,
+      KILO_ANONIMO: true,
+      GREXLABS_ANONIMO: true,
       CLOUDFLARE_ACCOUNT_ID: !!cuenta,
       CLOUDFLARE_API_TOKEN: !!token,
     }});
   }
-  if (!claveGemini && !claveOpenRouter && (!cuenta || !token)) {
-    return respuestaNdjson({ ok: false, error: "sin-secretos" }, 500);
-  }
+  // v185: OVH anonimo siempre esta; ya no hay sin-secretos.
 
   const shortcode = String(cuerpo.shortcode || "").slice(0, 40);
   const pasada = [2,3].includes(Number((cuerpo.contexto || {}).pasada)) ? Number((cuerpo.contexto || {}).pasada) : 1;
   const segundosCache = (Array.isArray(cuerpo.fotogramas) ? cuerpo.fotogramas : []).map((f:any)=>Math.round(Number(f.segundo)||0)).join(",");
   const esPortada = (cuerpo.contexto || {}).tarea === "portada";
-  const claveCache = shortcode ? shortcode + (esPortada ? ":portada-v177" : ":p" + pasada) + (pasada===3 ? ":" + ((cuerpo.contexto||{}).faltan_cantidades||[]).join("|") + ":" + segundosCache : "") : "";
+  const claveCache = shortcode ? shortcode + (esPortada ? ":portada-v189" : ":v189:p" + pasada) + (pasada===3 ? ":" + ((cuerpo.contexto||{}).faltan_cantidades||[]).join("|") + ":" + segundosCache : "") : "";
   if (claveCache && cache.has(claveCache)) {
     const c = cache.get(claveCache)!;
     if (Date.now() - c.cuando < 30 * 60 * 1000) {
@@ -364,6 +441,20 @@ Deno.serve(async (req) => {
 
   usosDia++; usosMinuto.push(ahora);
   return respuestaStreaming(async () => {
+    // v181 (DQ2GWfuDaQP, logs 04:21-04:23): la cadena secuencial
+    // sin presupuesto global tardo 146 s, paso el timeout de
+    // 150 s del trabajador y la respuesta llego sin linea final
+    // (vision-error http-200). Presupuesto: receta 100 s,
+    // portada 60 s; proveedor que no cabe no entra y su timeout
+    // se acota a lo que queda. Siempre hay linea final honesta.
+    const inicioCadena = Date.now();
+    const limiteCadenaMs = esPortada ? 60000 : 100000;
+    // v185: timeout por proveedor mas corto (portada 18 s,
+    // receta 35 s) para que la cadena larga quepa en el
+    // presupuesto global sin dejar reservas sin-presupuesto.
+    const timeoutProveedor = () => Math.max(5000, Math.min(
+      esPortada ? 18000 : 35000,
+      limiteCadenaMs - (Date.now() - inicioCadena)));
     // v115 causa raiz 0/0 (2026-12-26, v112 y v114): Gemma 4 es
     // modelo de razonamiento y piensa por defecto;
     // reasoning_effort:"low" NO lo apaga. Con 6-12 fotogramas y
@@ -375,7 +466,7 @@ Deno.serve(async (req) => {
       const r = await fetch(
         `https://api.cloudflare.com/client/v4/accounts/${cuenta}/ai/run/${modelo}`,
         {
-          method: "POST", signal: AbortSignal.timeout(esPortada ? 25000 : 45000),
+          method: "POST", signal: AbortSignal.timeout(timeoutProveedor()),
           headers: {
             "Authorization": "Bearer " + token,
             "Content-Type": "application/json",
@@ -428,7 +519,7 @@ Deno.serve(async (req) => {
         const r = await fetch(
           "https://generativelanguage.googleapis.com/v1beta/models/" +
           modeloGemini + ":generateContent",
-          { method: "POST", signal: AbortSignal.timeout(esPortada ? 25000 : 45000),
+          { method: "POST", signal: AbortSignal.timeout(timeoutProveedor()),
             headers: { "x-goog-api-key": claveGemini,
               "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -464,7 +555,7 @@ Deno.serve(async (req) => {
     const llamarOpenRouter = async (modeloOR = MODELO_OPENROUTER) => {
       const r = await fetch(
         "https://openrouter.ai/api/v1/chat/completions",
-        { method: "POST", signal: AbortSignal.timeout(esPortada ? 25000 : 45000),
+        { method: "POST", signal: AbortSignal.timeout(timeoutProveedor()),
           headers: { "Authorization": "Bearer " + claveOpenRouter,
             "Content-Type": "application/json",
             "X-Title": "NamNam Recetas" },
@@ -520,14 +611,94 @@ Deno.serve(async (req) => {
       }
       return partes;
     })();
+    // v185d: ParalonCloud admite maximo 2 imagenes por peticion.
+    const contenido2 = (() => {
+      const idx = [...new Set([0, fotogramas.length - 1])];
+      const partes: unknown[] = [{ type: "text", text: contextoTexto }];
+      for (const i of idx) {
+        partes.push({ type: "text", text: "Fotograma " + i +
+          " (segundo " + Math.round(Number(fotogramas[i].segundo) || 0) + "):" });
+        partes.push({ type: "image_url", image_url: {
+          url: "data:image/jpeg;base64," + String(fotogramas[i].imagen || "") } });
+      }
+      return partes;
+    })();
     const llamarGroqVision = async () => {
       const r = await fetch("https://api.groq.com/openai/v1/chat/completions",
-        { method:"POST", signal:AbortSignal.timeout(esPortada?25000:45000), headers:{"Authorization":"Bearer "+claveGroq,"Content-Type":"application/json"},
+        { method:"POST", signal:AbortSignal.timeout(timeoutProveedor()), headers:{"Authorization":"Bearer "+claveGroq,"Content-Type":"application/json"},
           body:JSON.stringify({model:"qwen/qwen3.8-27b",messages:[{role:"system",content:sistema},{role:"user",content:contenidoGroq}],max_completion_tokens:maxTokens,temperature:temperatura,reasoning_effort:"none",response_format:{type:"json_object"}})});
       const datos=await r.json().catch(()=>null); const e=datos&&datos.choices&&datos.choices[0];
       const texto=(e&&e.message&&e.message.content)||"";
       return {okHttp:r.ok&&!!String(texto).trim(),estado:r.status,codigo:(datos&&datos.error&&datos.error.code)||r.status,mensaje_cf:String((datos&&datos.error&&datos.error.message)||"").slice(0,240),texto:typeof texto==="string"?texto:JSON.stringify(texto),finish:String((e&&e.finish_reason)||""),razonamiento:0,uso:(datos&&datos.usage)||null,modelo:"groq:qwen/qwen3.8-27b"};
     };
+
+    // v185: llamador generico OpenAI-compatible para las IA
+    // nuevas. Misma forma de respuesta que el resto de la
+    // cadena (okHttp/estado/codigo/texto/modelo).
+    const llamarCompatible = async (cfg: any) => {
+      const cabeceras: any = { "Content-Type": "application/json" };
+      if (cfg.clave) cabeceras["Authorization"] = "Bearer " + cfg.clave;
+      const r = await fetch(cfg.url,
+        { method: "POST", signal: AbortSignal.timeout(timeoutProveedor()),
+          headers: cabeceras,
+          body: JSON.stringify({
+            model: cfg.modelo,
+            messages: [
+              { role: "system", content: sistema },
+              { role: "user", content: cfg.contenido || contenido },
+            ],
+            max_tokens: cfg.maxTokens || maxTokens,
+            temperature: temperatura,
+            ...(cfg.extra || {}),
+          }) });
+      const datos = await r.json().catch(() => null);
+      const eleccion = datos && datos.choices && datos.choices[0];
+      const mensaje = (eleccion && eleccion.message) || {};
+      let texto = mensaje.content || "";
+      if (Array.isArray(texto))
+        texto = texto.map((x:any) => x && (x.text || "")).join("");
+      return { okHttp: r.ok && !!String(texto).trim(), estado: r.status,
+        codigo: (datos && datos.error &&
+          (datos.error.code || datos.error.type)) || r.status,
+        mensaje_cf: String((datos && datos.error &&
+          (datos.error.message || datos.error)) || "").slice(0, 240),
+        texto: typeof texto === "string" ? texto : JSON.stringify(texto),
+        finish: String((eleccion && eleccion.finish_reason) || ""),
+        razonamiento: String(mensaje.reasoning_content || "").length,
+        uso: (datos && datos.usage) || null,
+        modelo: cfg.etiqueta + ":" + cfg.modelo };
+    };
+    const claveZai = Deno.env.get("ZAI_API_KEY") || "";
+    const claveSamba = Deno.env.get("SAMBANOVA_API_KEY") || "";
+    const claveGithub = Deno.env.get("GITHUB_MODELS_TOKEN") || "";
+    const claveNvidia = Deno.env.get("NVIDIA_API_KEY") || "";
+    const claveVaaya = Deno.env.get("VAAYA_API_KEY") || "";
+    const claveZenmux = Deno.env.get("ZENMUX_API_KEY") || "";
+    const claveMixlayer = Deno.env.get("MIXLAYER_API_KEY") || "";
+    const claveMoondream = Deno.env.get("MOONDREAM_API_KEY") || "";
+    const claveDashscope = Deno.env.get("DASHSCOPE_API_KEY") || "";
+    const claveRequesty = Deno.env.get("REQUESTY_API_KEY") || "";
+    const claveWowrouter = Deno.env.get("WOWROUTER_API_KEY") || "";
+    const claveRouteway = Deno.env.get("ROUTEWAY_API_KEY") || "";
+    const claveOrca = Deno.env.get("ORCAROUTER_API_KEY") || "";
+    const claveInferbase = Deno.env.get("INFERBASE_API_KEY") || "";
+    const clavePlugsky = Deno.env.get("PLUGSKY_API_KEY") || "";
+    const claveBazaar = Deno.env.get("BAZAARLINK_API_KEY") || "";
+    const claveLlmtr = Deno.env.get("LLMTR_API_KEY") || "";
+    const claveTokenHarbor = Deno.env.get("TOKEN_HARBOR_API_KEY") || "";
+    const claveFreeInference = Deno.env.get("FREEINFERENCE_API_KEY") || "";
+    const claveSimpleLlm = Deno.env.get("SIMPLELLM_API_KEY") || "";
+    const clavePollinations = Deno.env.get("POLLINATIONS_API_KEY") || "";
+    const claveIntern = Deno.env.get("INTERN_AI_API_KEY") || "";
+    const claveEnrai = Deno.env.get("ENRAI_API_KEY") || "";
+    const claveCheapLlm = Deno.env.get("CHEAPLLM_API_KEY") || "";
+    const claveZro = Deno.env.get("ZRO_API_KEY") || "";
+    const claveKiwi = Deno.env.get("LLM_KIWI_API_KEY") || "";
+    const claveMegaNova = Deno.env.get("MEGANOVA_API_KEY") || "";
+    const claveInpherio = Deno.env.get("INPHERIO_API_KEY") || "";
+    const claveParalon = Deno.env.get("PARALON_API_KEY") || "";
+    const claveBf16 = Deno.env.get("BF16_API_KEY") || "";
+    const claveUncensored = Deno.env.get("UNCENSOREDLABS_API_KEY") || "";
     // v173: no basta HTTP 200. Se puntua sustancia y, si flojea,
     // escala a modelo/proveedor mas fuerte y fusiona lo mejor.
     const parsear=(texto:any)=>{try{const m=String(texto||"").match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:"{}")}catch{return{}}};
@@ -598,21 +769,223 @@ Deno.serve(async (req) => {
     // Gemini Flash (5/min, ~20/dia: 429 en logs 04:52) y que
     // OpenRouter :free (50/dia: 429/503 en logs). Gemini 3.1
     // Flash-Lite entra tambien como reserva con cuota propia.
+    // v185 orden: lo gratis con cuota viva primero; Flash y
+    // OpenRouter (429/503 esa noche) despues de las nuevas.
+    // OVH anonimo 2/min/IP/modelo: un modelo pronto y el otro
+    // al final, para no quemar los dos en la misma mirada.
+    // GitHub 8k tokens de entrada: subconjunto de 3 fotogramas
+    // como Groq. Z.ai sin thinking (se comia la respuesta).
     if (claveGemini)
       proveedores.push(["Gemini Lite", () => llamarGemini("gemini-3.5-flash-lite")]);
+    proveedores.push(["Kilo Nemotron VL", () => llamarCompatible({
+      url: "https://ai-gateway.kilo.ai/api/v1/chat/completions",
+      modelo: "nvidia/nemotron-3.5-super-vl:free", etiqueta: "kilo",
+      extra: { chat_template_kwargs: { enable_thinking: false } } })]);
+    proveedores.push(["OVH Qwen3-VL", () => llamarCompatible({
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      modelo: MODELOS_OVH[0], etiqueta: "ovh",
+      maxTokens: Math.min(maxTokens, 1000),
+      extra: { chat_template_kwargs: { enable_thinking: false } } })]);
+    proveedores.push(["GrexLabs Nemotron VL", () => llamarCompatible({
+      url: "https://www.grexlabs.in/api/v1/chat/completions",
+      modelo: "nvidia/nemotron-3.5-super-vl:free", etiqueta: "grexlabs",
+      extra: { chat_template_kwargs: { enable_thinking: false } } })]);
+    if (claveRequesty) proveedores.push(["Requesty Gemma4-31B", () =>
+      llamarCompatible({
+        url: "https://router.requesty.ai/v1/chat/completions",
+        clave: claveRequesty, modelo: "google/gemma-4-31b-it",
+        etiqueta: "requesty" })]);
+    if (claveWowrouter) proveedores.push(["WowRouter Gemma4-31B", () =>
+      llamarCompatible({
+        url: "https://api.wowrouter.org/v1/chat/completions",
+        clave: claveWowrouter, modelo: "google/gemma-4-31b-it:free",
+        etiqueta: "wowrouter" })]);
+    if (claveZai) proveedores.push(["Z.ai GLM-4.6V-Flash", () =>
+      llamarCompatible({
+        url: "https://api.z.ai/api/paas/v4/chat/completions",
+        clave: claveZai, modelo: "glm-4.6v-flash", etiqueta: "zai",
+        extra: { thinking: { type: "disabled" } } })]);
     if (claveGroq) proveedores.push(["Groq Qwen vision", llamarGroqVision]);
+    // v185d mas IA gratis sin tarjeta (Yani 06:50): renovables
+    // primero; creditos de prueba finitos al final de la cadena.
+    if (claveIntern) proveedores.push(["InternAI InternVL", () =>
+      llamarCompatible({
+        url: "https://chat.intern-ai.org.cn/api/v1/chat/completions",
+        clave: claveIntern, modelo: "internvl-latest",
+        etiqueta: "internai" })]);
+    if (claveEnrai) proveedores.push(["Enrai DeepSeek V4.1", () =>
+      llamarCompatible({
+        url: "https://enrai.web.id/v1/chat/completions",
+        clave: claveEnrai, modelo: "DeepSeek V4.1 Flash",
+        etiqueta: "enrai", maxTokens: Math.min(maxTokens, 4096) })]);
+    if (claveCheapLlm) proveedores.push(["CheapLLM DeepSeek V4.1", () =>
+      llamarCompatible({
+        url: "https://cheapllm.shop/v1/chat/completions",
+        clave: claveCheapLlm, modelo: "deepseek-v4.1-flash-1017",
+        etiqueta: "cheapllm" })]);
+    if (claveZro) proveedores.push(["Zro DeepSeek V4.1", () =>
+      llamarCompatible({
+        url: "https://zro.moonmath.ai/v1/chat/completions",
+        clave: claveZro, modelo: "deepseek-v4.1-flash",
+        etiqueta: "zro" })]);
+    if (claveKiwi) proveedores.push(["LLM.kiwi MiniMax M3", () =>
+      llamarCompatible({
+        url: "https://api.llm.kiwi/v1/chat/completions",
+        clave: claveKiwi, modelo: "minimax-m3",
+        etiqueta: "llmkiwi" })]);
+    if (claveRouteway) proveedores.push(["Routeway Gemma4", () =>
+      llamarCompatible({
+        url: "https://api.routeway.ai/v1/chat/completions",
+        clave: claveRouteway,
+        modelo: "gemma-4-26b-a4b-it-luminous:free",
+        etiqueta: "routeway" })]);
+    if (claveOrca) proveedores.push(["OrcaRouter GLM Flash", () =>
+      llamarCompatible({
+        url: "https://api.orcarouter.ai/v1/chat/completions",
+        clave: claveOrca, modelo: "z-ai/glm-5.3-flash-free",
+        etiqueta: "orcarouter" })]);
+    if (claveBazaar) proveedores.push(["BazaarLink Qwen3.7", () =>
+      llamarCompatible({
+        url: "https://api.bazaarlink.ai/v1/chat/completions",
+        clave: claveBazaar, modelo: "qwen/qwen3.7-flash:free",
+        etiqueta: "bazaarlink",
+        extra: { enable_thinking: false } })]);
+    if (claveLlmtr) proveedores.push(["LLMTR Nemotron VL", () =>
+      llamarCompatible({
+        url: "https://llmtr.com/v1/chat/completions",
+        clave: claveLlmtr,
+        modelo: "nvidia/nemotron-3.5-super-vl-free",
+        etiqueta: "llmtr", extra: { reasoning: false } })]);
+    if (claveTokenHarbor) proveedores.push(["TokenHarbor MiMo", () =>
+      llamarCompatible({
+        url: "https://tokenharbor.ai/v1/chat/completions",
+        clave: claveTokenHarbor, modelo: "mimo-v2.6-flash:free",
+        etiqueta: "tokenharbor" })]);
+    if (clavePollinations) proveedores.push(["Pollinations Kimi", () =>
+      llamarCompatible({
+        url: "https://gen.pollinations.ai/v1/chat/completions",
+        clave: clavePollinations, modelo: "moonshotai/kimi-k2.6",
+        etiqueta: "pollinations" })]);
+    if (claveVaaya) proveedores.push(["Vaaya Gemma4", () =>
+      llamarCompatible({
+        url: "https://vaaya.ai/api/llm/v1/chat/completions",
+        clave: claveVaaya, modelo: "google/gemma-4-26b-a4b-it:free",
+        etiqueta: "vaaya" })]);
+    if (claveZenmux) proveedores.push(["ZenMux GLM-4.6V", () =>
+      llamarCompatible({
+        url: "https://zenmux.ai/api/v1/chat/completions",
+        clave: claveZenmux, modelo: "z-ai/glm-4.6v-flash-free",
+        etiqueta: "zenmux" })]);
+    if (claveMixlayer) proveedores.push(["Mixlayer Qwen3.5-4B", () =>
+      llamarCompatible({
+        url: "https://mixlayer.ai/v1/chat/completions",
+        clave: claveMixlayer, modelo: "qwen/qwen3.5-4b-free",
+        etiqueta: "mixlayer", extra: { reasoning_effort: "none" } })]);
+    if (claveMoondream) proveedores.push(["Moondream", () =>
+      llamarCompatible({
+        url: "https://api.moondream.ai/v1/chat/completions",
+        clave: claveMoondream, modelo: "moondream3-preview",
+        etiqueta: "moondream", contenido: contenidoGroq })]);
+    if (claveInferbase) proveedores.push(["Inferbase Gemma4-31B", () =>
+      llamarCompatible({
+        url: "https://api.inferbase.ai/v1/chat/completions",
+        clave: claveInferbase, modelo: "google-gemma-4-31b-it",
+        etiqueta: "inferbase", contenido: contenidoGroq,
+        maxTokens: Math.min(maxTokens, 1024) })]);
+    if (clavePlugsky) proveedores.push(["Plugsky Lite", () =>
+      llamarCompatible({
+        url: "https://api.plugsky.com/v1/chat/completions",
+        clave: clavePlugsky, modelo: "plugsky-lite",
+        etiqueta: "plugsky", contenido: contenidoGroq,
+        maxTokens: Math.min(maxTokens, 2000) })]);
+    if (claveFreeInference) proveedores.push(["FreeInference Qwen3.6", () =>
+      llamarCompatible({
+        url: "https://freeinference.org/v1/chat/completions",
+        clave: claveFreeInference, modelo: "qwen3.6-35b",
+        etiqueta: "freeinference" })]);
+    if (claveSimpleLlm) proveedores.push(["SimpleLLM Gemma4-E4B", () =>
+      llamarCompatible({
+        url: "https://api.simplellm.eu/v1/chat/completions",
+        clave: claveSimpleLlm, modelo: "free-gemma-4-E4B",
+        etiqueta: "simplellm", contenido: contenidoGroq })]);
+    if (claveMegaNova) proveedores.push(["MegaNova Mistral Small", () =>
+      llamarCompatible({
+        url: "https://api.meganova.ai/v1/chat/completions",
+        clave: claveMegaNova,
+        modelo: "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+        etiqueta: "meganova", contenido: contenidoGroq,
+        maxTokens: Math.min(maxTokens, 1000) })]);
+    if (claveInpherio) proveedores.push(["Inpherio Qwen3.5-2B", () =>
+      llamarCompatible({
+        url: "https://inpherio.co.uk/v1/chat/completions",
+        clave: claveInpherio, modelo: "qwen3.5:2b",
+        etiqueta: "inpherio", contenido: contenidoGroq,
+        maxTokens: Math.min(maxTokens, 1000) })]);
+    if (claveSamba) proveedores.push(["SambaNova Gemma4", () =>
+      llamarCompatible({
+        url: "https://api.sambanova.ai/v1/chat/completions",
+        clave: claveSamba, modelo: "gemma-4-31B-it",
+        etiqueta: "sambanova" })]);
+    if (claveGithub) proveedores.push(["GitHub GPT-4o-mini", () =>
+      llamarCompatible({
+        url: "https://models.github.ai/inference/chat/completions",
+        clave: claveGithub, modelo: "openai/gpt-4o-mini",
+        etiqueta: "github", contenido: contenidoGroq })]);
+    if (claveNvidia) proveedores.push(["NVIDIA Nemotron VL", () =>
+      llamarCompatible({
+        url: "https://integrate.api.nvidia.com/v1/chat/completions",
+        clave: claveNvidia,
+        modelo: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        etiqueta: "nvidia",
+        extra: { chat_template_kwargs: { enable_thinking: false } } })]);
+    if (claveDashscope) proveedores.push(["Alibaba Qwen3-VL", () =>
+      llamarCompatible({
+        url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+        clave: claveDashscope, modelo: "qwen3-vl-plus",
+        etiqueta: "dashscope",
+        extra: { enable_thinking: false } })]);
     if (claveGemini)
       proveedores.push(["Gemini Flash", () => llamarGemini("gemini-3.8-flash")]);
     if (claveOpenRouter) for (const m of MODELOS_OPENROUTER)
       proveedores.push(["OpenRouter "+m, () => llamarOpenRouter(m)]);
     if (claveGemini)
       proveedores.push(["Gemini Lite31", () => llamarGemini("gemini-3.1-flash-lite")]);
+    proveedores.push(["Kilo Nemotron Omni", () => llamarCompatible({
+      url: "https://ai-gateway.kilo.ai/api/v1/chat/completions",
+      modelo: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      etiqueta: "kilo",
+      extra: { chat_template_kwargs: { enable_thinking: false } } })]);
+    proveedores.push(["OVH Qwen2.5-VL-72B", () => llamarCompatible({
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      modelo: MODELOS_OVH[1], etiqueta: "ovh",
+      maxTokens: Math.min(maxTokens, 1000) })]);
+    // Creditos de prueba finitos sin tarjeta: solo si todo lo
+    // renovable ha fallado, para no quemarlos. Nunca cargar saldo.
+    if (claveParalon) proveedores.push(["ParalonCloud Qwen3.8", () =>
+      llamarCompatible({
+        url: "https://paraloncloud.com/v1/chat/completions",
+        clave: claveParalon, modelo: "qwen3.8-27b",
+        etiqueta: "paralon", contenido: contenido2 })]);
+    if (claveBf16) proveedores.push(["BF16 GLM-5.3 Flash VL", () =>
+      llamarCompatible({
+        url: "https://api.bf16.ai/v1/chat/completions",
+        clave: claveBf16, modelo: "zai-org/glm-5.3-flash-uncensored",
+        etiqueta: "bf16" })]);
+    if (claveUncensored) proveedores.push(["UncensoredLabs MiniMax", () =>
+      llamarCompatible({
+        url: "https://uncensoredlabs.dev/v1/chat/completions",
+        clave: claveUncensored, modelo: "minimax-m3.1-flash",
+        etiqueta: "uncensoredlabs" })]);
     if (cuenta && token) proveedores.push(["Cloudflare Gemma4",
       () => llamar(MODELO)]);
     let llamada: any = null;
     const intentos: any[] = [];
     const fallos: string[] = [];
     for (const [nombre, fn] of proveedores) {
+      if (Date.now() - inicioCadena > limiteCadenaMs - 5000) {
+        fallos.push(nombre + " sin-presupuesto");
+        continue;
+      }
       try {
         llamada = await fn();
         for (let intento = 0; !llamada.okHttp &&

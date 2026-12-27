@@ -190,11 +190,16 @@ def titulo_descriptivo(ingredientes, pasos):
         ("pulled pork", "pulled pork"), ("carne de cerdo", "carne de cerdo"),
         ("jamón", "jamon"), ("queso", "queso"), ("pollo", "pollo"),
         ("atún", "atun"), ("chorizo", "chorizo"), ("bacon", "bacon"),
-        ("espinacas", "espinacas"), ("champiñones", "champinones"))
+        ("espinacas", "espinacas"), ("champiñones", "champinones"),
+        ("huevo", "huevo"), ("mozzarella", "mozzarella"))
         if clave in ing]
     if "teque" in todo:
         forma = "Tequeños"
-    elif "pan de molde" in todo and re.search(r"plieg|dobla|pan de molde", todo):
+    elif "tostada" in todo or (re.search(r"rebanada de pan|pan brioche", todo)
+            and "huevo" in todo
+            and not re.search(r"plieg|dobla|cierra", todo)):
+        forma = "Tostada"
+    elif "pan de molde" in todo and re.search(r"plieg|dobla|cierra|pan de molde", todo):
         forma = "Sándwiches de pan de molde"
     elif re.search(r"enroll|rollito", todo):
         forma = "Rollitos"
@@ -213,6 +218,8 @@ def titulo_descriptivo(ingredientes, pasos):
     else:
         return ""
     titulo = forma
+    if forma != "Tostada":
+        rellenos = [r for r in rellenos if r not in ("huevo", "mozzarella")]
     if rellenos:
         titulo += " con " + " y ".join(rellenos[:2])
     if re.search(r"freidora de aire|air ?fryer", todo):
@@ -2443,6 +2450,17 @@ def procesar(trabajo):
                                    if pegadas else "")})
         DECISIONES_FUSION.clear()
     borrador["pasos"] = sanear(borrador["pasos"], maximo=40)
+    # v189: titulo-relato («Kinder bueno Gigante, mi segundo gran
+    # viral...») -> el plato antes de la coma, literal de la fuente.
+    _coma = str(borrador.get("titulo") or "").find(",")
+    if _coma > 0:
+        _antes = borrador["titulo"][:_coma].strip()
+        _despues = borrador["titulo"][_coma + 1:].strip().lower()
+        if 2 <= len(_antes.split()) <= 6 and re.match(
+                r"(mi|la receta|el plato|una receta|un plato|os |te |se |es |fue|viral)",
+                _despues):
+            borrador["titulo"] = _antes
+    log(trabajo.get("id", "?"), "titulo_final", borrador.get("titulo", ""))
     # v156: gancho generico o sin titulo -> descriptivo de lo visto.
     if (not borrador["titulo"] or borrador["titulo"].lower().startswith("receta de @")
             or es_titulo_generico(borrador["titulo"])):
