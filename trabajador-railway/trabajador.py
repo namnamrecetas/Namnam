@@ -2477,7 +2477,10 @@ def procesar(trabajo):
             borrador["titulo"] = _antes
     borrador["titulo"] = normalizar_titulo_plato(
         borrador.get("titulo", ""))
-    log(trabajo.get("id", "?"), "titulo_final", borrador.get("titulo", ""))
+    log(trabajo.get("id", "?"), "titulo_final", borrador.get("titulo", ""),
+        "ing", len(borrador.get("ingredientes") or []),
+        "pasos", len(borrador.get("pasos") or []),
+        borrador.get("ingredientes"))
     # v156: gancho generico o sin titulo -> descriptivo de lo visto.
     if (not borrador["titulo"] or borrador["titulo"].lower().startswith("receta de @")
             or es_titulo_generico(borrador["titulo"])):
