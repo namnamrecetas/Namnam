@@ -1918,9 +1918,13 @@ class Manejador(BaseHTTPRequestHandler):
                                                "válido."})
         cuenta, error = autenticar(self.headers, "una")
         if error:
+            # v166: v165 no dejo log si la sesion fallaba; imposible
+            # distinguir "no llego" de "auth rechazada".
+            log(f"portada auth-error {error[1]}")
             return self._error(error)
         url = str(datos.get("url") or "").strip()[:500]
         codigo = shortcode(url)
+        log(f"portada {codigo} inicio")
         if not codigo:
             return self._json(400, {
                 "error": "url-no-valida",
