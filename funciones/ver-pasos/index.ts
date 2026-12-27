@@ -304,7 +304,7 @@ Deno.serve(async (req) => {
   const pasada = [2,3].includes(Number((cuerpo.contexto || {}).pasada)) ? Number((cuerpo.contexto || {}).pasada) : 1;
   const segundosCache = (Array.isArray(cuerpo.fotogramas) ? cuerpo.fotogramas : []).map((f:any)=>Math.round(Number(f.segundo)||0)).join(",");
   const esPortada = (cuerpo.contexto || {}).tarea === "portada";
-  const claveCache = shortcode ? shortcode + (esPortada ? ":portada-v175" : ":p" + pasada) + (pasada===3 ? ":" + ((cuerpo.contexto||{}).faltan_cantidades||[]).join("|") + ":" + segundosCache : "") : "";
+  const claveCache = shortcode ? shortcode + (esPortada ? ":portada-v176" : ":p" + pasada) + (pasada===3 ? ":" + ((cuerpo.contexto||{}).faltan_cantidades||[]).join("|") + ":" + segundosCache : "") : "";
   if (claveCache && cache.has(claveCache)) {
     const c = cache.get(claveCache)!;
     if (Date.now() - c.cuando < 30 * 60 * 1000) {
@@ -382,7 +382,7 @@ Deno.serve(async (req) => {
               { role: "system", content: esPortada ? PROMPT_PORTADA : pasada===3 ? PROMPT_DIRIGIDA : PROMPT },
               { role: "user", content: contenido },
             ],
-            max_tokens: esPortada ? 500 : 1100,
+            max_tokens: esPortada ? 1200 : 1100,
             chat_template_kwargs: { enable_thinking: false },
             temperature: (esPortada || pasada===3) ? 0 : 0.2,
           }),
@@ -410,7 +410,7 @@ Deno.serve(async (req) => {
       };
     };
     const sistema = esPortada ? PROMPT_PORTADA : pasada===3 ? PROMPT_DIRIGIDA : PROMPT;
-    const maxTokens = esPortada ? 500 : 1100;
+    const maxTokens = esPortada ? 1200 : 1100;
     const temperatura = (esPortada || pasada===3) ? 0 : 0.2;
     // Gemini: generateContent con inline_data jpeg por fotograma.
     const llamarGemini = async (soloModelo = "") => {
@@ -510,7 +510,21 @@ Deno.serve(async (req) => {
     const parsear=(texto:any)=>{try{const m=String(texto||"").match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:"{}")}catch{return{}}};
     const conCantidad=(x:any)=>/\d|un[ao]?\s|punado|cucharad|chorro|loncha|rebanada|tapa|tira|cuenco|plato|bolsa|envase|base abundante|capa|al gusto|media|medio/i.test(String(x&&x.cantidad||x||""));
     const puntuar=(l:any)=>{const d=parsear(l.texto);
-      if(esPortada){const c=Array.isArray(d.candidatos)?d.candidatos:[];const v=c.filter((x:any)=>x&&x.plato_visible!==false&&x.completo!==false&&!x.cara&&!x.mano&&Number(x.fraccion_plato||0)>=0.22);return{ok:v.length>0,puntos:v.length*10,datos:d};}
+      if(esPortada){const c=Array.isArray(d.candidatos)?d.candidatos:[];
+        // v176: puntuar con la MISMA puerta que la seleccion final.
+        // v175: Gemini Lite pasaba puntuar (plato visible) y cortaba
+        // la cadena, pero su candidato moria despues (caja pequena/
+        // ausente, nitidez<3 o fotograma fuera de rango) y caja=null
+        // sin escalar a Flash/OpenRouter/Groq/Cloudflare (DUso/DUxy
+        // 04:39, dos miradas, caja False en ambas).
+        const v=c.filter((x:any)=>{if(!x||x.plato_visible===false||x.completo===false||x.cara||x.mano)return false;
+          if(!(Number(x.fraccion_plato||0)>=0.22))return false;
+          if(Math.max(1,Math.min(5,Number(x.nitidez)||3))<3)return false;
+          const fi=Math.round(Number(x.fotograma));
+          if(!(fi>=0&&fi<fotogramas.length))return false;
+          const c2=x.caja||{};const nums=[c2.x_min,c2.y_min,c2.x_max,c2.y_max].map(Number);
+          return nums.every((n:number)=>Number.isFinite(n))&&nums[2]-nums[0]>=180&&nums[3]-nums[1]>=120;});
+        return{ok:v.length>0,puntos:v.length*10,datos:d};}
       const ing=Array.isArray(d.ingredientes)?d.ingredientes:[];const pasos=Array.isArray(d.pasos)?d.pasos:[];
       const titulo=String(d.titulo||"").trim();const tituloOk=!!titulo&&!/receta de @|idea de cena|cena rapida/i.test(titulo);
       const cant=ing.filter(conCantidad).length;
@@ -592,6 +606,7 @@ Deno.serve(async (req) => {
     const textoModelo = llamada.texto;
     const diagnostico = {
       modelo: llamada.modelo,
+      cadena_fallos: fallos.join("; ").slice(0, 240),
       finish_reason: llamada.finish,
       content_len: llamada.texto.length,
       reasoning_len: llamada.razonamiento,
@@ -691,6 +706,13 @@ Deno.serve(async (req) => {
           fotogramaPortada = mejor.fi;
         }
       } catch { /* caja null: reserva saliencia */ }
+      // v176: motivo exacto en diagnostico, nunca caja False a secas.
+      (diagnostico as any).portada_candidatos = (() => {
+        try { const p3 = JSON.parse((String(textoModelo).match(/\{[\s\S]*\}/) || ["{}"])[0]);
+          return Array.isArray(p3.candidatos) ? p3.candidatos.length : 0;
+        } catch { return -1; } })();
+      (diagnostico as any).portada_motivo = cajaPortada ? "ok" :
+        "sin-candidato-valido(caja/nitidez/fraccion/cara/mano)";
     }
     if (claveCache && ((pasos.length || ingredientes.length) || cajaPortada) && !(pasada===3 && !ingredientes.length)) { // v126 vacio dirigido no cachea
       cache.set(claveCache, { cuando: Date.now(), pasos, ingredientes, titulo,
