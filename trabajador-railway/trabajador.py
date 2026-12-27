@@ -106,7 +106,7 @@ CONDIMENTOS = re.compile(
     r"oregano|orégano|curry|curcuma|cúrcuma|canela|nuez moscada|"
     r"guindilla|escamas|perejil|cilantro|romero|tomillo|laurel|"
     r"ajo en polvo|cebolla en polvo|azucar|azúcar|edulcorante|"
-    r"vinagre|zumo de limon|zumo de limón)\b", re.I)
+    r"vinagre|zumo de limon|zumo de limón|pimenta|pimenta-do-reino|a gosto)\b", re.I)
 GENERICOS_ING = {"hamburguesas", "hamburguesa", "pizza", "pasta",
                  "ensalada", "sopa", "postre", "receta",
                  "ingredientes", "preparacion", "preparación"}
@@ -114,7 +114,7 @@ CANTIDAD_PALABRA = re.compile(
     r"\b(un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|"
     r"diez|once|doce|media|medio|cuarto|chorrito|chorro|pizca|"
     r"punado|puñado|nuez|vaso|taza|cucharada|cucharadita|bloques?|"
-    r"pegote|montoncito|poquito|poco|recipiente|cuencos?|platos?|sarten|lonchas?|fetas?|"
+    r"pegote|montoncito|poquito|poco|pouco|pouca|pitada|punhado|colher(?:es)?|x[ií]cara|copo|fio|recipiente|cuencos?|platos?|sarten|lonchas?|fetas?|"
     r"taquitos?|dados?|tiras?|rebanadas?|dientes?|filetes?|"
     r"rodajas?|hasta casi cubrir|"
     r"hasta cubrir|en spray|aprox)", re.I)
@@ -1793,7 +1793,9 @@ def tiene_cantidad(linea):
                  r"pulguita|pastelito|ración|racion|porción|porcion|"
                  r"persona|huevo)\b", t):
         return True
-    return "al gusto" in t and es_condimento(t)
+    if re.search(r"\b(um|uma)\s+(pouco|pouca|fio|pitada|punhado)\b", t):
+        return True
+    return ("al gusto" in t or "a gosto" in t) and es_condimento(t)
 
 
 def principales_sin_cantidad(borrador):
