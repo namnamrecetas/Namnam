@@ -1066,22 +1066,29 @@ def _puntuar_portada_heuristica(m):
     return round(max(0.0, min(100.0, puntos)), 1)
 
 
-def _pasa_puertas_heuristica(m):
+def _motivos_puertas_heuristica(m):
+    # v187: motivos por fotograma para el log (diagnostico sin
+    # suposiciones: brava v186 solo dejo 2 candidatas y no se
+    # sabia por que cayeron los otros 8 fotogramas).
     x0, y0, x1, y1 = m["caja"]
-    return (
-        0.14 <= m["exposicion"] <= 0.86
-        and m["negros"] < 0.34 and m["blancos"] < 0.38
-        and m["gradiente"] >= 0.014 and m["lap_var"] >= 0.00028
-        and 0.15 <= m["area"] <= 0.80
-        and x1 - x0 >= 0.32 and y1 - y0 >= 0.22
-        and m["bordes"] <= 3
-        and 0.30 <= m["centroide"][0] <= 0.70
-        and 0.26 <= m["centroide"][1] <= 0.74
-        and m["masa_centro"] >= 0.42
-        and m.get("riesgo_piel", 0.0) <= 0.012
-        and (m["saturacion"] >= 0.10 or m["calidos"] >= 0.16)
-        and m["texto_proxy"] <= 0.16
-    )
+    motivos = []
+    if not 0.14 <= m["exposicion"] <= 0.86: motivos.append("exposicion")
+    if m["negros"] >= 0.34 or m["blancos"] >= 0.38: motivos.append("extremos")
+    if m["gradiente"] < 0.014 or m["lap_var"] < 0.00028: motivos.append("nitidez")
+    if not 0.15 <= m["area"] <= 0.80: motivos.append("area")
+    if x1 - x0 < 0.32 or y1 - y0 < 0.22: motivos.append("caja")
+    if m["bordes"] > 3: motivos.append("bordes")
+    if not (0.30 <= m["centroide"][0] <= 0.70
+            and 0.26 <= m["centroide"][1] <= 0.74): motivos.append("centroide")
+    if m["masa_centro"] < 0.42: motivos.append("masa-centro")
+    if m.get("riesgo_piel", 0.0) > 0.012: motivos.append("piel")
+    if m["saturacion"] < 0.10 and m["calidos"] < 0.16: motivos.append("color")
+    if m["texto_proxy"] > 0.16: motivos.append("texto-proxy")
+    return motivos
+
+
+def _pasa_puertas_heuristica(m):
+    return not _motivos_puertas_heuristica(m)
 
 
 def _estabilidad_portada_heuristica(mp4, carpeta, cand, dur):
@@ -1112,17 +1119,36 @@ def _estabilidad_portada_heuristica(mp4, carpeta, cand, dur):
 def _candidatos_portada_heuristica_sin_cerrojo(mp4, carpeta, dur, codigo=""):
     fracs = (0.0, 0.03, 0.06, 0.10,
              0.74, 0.82, 0.88, 0.92, 0.96, 0.995)
+    # v187: si la primera pasada deja menos de 2 candidatas de
+    # reserva (>=60), segunda pasada densa entre huecos: brava
+    # v186 solo tuvo 2 candidatas y la mejor llevaba texto
+    # encima (OCR 216 caracteres). Mas momentos, mismas puertas.
+    extra = (0.01, 0.05, 0.08, 0.13,
+             0.68, 0.71, 0.77, 0.79, 0.85, 0.90, 0.94, 0.98)
     candidatos = []
-    for frac in fracs:
-        m = _metricas_portada_heuristica(mp4, carpeta, frac, dur)
-        if not m or not _pasa_puertas_heuristica(m):
-            continue
-        m["puntos"] = _puntuar_portada_heuristica(m)
-        if m["puntos"] >= 55:
-            candidatos.append(m)
+    rechazos = {}
+    for pasada, lista in enumerate((fracs, extra)):
+        if pasada and sum(1 for m in candidatos
+                          if m["puntos"] >= 60) >= 2:
+            break
+        for frac in lista:
+            m = _metricas_portada_heuristica(mp4, carpeta, frac, dur)
+            if not m:
+                rechazos["sin-fotograma"] = rechazos.get("sin-fotograma", 0) + 1
+                continue
+            motivos = _motivos_puertas_heuristica(m)
+            if motivos:
+                for motivo in motivos:
+                    rechazos[motivo] = rechazos.get(motivo, 0) + 1
+                continue
+            m["puntos"] = _puntuar_portada_heuristica(m)
+            if m["puntos"] >= 55:
+                candidatos.append(m)
+            else:
+                rechazos["puntos<55"] = rechazos.get("puntos<55", 0) + 1
     candidatos.sort(key=lambda m: m["puntos"], reverse=True)
     finales = []
-    for cand in candidatos[:4]:
+    for cand in candidatos[:6]:
         diferencia = _estabilidad_portada_heuristica(
             mp4, carpeta, cand, dur)
         cand["diferencia"] = round(diferencia, 4)
@@ -1143,9 +1169,15 @@ def _candidatos_portada_heuristica_sin_cerrojo(mp4, carpeta, dur, codigo=""):
             "piel", round(mejor["piel_suave"], 3),
             "riesgo_piel", round(mejor.get("riesgo_piel", 0.0), 3),
             "gradiente", round(mejor["gradiente"], 3),
-            "diferencia", mejor.get("diferencia"))
+            "diferencia", mejor.get("diferencia"),
+            "todas", ",".join(f"{m['frac']:.3f}:{m['puntos']}"
+                               for m in finales),
+            "rechazos", ",".join(f"{k}={v}" for k, v in
+                                  sorted(rechazos.items())))
     else:
-        log("portada-heuristica", codigo or "?", "sin-candidata")
+        log("portada-heuristica", codigo or "?", "sin-candidata",
+            "rechazos", ",".join(f"{k}={v}" for k, v in
+                                  sorted(rechazos.items())))
     return finales
 
 
@@ -1189,7 +1221,7 @@ def _filtro_portada_heuristica(mp4, cand):
             salida_h = int(round(salida_h * 720 / salida_w / 2) * 2)
             salida_w = 720
         salida_w = max(120, salida_w); salida_h = max(240, salida_h // 2 * 2)
-        filtro = (f"crop=iw*{cw:.4f}:ih*{ch:.4f}:iw*{vx0:.4f}:ih*{vy0:.4f},"
+        filtro = (f"crop=trunc(iw*{cw:.4f}/2)*2:trunc(ih*{ch:.4f}/2)*2:iw*{vx0:.4f}:ih*{vy0:.4f},"
                   f"scale={salida_w}:{salida_h}:flags=lanczos")
         return filtro, (salida_w, salida_h), True
     # Banda D: todo el ancho, foco en el centroide de la mancha.
@@ -1201,7 +1233,7 @@ def _filtro_portada_heuristica(mp4, cand):
     y = min(max(0.0, cy - ch / 2), alto - ch) / alto
     salida_w = min(960, ancho) // 2 * 2
     salida_h = salida_w * 9 // 16 // 2 * 2
-    filtro = (f"crop=iw*{cw/ancho:.4f}:ih*{ch/alto:.4f}:"
+    filtro = (f"crop=trunc(iw*{cw/ancho:.4f}/2)*2:trunc(ih*{ch/alto:.4f}/2)*2:"
               f"iw*{x:.4f}:ih*{y:.4f},"
               f"scale={salida_w}:{salida_h}:flags=lanczos")
     return filtro, (salida_w, salida_h), False
@@ -1221,41 +1253,107 @@ def _ocr_portada_heuristica(ruta, segundo):
     return lineas
 
 
-def _renderizar_portada_heuristica(mp4, carpeta, dur, cand, codigo=""):
-    filtro, salida, vertical = _filtro_portada_heuristica(mp4, cand)
-    for escala, calidad in ((1.0, "3"), (1.0, "4"), (1.0, "5"),
-                            (0.875, "5"), (0.75, "6")):
-        ancho = max(60, int(round(salida[0] * escala / 2) * 2))
-        alto = max(60, int(round(salida[1] * escala / 2) * 2))
-        ruta = carpeta / f"portada-heur-{int(cand['frac']*1000)}-{ancho}.jpg"
-        vf = filtro.replace(f"scale={salida[0]}:{salida[1]}",
-                            f"scale={ancho}:{alto}")
-        try:
-            ffmpeg("-ss", f"{max(0.0, dur * cand['frac']):.2f}",
-                   "-i", str(mp4), "-frames:v", "1", "-vf", vf,
-                   "-q:v", calidad, str(ruta), timeout=30)
-            datos = ruta.read_bytes()
-        except Exception:
+def _filtros_portada_heuristica(mp4, cand):
+    """v187: variantes de recorte del mismo fotograma. Si el OCR
+    rechaza el principal por texto encima (brava v186: 216
+    caracteres en la banda), se prueba la caja del plato en
+    vertical y la banda desplazada arriba/abajo, siempre con la
+    caja del plato >=85% dentro: plato entero, texto fuera."""
+    principal = _filtro_portada_heuristica(mp4, cand)
+    variantes = [(principal[0], principal[1], principal[2], "principal")]
+    ancho, alto = _dimensiones_video(mp4, cand)
+    x0, y0, x1, y1 = cand["caja"]
+    # Vertical sobre la caja con margen (minimo 58%x42% como v186)
+    cw = min(1.0, max(x1 - x0 + 0.14, 0.58))
+    ch = min(1.0, max(y1 - y0 + 0.12, 0.42))
+    cx, cy = cand["centroide"]
+    vx0 = min(max(0.0, cx - cw / 2), max(0.0, 1 - cw))
+    vy0 = min(max(0.0, cy - ch / 2), max(0.0, 1 - ch))
+    salida_h = min(960, max(480, int(ch * alto)))
+    salida_w = int(round(salida_h * (cw * ancho) / (ch * alto) / 2) * 2)
+    if salida_w > 720:
+        salida_h = int(round(salida_h * 720 / salida_w / 2) * 2)
+        salida_w = 720
+    salida_w = max(120, salida_w); salida_h = max(240, salida_h // 2 * 2)
+    filtro_v = (f"crop=trunc(iw*{cw:.4f}/2)*2:trunc(ih*{ch:.4f}/2)*2:"
+                f"iw*{vx0:.4f}:ih*{vy0:.4f},"
+                f"scale={salida_w}:{salida_h}:flags=lanczos")
+    if filtro_v != principal[0]:
+        variantes.append((filtro_v, (salida_w, salida_h), True, "caja"))
+    # Ventana vertical desplazada arriba/abajo (texto en un
+    # tercio): solo si la caja del plato sigue >=85% dentro.
+    for nombre, vy in (("caja-alta", vy0 - 0.14),
+                       ("caja-baja", vy0 + 0.14)):
+        vy = min(max(0.0, vy), max(0.0, 1 - ch))
+        dentro = max(0.0, min(y1, vy + ch) - max(y0, vy))
+        if dentro < 0.85 * max(0.01, y1 - y0):
             continue
-        if not (0 < len(datos) <= 140000):
-            continue
-        lineas = _ocr_portada_heuristica(ruta, round(dur * cand["frac"]))
-        if lineas is None:
-            return None
-        texto = " ".join(lineas)
-        if (any(RE_PORTADA_MALA.search(l) for l in lineas)
-                or len(texto) > 30 or len(lineas) > 3):
-            log("portada-heuristica", codigo or "?", "rechazada-ocr",
-                round(cand["frac"], 3), len(texto), len(lineas))
-            return None
-        origen = "fotograma-heuristico-vertical" if vertical \
-            else "fotograma-heuristico"
-        log("portada-heuristica", codigo or "?", "aceptada",
-            round(cand["frac"], 3), cand["puntos"], origen)
-        return ("data:image/jpeg;base64,"
-                + base64.b64encode(datos).decode(), origen)
-    return None
+        filtro_d = (f"crop=trunc(iw*{cw:.4f}/2)*2:"
+                    f"trunc(ih*{ch:.4f}/2)*2:iw*{vx0:.4f}:ih*{vy:.4f},"
+                    f"scale={salida_w}:{salida_h}:flags=lanczos")
+        if all(filtro_d != v[0] for v in variantes):
+            variantes.append((filtro_d, (salida_w, salida_h),
+                              True, nombre))
+    # Banda 16:9 desplazada, solo si la caja cabe >=85% dentro
+    banda_h = ancho * 9 / 16
+    if banda_h < alto:
+        frac_banda = banda_h / alto
+        for nombre, centro in (("banda-alta", cy - 0.20),
+                               ("banda-baja", cy + 0.20)):
+            by0 = min(max(0.0, centro - frac_banda / 2), 1 - frac_banda)
+            dentro = max(0.0, min(y1, by0 + frac_banda) - max(y0, by0))
+            if dentro < 0.85 * max(0.01, y1 - y0):
+                continue
+            salida_w = min(960, ancho) // 2 * 2
+            salida_h = salida_w * 9 // 16 // 2 * 2
+            filtro_b = (f"crop=iw:trunc(ih*{frac_banda:.4f}/2)*2:"
+                        f"0:ih*{by0:.4f},"
+                        f"scale={salida_w}:{salida_h}:flags=lanczos")
+            if all(filtro_b != v[0] for v in variantes):
+                variantes.append((filtro_b, (salida_w, salida_h),
+                                  False, nombre))
+    return variantes
 
+
+def _renderizar_portada_heuristica(mp4, carpeta, dur, cand, codigo=""):
+    for filtro, salida, vertical, variante in \
+            _filtros_portada_heuristica(mp4, cand):
+        for escala, calidad in ((1.0, "3"), (1.0, "4"), (1.0, "5"),
+                                (0.875, "5"), (0.75, "6")):
+            ancho = max(60, int(round(salida[0] * escala / 2) * 2))
+            alto = max(60, int(round(salida[1] * escala / 2) * 2))
+            ruta = carpeta / (f"portada-heur-{int(cand['frac']*1000)}"
+                              f"-{variante}-{ancho}.jpg")
+            vf = filtro.replace(f"scale={salida[0]}:{salida[1]}",
+                                f"scale={ancho}:{alto}")
+            try:
+                ffmpeg("-ss", f"{max(0.0, dur * cand['frac']):.2f}",
+                       "-i", str(mp4), "-frames:v", "1", "-vf", vf,
+                       "-q:v", calidad, str(ruta), timeout=30)
+                datos = ruta.read_bytes()
+            except Exception:
+                continue
+            if not (0 < len(datos) <= 140000):
+                continue
+            lineas = _ocr_portada_heuristica(
+                ruta, round(dur * cand["frac"]))
+            if lineas is None:
+                return None
+            texto = " ".join(lineas)
+            if (any(RE_PORTADA_MALA.search(l) for l in lineas)
+                    or len(texto) > 30 or len(lineas) > 3):
+                log("portada-heuristica", codigo or "?",
+                    "rechazada-ocr", round(cand["frac"], 3),
+                    variante, len(texto), len(lineas))
+                break  # siguiente variante de recorte
+            origen = "fotograma-heuristico-vertical" if vertical \
+                else "fotograma-heuristico"
+            log("portada-heuristica", codigo or "?", "aceptada",
+                round(cand["frac"], 3), cand["puntos"], origen,
+                variante)
+            return ("data:image/jpeg;base64,"
+                    + base64.b64encode(datos).decode(), origen)
+    return None
 
 
 def portada_receta_info(mp4, carpeta, dur, portada_https="",
@@ -1336,8 +1434,13 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
                         + base64.b64encode(datos).decode(),
                         origen)
         # v186: cadena IA quemada/sin caja -> heuristica estricta.
-        for cand in heuristicas[:4]:
-            if cand["puntos"] < 60 or cand["frac"] in probadas:
+        # v187: reserva >=55 (antes 60): las puertas duras y el
+        # OCR limpio no cambian; brava v186 tenia una segunda
+        # candidata 55-59 que se saltaba en silencio.
+        for cand in heuristicas[:6]:
+            if cand["puntos"] < 55 or cand["frac"] in probadas:
+                log("portada-heuristica", codigo or "?", "saltada",
+                    round(cand["frac"], 3), cand["puntos"])
                 continue
             resultado = _renderizar_portada_heuristica(
                 mp4, carpeta, dur, cand, codigo=codigo)
