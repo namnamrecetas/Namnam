@@ -42,7 +42,7 @@ Entorno opcional:
   WHISPER_CMD="..."     transcriptor local con {wav} y {json}
   RAPIDOCR=1            rapidocr si está instalado (no en Railway)
 """
-import base64, hashlib, hmac, json, os, re, shutil, subprocess, sys
+import base64, hashlib, hmac, json, math, os, re, shutil, subprocess, sys
 import unicodedata
 import tempfile, threading, time, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -68,13 +68,14 @@ UA = ("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
 TOPE_ACTIVOS_GRATIS = 2
 TOPE_ACTIVOS_PREMIUM = 80
 TOPE_COLA_GLOBAL = 120
-CADUCA_TERMINADO = 30 * 60  # s; después, 404 trabajo-perdido
+CADUCA_TERMINADO = 3 * 60 * 60  # v186: 3 h; movil en segundo plano no pierde el resultado (antes 30 min)
 
 trabajos = {}
 cerrojo = threading.RLock()  # vista_publica->posicion re-entra
 cola = []  # FIFO: la posición que se devuelve es la real
 semaforo = threading.Semaphore(2)  # v155: 2 recetas en paralelo (red/vision); OCR con cerrojo propio
 cerrojo_ocr = threading.Semaphore(1)
+cerrojo_heuristica = threading.Semaphore(1)  # v186: CPU Railway protegida
 
 ING = ("aceite sal pimienta queso pollo carne patata papa cebolla ajo "
        "huevo harina leche mantequilla tomate salsa agua azúcar azucar "
@@ -805,6 +806,458 @@ def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una", fracs=None
     return fracs[indice],filtro,(salida_w,salida_h)
 
 
+# ---------------------------------------------------------------- portada sin IA
+# v186 (Yani 2026-12-27: «¿no hay otra manera que no sea una IA?»):
+# juez matematico local en el trabajador, sin claves, sin cuota y sin
+# dependencias nuevas (ffmpeg + PPM + tesseract, ya en la imagen).
+# No sustituye a la IA: una candidata excepcional (>=78) puede salir
+# sin gastar cadena; el resto va a IA primero y solo si toda la cadena
+# falla se acepta una heuristica >=60. Puertas duras siempre: apertura
+# o tramo final, mancha central grande tipo plato, nitidez, exposicion,
+# poca piel suave (cara/mano), poco texto por OCR y estabilidad entre
+# fotogramas vecinos. Si ninguna pasa, vacia honesta: nunca reserva
+# ciega ni og:image. No entiende semantica como una IA; por eso el
+# umbral es estricto y el origen queda registrado como heuristico.
+
+def _leer_ppm(ruta):
+    try:
+        datos = ruta.read_bytes()
+    except Exception:
+        return None
+    partes, i = [], 0
+    while len(partes) < 4:
+        while i < len(datos) and datos[i:i+1].isspace():
+            i += 1
+        if i < len(datos) and datos[i:i+1] == b"#":
+            while i < len(datos) and datos[i:i+1] != b"\n":
+                i += 1
+            continue
+        j = i
+        while j < len(datos) and not datos[j:j+1].isspace():
+            j += 1
+        if j == i:
+            return None
+        partes.append(datos[i:j]); i = j
+    i += 1
+    try:
+        if partes[0] != b"P6":
+            return None
+        ancho, alto, maximo = int(partes[1]), int(partes[2]), int(partes[3])
+    except Exception:
+        return None
+    pix = datos[i:i + ancho * alto * 3]
+    if ancho < 32 or alto < 32 or maximo != 255 or len(pix) < ancho * alto * 3:
+        return None
+    return ancho, alto, pix
+
+
+def _piel_probable(r, g, b):
+    """Tono piel clasico RGB + Cb/Cr. Solo se usa junto a suavidad
+    local: pan/pollo tienen textura y no deben contar como cara."""
+    if not (r > 90 and g > 35 and b > 15 and r > g > b):
+        return False
+    if max(r, g, b) - min(r, g, b) < 18 or abs(r - g) < 14:
+        return False
+    cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b
+    cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b
+    return 77 <= cb <= 132 and 132 <= cr <= 178
+
+
+def _clamp01(valor):
+    return max(0.0, min(1.0, valor))
+
+
+def _metricas_desde_ppm(ruta, frac):
+    leido = _leer_ppm(ruta)
+    if not leido:
+        return None
+    ancho, alto, pix = leido
+    total = ancho * alto
+    luma = [0.0] * total
+    saliencia = [0.0] * total
+    piel = [False] * total
+    suma_luma = suma_sat = suma_color = 0.0
+    negros = blancos = calidos = 0
+    for k in range(total):
+        r, g, b = pix[k*3], pix[k*3+1], pix[k*3+2]
+        rf, gf, bf = r / 255, g / 255, b / 255
+        mx, mn = max(rf, gf, bf), min(rf, gf, bf)
+        sat = (mx - mn) / mx if mx > 0 else 0.0
+        y = 0.2126 * rf + 0.7152 * gf + 0.0722 * bf
+        luma[k] = y
+        suma_luma += y; suma_sat += sat
+        # Colorfulness tipo Hasler-Susstrunk, simplificado.
+        suma_color += math.hypot(rf - gf, 0.5 * (rf + gf) - bf)
+        negros += y < 0.06
+        blancos += y > 0.94
+        calido = rf > gf > bf and sat > 0.16 and 0.12 < y < 0.88
+        verde_comida = gf >= rf and gf > bf and sat > 0.18
+        calidos += bool(calido or verde_comida)
+        piel[k] = _piel_probable(r, g, b)
+        saliencia[k] = sat * 0.62 + (0.34 if calido else 0.0) \
+            + (0.22 if verde_comida else 0.0)
+    gradiente = [0.0] * total
+    suma_grad = suma_lap2 = 0.0
+    cuenta_lap = 0
+    for yy in range(alto):
+        base = yy * ancho
+        for xx in range(ancho):
+            k = base + xx
+            gx = abs(luma[k] - luma[k-1]) if xx else 0.0
+            gy = abs(luma[k] - luma[k-ancho]) if yy else 0.0
+            gradiente[k] = gx + gy
+            suma_grad += gradiente[k]
+            saliencia[k] += min(0.55, gradiente[k] * 2.4)
+            if 0 < xx < ancho - 1 and 0 < yy < alto - 1:
+                lap = (4 * luma[k] - luma[k-1] - luma[k+1]
+                       - luma[k-ancho] - luma[k+ancho])
+                suma_lap2 += lap * lap; cuenta_lap += 1
+    piel_suave = piel_centro = centro_total = 0
+    piel_suave_set = set()
+    masa_centro = masa_total = 0.0
+    x0c, x1c = int(ancho * 0.15), int(ancho * 0.85)
+    y0c, y1c = int(alto * 0.12), int(alto * 0.88)
+    for yy in range(alto):
+        for xx in range(ancho):
+            k = yy * ancho + xx
+            suave = piel[k] and gradiente[k] < 0.055
+            piel_suave += bool(suave)
+            if suave:
+                piel_suave_set.add(k)
+            masa_total += saliencia[k]
+            if x0c <= xx < x1c and y0c <= yy < y1c:
+                centro_total += 1
+                piel_centro += bool(suave)
+                masa_centro += saliencia[k]
+    # Mancha principal: rejilla 18 columnas; componente conexa mayor
+    # de celdas salientes. Aproxima plato/bandeja sin reconocerlo.
+    cols = 18
+    filas = max(12, int(round(cols * alto / ancho)))
+    celdas = [0.0] * (cols * filas)
+    cuentas = [0] * (cols * filas)
+    for yy in range(alto):
+        fy = min(filas - 1, yy * filas // alto)
+        for xx in range(ancho):
+            fx = min(cols - 1, xx * cols // ancho)
+            c = fy * cols + fx
+            celdas[c] += saliencia[yy * ancho + xx]
+            cuentas[c] += 1
+    medias = [celdas[i] / max(1, cuentas[i]) for i in range(len(celdas))]
+    ordenadas = sorted(medias)
+    umbral = max(0.20, ordenadas[int(len(ordenadas) * 0.62)])
+    activas = {i for i, v in enumerate(medias) if v >= umbral}
+    mejor_componente = []
+    while activas:
+        semilla = activas.pop(); pila = [semilla]; comp = []
+        while pila:
+            c = pila.pop(); comp.append(c)
+            cx, cy = c % cols, c // cols
+            for vecino in (c-1 if cx else -1, c+1 if cx < cols-1 else -1,
+                           c-cols if cy else -1,
+                           c+cols if cy < filas-1 else -1):
+                if vecino in activas:
+                    activas.remove(vecino); pila.append(vecino)
+        if len(comp) > len(mejor_componente):
+            mejor_componente = comp
+    if mejor_componente:
+        xs = [c % cols for c in mejor_componente]
+        ys = [c // cols for c in mejor_componente]
+        caja = (min(xs) / cols, min(ys) / filas,
+                (max(xs) + 1) / cols, (max(ys) + 1) / filas)
+        area = len(mejor_componente) / (cols * filas)
+        centroide = ((min(xs) + max(xs) + 1) / (2 * cols),
+                     (min(ys) + max(ys) + 1) / (2 * filas))
+        bordes = ((caja[0] <= 0.01) + (caja[1] <= 0.01)
+                  + (caja[2] >= 0.99) + (caja[3] >= 0.99))
+    else:
+        caja, area, centroide, bordes = (0, 0, 0, 0), 0.0, (0.5, 0.5), 4
+    # Riesgo cara/mano: componente de piel suave compacto y central.
+    # La piel total confunde masa, madera y pollo con piel humana
+    # (tortilla aprobada 0.426); una cara/mano es una mancha compacta
+    # de tamano medio, no todo el plato ni las esquinas de la mesa.
+    riesgo_piel = 0.0
+    while piel_suave_set:
+        semilla = piel_suave_set.pop(); pila = [semilla]; comp = []
+        while pila:
+            k = pila.pop(); comp.append(k)
+            cx, cy = k % ancho, k // ancho
+            for vecino in (k-1 if cx else -1,
+                           k+1 if cx < ancho-1 else -1,
+                           k-ancho if cy else -1,
+                           k+ancho if cy < alto-1 else -1):
+                if vecino in piel_suave_set:
+                    piel_suave_set.remove(vecino); pila.append(vecino)
+        area_comp = len(comp) / total
+        if not (0.008 <= area_comp <= 0.14):
+            continue
+        xs = [k % ancho for k in comp]; ys = [k // ancho for k in comp]
+        bw = (max(xs) - min(xs) + 1) / ancho
+        bh = (max(ys) - min(ys) + 1) / alto
+        relleno = len(comp) / ((max(xs)-min(xs)+1) * (max(ys)-min(ys)+1))
+        centro_x = sum(xs) / len(xs) / ancho
+        centro_y = sum(ys) / len(ys) / alto
+        aspecto = (bw * ancho) / max(1.0, bh * alto)
+        if not (0.07 <= bw <= 0.45 and 0.07 <= bh <= 0.45
+                and 0.35 <= aspecto <= 2.8
+                and 0.18 <= centro_x <= 0.82
+                and 0.08 <= centro_y <= 0.92):
+            continue
+        cara = centro_y <= 0.48 and relleno >= 0.52
+        mano = centro_y >= 0.52 and relleno >= 0.50
+        if cara or mano:
+            riesgo_piel = max(riesgo_piel, area_comp)
+    # Proxy de texto: filas con muchisimas transiciones fuertes.
+    filas_texto = 0
+    for yy in range(alto):
+        transiciones = 0; base = yy * ancho
+        for xx in range(1, ancho):
+            if abs(luma[base+xx] - luma[base+xx-1]) > 0.34:
+                transiciones += 1
+        filas_texto += transiciones >= 20
+    firma = [luma[k] for k in range(0, total, 4)]
+    return {
+        "frac": frac, "ancho_ppm": ancho, "alto_ppm": alto,
+        "exposicion": suma_luma / total,
+        "negros": negros / total, "blancos": blancos / total,
+        "saturacion": suma_sat / total,
+        "color": suma_color / total, "calidos": calidos / total,
+        "gradiente": suma_grad / total,
+        "lap_var": suma_lap2 / max(1, cuenta_lap),
+        "piel_suave": piel_suave / total, "riesgo_piel": riesgo_piel,
+        "piel_centro": piel_centro / max(1, centro_total),
+        "masa_centro": masa_centro / max(0.0001, masa_total),
+        "area": area, "caja": caja, "centroide": centroide,
+        "bordes": bordes, "texto_proxy": filas_texto / alto,
+        "firma": firma,
+    }
+
+
+def _metricas_portada_heuristica(mp4, carpeta, frac, dur):
+    ruta = carpeta / f"portada-heur-{int(round(frac * 1000)):04d}.ppm"
+    try:
+        ffmpeg("-ss", f"{max(0.0, min(dur - 0.05, dur * frac)):.2f}",
+               "-i", str(mp4), "-frames:v", "1",
+               "-vf", "scale=128:-2", str(ruta), timeout=30)
+    except Exception:
+        return None
+    return _metricas_desde_ppm(ruta, frac)
+
+
+def _puntuar_portada_heuristica(m):
+    area = m["area"]
+    puntos_area = 18 * (1 - min(1.0, abs(area - 0.45) / 0.34))
+    puntos = puntos_area
+    puntos += 14 * _clamp01((m["masa_centro"] - 0.34) / 0.42)
+    puntos += 16 * _clamp01((math.log(max(0.004, m["gradiente"]))
+                             - math.log(0.014)) /
+                            (math.log(0.075) - math.log(0.014)))
+    puntos += 8 * _clamp01((m["saturacion"] - 0.08) / 0.24)
+    puntos += 6 * _clamp01((m["calidos"] - 0.08) / 0.34)
+    puntos += 8 * (1 - min(1.0, abs(m["exposicion"] - 0.48) / 0.34))
+    cx, cy = m["centroide"]
+    puntos += 8 * max(0.0, 1 - (abs(cx - 0.5) + abs(cy - 0.52)) / 0.42)
+    frac = m["frac"]
+    puntos += 7 if frac <= 0.10 else 9 if frac >= 0.88 else \
+        5 if frac >= 0.80 else 1
+    puntos -= min(30.0, m.get("riesgo_piel", 0.0) * 900)
+    puntos -= min(6.0, max(0.0, m["piel_suave"] - 0.25) * 24)
+    puntos -= min(18.0, max(0.0, m["texto_proxy"] - 0.05) * 130)
+    puntos -= max(0, m["bordes"] - 2) * 5
+    return round(max(0.0, min(100.0, puntos)), 1)
+
+
+def _pasa_puertas_heuristica(m):
+    x0, y0, x1, y1 = m["caja"]
+    return (
+        0.14 <= m["exposicion"] <= 0.86
+        and m["negros"] < 0.34 and m["blancos"] < 0.38
+        and m["gradiente"] >= 0.014 and m["lap_var"] >= 0.00028
+        and 0.15 <= m["area"] <= 0.80
+        and x1 - x0 >= 0.32 and y1 - y0 >= 0.22
+        and m["bordes"] <= 3
+        and 0.30 <= m["centroide"][0] <= 0.70
+        and 0.26 <= m["centroide"][1] <= 0.74
+        and m["masa_centro"] >= 0.42
+        and m.get("riesgo_piel", 0.0) <= 0.012
+        and (m["saturacion"] >= 0.10 or m["calidos"] >= 0.16)
+        and m["texto_proxy"] <= 0.16
+    )
+
+
+def _estabilidad_portada_heuristica(mp4, carpeta, cand, dur):
+    segundo = dur * cand["frac"]
+    vecino = segundo + 0.35 if segundo + 0.4 < dur else segundo - 0.35
+    if vecino < 0:
+        return 0.0
+    ruta = carpeta / f"portada-heur-vecino-{int(round(cand['frac']*1000)):04d}.ppm"
+    try:
+        ffmpeg("-ss", f"{vecino:.2f}", "-i", str(mp4), "-frames:v", "1",
+               "-vf", "scale=128:-2", str(ruta), timeout=30)
+    except Exception:
+        return 0.0
+    leido = _leer_ppm(ruta)
+    if not leido:
+        return 0.0
+    ancho, alto, pix = leido
+    firma = []
+    for k in range(0, ancho * alto, 4):
+        firma.append((0.2126 * pix[k*3] + 0.7152 * pix[k*3+1]
+                      + 0.0722 * pix[k*3+2]) / 255)
+    n = min(len(firma), len(cand["firma"]))
+    if not n:
+        return 0.0
+    return sum(abs(firma[i] - cand["firma"][i]) for i in range(n)) / n
+
+
+def _candidatos_portada_heuristica_sin_cerrojo(mp4, carpeta, dur, codigo=""):
+    fracs = (0.0, 0.03, 0.06, 0.10,
+             0.74, 0.82, 0.88, 0.92, 0.96, 0.995)
+    candidatos = []
+    for frac in fracs:
+        m = _metricas_portada_heuristica(mp4, carpeta, frac, dur)
+        if not m or not _pasa_puertas_heuristica(m):
+            continue
+        m["puntos"] = _puntuar_portada_heuristica(m)
+        if m["puntos"] >= 55:
+            candidatos.append(m)
+    candidatos.sort(key=lambda m: m["puntos"], reverse=True)
+    finales = []
+    for cand in candidatos[:4]:
+        diferencia = _estabilidad_portada_heuristica(
+            mp4, carpeta, cand, dur)
+        cand["diferencia"] = round(diferencia, 4)
+        if diferencia > 0.22:
+            continue  # transicion o movimiento brusco
+        if 0.008 <= diferencia <= 0.09:
+            cand["puntos"] = min(100.0, cand["puntos"] + 5)
+        elif diferencia > 0.14:
+            cand["puntos"] = max(0.0, cand["puntos"] - 8)
+        cand.pop("firma", None)
+        finales.append(cand)
+    finales.sort(key=lambda m: m["puntos"], reverse=True)
+    if finales:
+        mejor = finales[0]
+        log("portada-heuristica", codigo or "?", "candidatas",
+            len(finales), "mejor", round(mejor["frac"], 3),
+            "puntos", mejor["puntos"], "area", round(mejor["area"], 2),
+            "piel", round(mejor["piel_suave"], 3),
+            "riesgo_piel", round(mejor.get("riesgo_piel", 0.0), 3),
+            "gradiente", round(mejor["gradiente"], 3),
+            "diferencia", mejor.get("diferencia"))
+    else:
+        log("portada-heuristica", codigo or "?", "sin-candidata")
+    return finales
+
+
+def _candidatos_portada_heuristica(mp4, carpeta, dur, codigo=""):
+    with cerrojo_heuristica:
+        return _candidatos_portada_heuristica_sin_cerrojo(
+            mp4, carpeta, dur, codigo=codigo)
+
+
+def _dimensiones_video(mp4, cand):
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=width,height", "-of", "csv=p=0",
+         str(mp4)], capture_output=True, text=True)
+    try:
+        ancho, alto = [int(x) for x in out.stdout.strip().split(",")[:2]]
+        if ancho > 0 and alto > 0:
+            return ancho, alto
+    except Exception:
+        pass
+    return 720, max(405, int(720 * cand["alto_ppm"] / cand["ancho_ppm"]))
+
+
+def _filtro_portada_heuristica(mp4, cand):
+    ancho, alto = _dimensiones_video(mp4, cand)
+    x0, y0, x1, y1 = cand["caja"]
+    caja_w, caja_h = (x1 - x0) * ancho, (y1 - y0) * alto
+    banda_h = ancho * 9 / 16
+    if caja_h > banda_h * 1.05:
+        # Plato alto/cuadrado: vertical entero, sin forzar landscape
+        # ni zoom cerrado (minimo 58% ancho y 42% alto del fotograma).
+        cw = max(x1 - x0 + 0.14, 0.58)
+        ch = max(y1 - y0 + 0.12, 0.42)
+        cx, cy = cand["centroide"]
+        vx0 = min(max(0.0, cx - cw / 2), max(0.0, 1 - cw))
+        vy0 = min(max(0.0, cy - ch / 2), max(0.0, 1 - ch))
+        cw, ch = min(1.0, cw), min(1.0, ch)
+        salida_h = min(960, max(480, int(ch * alto)))
+        salida_w = int(round(salida_h * (cw * ancho) / (ch * alto) / 2) * 2)
+        if salida_w > 720:
+            salida_h = int(round(salida_h * 720 / salida_w / 2) * 2)
+            salida_w = 720
+        salida_w = max(120, salida_w); salida_h = max(240, salida_h // 2 * 2)
+        filtro = (f"crop=iw*{cw:.4f}:ih*{ch:.4f}:iw*{vx0:.4f}:ih*{vy0:.4f},"
+                  f"scale={salida_w}:{salida_h}:flags=lanczos")
+        return filtro, (salida_w, salida_h), True
+    # Banda D: todo el ancho, foco en el centroide de la mancha.
+    cw = ancho; ch = cw * 9 / 16
+    if ch > alto:
+        ch = alto; cw = ch * 16 / 9
+    cx, cy = ancho / 2, cand["centroide"][1] * alto
+    x = min(max(0.0, cx - cw / 2), ancho - cw) / ancho
+    y = min(max(0.0, cy - ch / 2), alto - ch) / alto
+    salida_w = min(960, ancho) // 2 * 2
+    salida_h = salida_w * 9 // 16 // 2 * 2
+    filtro = (f"crop=iw*{cw/ancho:.4f}:ih*{ch/alto:.4f}:"
+              f"iw*{x:.4f}:ih*{y:.4f},"
+              f"scale={salida_w}:{salida_h}:flags=lanczos")
+    return filtro, (salida_w, salida_h), False
+
+
+def _ocr_portada_heuristica(ruta, segundo):
+    if not cerrojo_ocr.acquire(timeout=10):
+        return None
+    try:
+        lineas, via = ocr([(ruta, segundo)])
+    except Exception:
+        return None
+    finally:
+        cerrojo_ocr.release()
+    if via == "sin OCR en servidor":
+        return None
+    return lineas
+
+
+def _renderizar_portada_heuristica(mp4, carpeta, dur, cand, codigo=""):
+    filtro, salida, vertical = _filtro_portada_heuristica(mp4, cand)
+    for escala, calidad in ((1.0, "3"), (1.0, "4"), (1.0, "5"),
+                            (0.875, "5"), (0.75, "6")):
+        ancho = max(60, int(round(salida[0] * escala / 2) * 2))
+        alto = max(60, int(round(salida[1] * escala / 2) * 2))
+        ruta = carpeta / f"portada-heur-{int(cand['frac']*1000)}-{ancho}.jpg"
+        vf = filtro.replace(f"scale={salida[0]}:{salida[1]}",
+                            f"scale={ancho}:{alto}")
+        try:
+            ffmpeg("-ss", f"{max(0.0, dur * cand['frac']):.2f}",
+                   "-i", str(mp4), "-frames:v", "1", "-vf", vf,
+                   "-q:v", calidad, str(ruta), timeout=30)
+            datos = ruta.read_bytes()
+        except Exception:
+            continue
+        if not (0 < len(datos) <= 140000):
+            continue
+        lineas = _ocr_portada_heuristica(ruta, round(dur * cand["frac"]))
+        if lineas is None:
+            return None
+        texto = " ".join(lineas)
+        if (any(RE_PORTADA_MALA.search(l) for l in lineas)
+                or len(texto) > 30 or len(lineas) > 3):
+            log("portada-heuristica", codigo or "?", "rechazada-ocr",
+                round(cand["frac"], 3), len(texto), len(lineas))
+            return None
+        origen = "fotograma-heuristico-vertical" if vertical \
+            else "fotograma-heuristico"
+        log("portada-heuristica", codigo or "?", "aceptada",
+            round(cand["frac"], 3), cand["puntos"], origen)
+        return ("data:image/jpeg;base64,"
+                + base64.b64encode(datos).decode(), origen)
+    return None
+
+
+
 def portada_receta_info(mp4, carpeta, dur, portada_https="",
                         token="", apikey="", modo="una", codigo=""):
     # v175: codigo faltaba en la firma; portada_receta pasaba 8
@@ -819,6 +1272,20 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
     queda si ningun fotograma final vale. Devuelve (valor, origen).
     """
     if dur:
+        # v186: juez local sin IA. Excepcional >=78 sale sin gastar
+        # cadena; si no, IA manda y la heuristica >=60 solo entra
+        # tras fallar las dos miradas. Nunca reserva ciega.
+        heuristicas = _candidatos_portada_heuristica(
+            mp4, carpeta, dur, codigo=codigo)
+        probadas = set()
+        for cand in heuristicas[:2]:
+            if cand["puntos"] < 78:
+                break
+            probadas.add(cand["frac"])
+            resultado = _renderizar_portada_heuristica(
+                mp4, carpeta, dur, cand, codigo=codigo)
+            if resultado:
+                return resultado
         # v150: caja del plato por vision primero; saliencia
         # (caja_plato v146) solo de reserva si vision no da caja.
         vision = caja_vision_portada(mp4, carpeta, dur, token,
@@ -868,6 +1335,14 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
                 return ("data:image/jpeg;base64,"
                         + base64.b64encode(datos).decode(),
                         origen)
+        # v186: cadena IA quemada/sin caja -> heuristica estricta.
+        for cand in heuristicas[:4]:
+            if cand["puntos"] < 60 or cand["frac"] in probadas:
+                continue
+            resultado = _renderizar_portada_heuristica(
+                mp4, carpeta, dur, cand, codigo=codigo)
+            if resultado:
+                return resultado
     # v165: og:image NUNCA foto principal (play/cara incrustados,
     # Yani 22:54 y 02:01). Sin fotograma verificado, vacia y la
     # puerta de lista lo dice; no se guarda disfrazada.
