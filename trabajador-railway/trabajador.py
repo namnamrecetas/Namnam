@@ -679,12 +679,12 @@ def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una"):
     cae a saliencia (caja_plato). Una sola llamada de vision."""
     if not token or not dur:
         return None
-    fracs=(0.99,0.98,0.96,0.92,0.88,0.86,0.82,0.75); fotogramas=[]
+    fracs=(0.02,0.06,0.75,0.82,0.86,0.88,0.92,0.96,0.98,0.99)  # v160: plato emplatado tambien al principio; fotogramas=[]
     for i,frac in enumerate(fracs):
         ruta=carpeta/f"portada-vision{i}.jpg"
         try:
             ffmpeg("-ss",f"{max(0.0,dur*frac):.2f}","-i",str(mp4),
-                   "-frames:v","1","-vf","scale=640:-2","-q:v","4",str(ruta))
+                   "-frames:v","1","-vf","scale=960:-2","-q:v","3",str(ruta))
             fotogramas.append({"imagen":base64.b64encode(
                 ruta.read_bytes()).decode(),
                 "segundo":round(dur*frac)})
@@ -733,16 +733,25 @@ def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una"):
     # la pinta con contain, sin recortar nada.
     caja_w,caja_h=(x1-x0)*W,(y1-y0)*H
     banda_h=W*9/16
-    vertical=(caja_h>caja_w*1.08 and caja_h>banda_h*1.2) or \
+    # v162 (Yani 01:22: «no se puede ver el plato completo»):
+    # tequenos/cena son bandeja/tabla casi cuadrada; exigir
+    # caja_h>caja_w*1.08 las mandaba a banda 16:9 y cortaba
+    # piezas por arriba/abajo. Plato completo manda sobre
+    # landscape: si la banda cortaria >5% de la caja, vertical
+    # entero con contain en tarjeta, sea cual sea su aspecto.
+    vertical=caja_h>banda_h*1.05 or \
         ((resp.get("caja") or {}).get("vertical") is True
-         and caja_h>caja_w)
+         and caja_h>caja_w*0.9)
     if vertical:
-        mx,my=(x1-x0)*.04,(y1-y0)*.04
+        mx,my=(x1-x0)*.06,(y1-y0)*.06  # v162 margen: borde bandeja/plato entero
         vx0,vy0=max(0,x0-mx),max(0,y0-my)
         vx1,vy1=min(1,x1+mx),min(1,y1+my)
         aspecto=((vx1-vx0)*W)/max(1.0,(vy1-vy0)*H)
-        salida_h=480
-        salida_w=max(120,min(480,int(round(salida_h*aspecto/2)*2)))
+        # v161 calidad: hasta 960 de alto, nunca por encima del
+        # recorte de origen (W<960: fotograma vision = origen).
+        salida_h=min(960,int(caja_h)) if W<960 else 960
+        salida_h=max(240,salida_h//2*2)
+        salida_w=max(120,min(720,int(round(salida_h*aspecto/2)*2)))
         filtro=(f"crop=iw*{vx1-vx0:.4f}:ih*{vy1-vy0:.4f}:"
                 f"iw*{vx0:.4f}:ih*{vy0:.4f},"
                 f"scale={salida_w}:{salida_h}")
@@ -756,9 +765,14 @@ def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una"):
                (y0+y1)*500)/1000
     cx,cy=W/2,foco*H
     x=min(max(0,cx-cw/2),W-cw)/W; y=min(max(0,cy-ch/2),H-ch)/H
+    # v161 calidad: banda hasta 960x540 (antes 480x270 q8 con
+    # tope 34 KB: Yani no la veia bien), sin ampliar origen:
+    # W es el ancho vision (960 o el del video si es menor).
+    salida_w=min(960,W)//2*2
+    salida_h=salida_w*9//16//2*2
     filtro=(f"crop=iw*{cw/W:.4f}:ih*{ch/H:.4f}:iw*{x:.4f}:ih*{y:.4f},"
-            "scale=480:270")
-    return fracs[indice],filtro,(480,270)
+            f"scale={salida_w}:{salida_h}:flags=lanczos")
+    return fracs[indice],filtro,(salida_w,salida_h)
 
 
 def portada_receta_info(mp4, carpeta, dur, portada_https="",
@@ -781,14 +795,16 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
                       "fotograma-vertical" if vision[2][1] > vision[2][0]
                       else "fotograma-vision", vision[2])] \
             if vision else []
-        intentos += [(frac, None, "fotograma-final", (480, 270))
-                     for frac in (0.99, 0.98, 0.96, 0.92, 0.88, 0.86, 0.82, 0.75)]
+        # v160: sin candidato de vision NO hay reserva de
+        # saliencia ciega: elegia cara/cocina vacia sin verificar
+        # plato. Sin portada verificada, vacia (olla honesta).
         for frac, filtro_vision, origen, salida in intentos:
             filtro = filtro_vision or caja_plato(mp4, carpeta, frac, dur) \
                 or "scale=480:270"
-            for escala, calidad in ((1.0, "8"), (0.875, "9"),
-                                    (0.75, "10"), (0.625, "12"),
-                                    (0.5, "14")):
+            # v161: q3 primero; bajar calidad antes que tamano.
+            for escala, calidad in ((1.0, "3"), (1.0, "4"),
+                                    (1.0, "5"), (0.875, "5"),
+                                    (0.75, "6")):
                 ancho = max(60, int(round(salida[0] * escala / 2) * 2))
                 alto = max(60, int(round(salida[1] * escala / 2) * 2))
                 ruta = carpeta / f"portada{int(frac * 100)}-{ancho}.jpg"
@@ -802,7 +818,7 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
                     datos = ruta.read_bytes()
                 except Exception:
                     continue
-                if not (0 < len(datos) <= 34000):
+                if not (0 < len(datos) <= 140000):  # v161 tope calidad
                     continue
                 try:
                     lineas, _ = ocr([(ruta, round(dur * frac))])
