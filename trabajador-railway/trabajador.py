@@ -1187,8 +1187,16 @@ def _candidatos_portada_heuristica_sin_cerrojo(mp4, carpeta, dur, codigo=""):
     rescatables = []
     rechazos = {}
     for pasada, lista in enumerate((fracs, extra)):
+        # v197: dos candidatas de apertura no bastan para saltar
+        # la pasada densa: el cartel inicial suele llevar el
+        # titulo escrito encima (DMpiRIeNIKB: 0,03 y 0,06 con
+        # 70,0/66,2 puntos, ambas rechazadas por OCR con texto,
+        # y la densa nunca corrio). Solo se salta si ya hay
+        # reserva >=60 tambien en el tramo final (>=0,68).
         if pasada and sum(1 for m in candidatos
-                          if m["puntos"] >= 60) >= 2:
+                          if m["puntos"] >= 60) >= 2 and any(
+                m["frac"] >= 0.68 and m["puntos"] >= 60
+                for m in candidatos):
             break
         for frac in lista:
             m = _metricas_portada_heuristica(mp4, carpeta, frac, dur)
@@ -1468,6 +1476,19 @@ def _filtros_portada_heuristica(mp4, cand):
             if all(filtro_b != v[0] for v in variantes):
                 variantes.append((filtro_b, (salida_w, salida_h),
                                   False, nombre))
+    # v197: si el OCR rechaza por texto encima y las variantes
+    # de caja/banda salen iguales al principal o no caben
+    # (DMpiRIeNIKB: solo se probo "principal"), probar tambien
+    # los recortes de ancho completo del rescate v188: el texto
+    # del cartel suele ocupar el tercio superior o inferior y
+    # el plato queda entero en el resto. Sin recortes laterales
+    # (cortarian el plato). Cada variante pasa despues las
+    # mismas puertas de recorte + OCR limpio, sin excepcion.
+    for variante in _filtros_rescate_portada(mp4, cand):
+        if variante[3] in ("rescate-izquierda", "rescate-derecha"):
+            continue
+        if all(variante[0] != v[0] for v in variantes):
+            variantes.append(variante)
     return variantes
 
 
