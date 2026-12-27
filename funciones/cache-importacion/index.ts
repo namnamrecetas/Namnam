@@ -381,7 +381,13 @@ async function fotoCacheRechazada(miniatura: string): Promise<boolean> {
 }
 function validarBorradorCache(datos: any, clave: string) {
   const b = datos && typeof datos === "object" ? datos : {};
-  const titulo = textoCache(b.titulo).replace(/\s+/g, " ");
+  // v191: la cache no puede reintroducir «Tostado en Air fryer».
+  const titulo = textoCache(b.titulo).replace(/\s+/g, " ")
+    .replace(/^((?:una?|la|el|las|los)\s+)?tostados\b/i,
+      (_m: string, art: string) => `${art || ""}Tostadas`)
+    .replace(/^((?:una?|la|el|las|los)\s+)?tostado\b/i,
+      (_m: string, art: string) => `${art || ""}Tostada`)
+    .replace(/\bair\s+fryer\b/gi, "Airfryer");
   if (esTituloInvalido(titulo, clave)) {
     return { error: "titulo-invalido" };
   }

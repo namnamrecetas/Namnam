@@ -182,6 +182,21 @@ function quitarEmojis(s: string): string {
     .trim();
 }
 
+// v191: concordancia del nombre del plato. «Tostado en Air fryer»
+// (visto en el movil de Yani) es «Tostada en Airfryer»: tostada es el
+// sustantivo femenino del plato. Solo al principio del titulo (con
+// articulo opcional); «Pan tostado» no se toca.
+export function normalizarTituloPlato(titulo: string): string {
+  return (titulo || '')
+    .replace(/^((?:una?|la|el|las|los)\s+)?tostados\b/i,
+      (_m, art) => `${art || ''}Tostadas`)
+    .replace(/^((?:una?|la|el|las|los)\s+)?tostado\b/i,
+      (_m, art) => `${art || ''}Tostada`)
+    .replace(/\bair\s+fryer\b/gi, 'Airfryer')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 // Título desde la descripción: primera línea/frase, sin emojis ni hashtags,
 // máx ~80 caracteres cortando por palabra. Nada inventado: es texto literal.
 export function tituloDesdeDescripcion(desc: string): string {
@@ -222,7 +237,7 @@ export function tituloDesdeDescripcion(desc: string): string {
   if (candidato.length > 80) {
     candidato = candidato.slice(0, 80).replace(/\s+\S*$/, '').trim();
   }
-  return candidato.length >= 3 ? candidato : '';
+  return candidato.length >= 3 ? normalizarTituloPlato(candidato) : '';
 }
 
 // ¿Parece nombre de plato o es una frase/broma de la descripción?
@@ -271,7 +286,7 @@ export function tituloDescriptivo(ingredientes: string[], pasos: string[], texto
   }
   let forma = '';
   if (/teque/.test(todo)) forma = 'Tequeños';
-  else if (/tostada/.test(todo) || (/rebanada de pan|pan brioche/.test(todo) && /huevo/.test(todo) && !/plieg|dobla|cierra/.test(todo))) forma = 'Tostada';
+  else if (/tostad[oa]s?\b/.test(todo) || (/rebanada de pan|pan brioche/.test(todo) && /huevo/.test(todo) && !/plieg|dobla|cierra/.test(todo))) forma = 'Tostada';
   else if (/🥪|s[aá]ndwich|pan de molde/.test(todo) && /plieg|dobla|cierra|pan de molde/.test(todo)) forma = 'Sándwiches de pan de molde';
   else if (/enroll|rollito/.test(todo)) forma = 'Rollitos';
   else if (/tapas? de empanada|empanadilla/.test(todo)) forma = 'Empanadillas';
@@ -2397,7 +2412,7 @@ function parcialABorrador(p: Parcial, transcripcion: string): Borrador {
   return {
     ok: true,
     plataforma: p.plataforma,
-    titulo: p.titulo,
+    titulo: normalizarTituloPlato(p.titulo),
     autor: p.autor,
     descripcion: p.descripcion,
     ingredientes: p.ingredientes,

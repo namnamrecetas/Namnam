@@ -179,6 +179,18 @@ def es_titulo_generico(titulo):
         r"(cena|comida|desayuno|merienda|receta) (rapida|facil|saludable|sana|nutritiva|express|viral)\b", t))
 
 
+def normalizar_titulo_plato(titulo):
+    """v191: «Tostado en Air fryer» -> «Tostada en Airfryer».
+    Solo sustantivo inicial; «Pan tostado» intacto."""
+    t = str(titulo or "").strip()
+    t = re.sub(r"^((?:una?|la|el|las|los)\s+)?tostados\b",
+               lambda m: (m.group(1) or "") + "Tostadas", t, flags=re.I)
+    t = re.sub(r"^((?:una?|la|el|las|los)\s+)?tostado\b",
+               lambda m: (m.group(1) or "") + "Tostada", t, flags=re.I)
+    t = re.sub(r"\bair\s+fryer\b", "Airfryer", t, flags=re.I)
+    return re.sub(r"\s+", " ", t).strip()
+
+
 def titulo_descriptivo(ingredientes, pasos):
     """Titulo de lo visto hacer: forma + relleno principal +
     aparato si consta. Describe, no inventa nombre propio.
@@ -195,7 +207,7 @@ def titulo_descriptivo(ingredientes, pasos):
         if clave in ing]
     if "teque" in todo:
         forma = "Tequeños"
-    elif "tostada" in todo or (re.search(r"rebanada de pan|pan brioche", todo)
+    elif re.search(r"tostad[oa]s?\b", todo) or (re.search(r"rebanada de pan|pan brioche", todo)
             and "huevo" in todo
             and not re.search(r"plieg|dobla|cierra", todo)):
         forma = "Tostada"
@@ -2460,6 +2472,8 @@ def procesar(trabajo):
                 r"(mi|la receta|el plato|una receta|un plato|os |te |se |es |fue|viral)",
                 _despues):
             borrador["titulo"] = _antes
+    borrador["titulo"] = normalizar_titulo_plato(
+        borrador.get("titulo", ""))
     log(trabajo.get("id", "?"), "titulo_final", borrador.get("titulo", ""))
     # v156: gancho generico o sin titulo -> descriptivo de lo visto.
     if (not borrador["titulo"] or borrador["titulo"].lower().startswith("receta de @")

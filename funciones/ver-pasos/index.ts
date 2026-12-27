@@ -1078,7 +1078,13 @@ Deno.serve(async (req) => {
           typeof x === "string" ? { texto: x } : x);
       }
       cantidadesContadas = parsed.cantidades_contadas === true;
-      titulo = typeof parsed.titulo === "string" ? parsed.titulo.trim().slice(0, 200) : "";
+      titulo = typeof parsed.titulo === "string" ? parsed.titulo.trim().slice(0, 200)
+        // v191: concordancia plato («Tostado en Air fryer» no).
+        .replace(/^((?:una?|la|el|las|los)\s+)?tostados\b/i,
+          (_m: string, art: string) => `${art || ""}Tostadas`)
+        .replace(/^((?:una?|la|el|las|los)\s+)?tostado\b/i,
+          (_m: string, art: string) => `${art || ""}Tostada`)
+        .replace(/\bair\s+fryer\b/gi, "Airfryer") : "";
       if (Array.isArray(parsed.ingredientes)) {
         ingredientes = parsed.ingredientes.map(textoDe)
           .filter((x: string) => x.length >= 2 && x.length <= 160)
