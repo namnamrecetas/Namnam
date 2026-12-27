@@ -672,14 +672,15 @@ def filtro_caja_vision(caja, aspecto=16/9):
     return (x0,y0,x1,y1)
 
 
-def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una"):
+def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una", fracs=None):
     """v149: pide a ver-pasos (tarea portada) la caja del plato
     terminado en los fotogramas 97/92/85%. Devuelve (frac, filtro)
     o None: sin sesion, error, 429 o caja invalida -> el llamador
     cae a saliencia (caja_plato). Una sola llamada de vision."""
     if not token or not dur:
         return None
-    fracs=(0.02,0.06,0.75,0.82,0.86,0.88,0.92,0.96,0.98,0.99)  # v160: plato emplatado tambien al principio; fotogramas=[]
+    fracs=fracs or (0.02,0.06,0.75,0.82,0.86,0.88,0.92,0.96,0.98,0.99)  # v160: plato emplatado tambien al principio
+    fotogramas=[]
     for i,frac in enumerate(fracs):
         ruta=carpeta/f"portada-vision{i}.jpg"
         try:
@@ -791,6 +792,12 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
         # (caja_plato v146) solo de reserva si vision no da caja.
         vision = caja_vision_portada(mp4, carpeta, dur, token,
                                      apikey, modo)
+        if not vision:
+            # v165: segunda mirada con fotogramas desplazados;
+            # antes un solo rechazo dejaba og:image o vacio.
+            vision = caja_vision_portada(
+                mp4, carpeta, dur, token, apikey, modo,
+                fracs=(0.0,0.04,0.10,0.70,0.78,0.84,0.90,0.94,0.97,0.995))
         intentos = [(vision[0], vision[1],
                       "fotograma-vertical" if vision[2][1] > vision[2][0]
                       else "fotograma-vision", vision[2])] \
@@ -829,10 +836,10 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
                 return ("data:image/jpeg;base64,"
                         + base64.b64encode(datos).decode(),
                         origen)
-    if portada_https and host_ok(portada_https) \
-            and len(portada_https) <= 500:
-        return portada_https, "og-image"
-    return "", ""
+    # v165: og:image NUNCA foto principal (play/cara incrustados,
+    # Yani 22:54 y 02:01). Sin fotograma verificado, vacia y la
+    # puerta de lista lo dice; no se guarda disfrazada.
+    return "", "sin-fotograma-verificado"
 
 
 def portada_receta(mp4, carpeta, dur, portada_https="",
@@ -1205,7 +1212,7 @@ def guardar_en_cache(trabajo, resultado):
         # validar; una miniatura data: tumbaba el guardado (413).
         mini = str(borrador_cache.get("miniatura") or "")
         borrador_cache["miniatura"] = mini if (
-            (mini.startswith("https://") and len(mini) <= 500) or (mini.startswith("data:image/") and len(mini) <= 30000)) else ""
+            (mini.startswith("https://") and len(mini) <= 500) or (mini.startswith("data:image/") and len(mini) <= 200000)) else ""
         cuerpo = json.dumps({
             "accion": "guardar", "modo": trabajo.get("modo", "una"),
             "url": trabajo["url"],
@@ -1311,7 +1318,6 @@ def procesar(trabajo):
                 try:
                     fuente, mp4_url, portada_https = resolver_mp4(
                         trabajo["url"], codigo)
-                    hilo_p.join(timeout=30)
                 except Exception as e:
                     fases.append({"fase": "video",
                                   "motivo": "Instagram no dejó resolver "
@@ -1351,7 +1357,11 @@ def procesar(trabajo):
                                 trabajo.get("_apikey",""),
                                 trabajo.get("modo","una"))
                             if _p: borrador["miniatura"] = _p
-                        except Exception: pass
+                            log(trabajo.get("id","?"),"portada",
+                                "ok" if _p else "sin-fotograma")
+                        except Exception as e:
+                            log(trabajo.get("id","?"),"portada",
+                                "fallo",sin_urls(e)[:120])
                         tiempos["portada"]=round(time.time()-tp,3)
                     hilo_p=threading.Thread(target=hilo_portada,daemon=True)
                     hilo_p.start()
@@ -1598,6 +1608,11 @@ def procesar(trabajo):
                                     "título descriptivo de lo visto: "
                                     + descriptivo})
     falta = que_falta(borrador, faltan)
+    # v165 (Yani 02:01 «se suben sin foto principal»): lista exige
+    # fotograma del plato data:; og/vacia = falta honesta, no se
+    # guarda como completa ni entra en cache.
+    if not str(borrador.get("miniatura") or "").startswith("data:image/"):
+        falta = list(falta) + ["foto principal del plato"]
     lista = not falta
     motivo = ""
     if not lista:
