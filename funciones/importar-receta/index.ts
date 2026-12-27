@@ -61,6 +61,10 @@ export interface Borrador {
   transcripcion: string;
   estado: Estado;
   avisos: string[];
+  // v190: de donde salio el titulo (descripcion literal, hashtag de la
+  // fuente, descriptivo de lo visto o sin titulo). La app solo pisa el
+  // titulo de cache con descripcion/hashtag, nunca con un descriptivo.
+  titulo_fuente?: 'descripcion' | 'hashtag' | 'descriptivo' | 'sin-titulo';
 }
 
 export interface ErrorImportacion {
@@ -2288,6 +2292,8 @@ function parcialABorrador(p: Parcial, transcripcion: string): Borrador {
   // derivarlo del hashtag de plato de la fuente; si no hay, título honesto
   // editable. Nada inventado.
   let tituloPorCompletar = false;
+  let tituloFuente: Borrador['titulo_fuente'] =
+    p.titulo && pareceNombrePlato(p.titulo) ? 'descripcion' : 'sin-titulo';
   if ((p.plataforma === 'instagram' || p.plataforma === 'tiktok') &&
     !pareceNombrePlato(p.titulo)) {
     const deHashtag = tituloDesdeHashtags(
@@ -2296,12 +2302,14 @@ function parcialABorrador(p: Parcial, transcripcion: string): Borrador {
     if (deHashtag) {
       const mismo = deHashtag.toLowerCase() === (p.titulo || '').trim().toLowerCase();
       p.titulo = deHashtag;
+      tituloFuente = 'hashtag';
       if (!mismo) avisos.push(
         'El título se ha sacado de un hashtag de la publicación porque la ' +
         'primera línea no era el nombre del plato; cámbialo si quieres.',
       );
     } else if (tituloDescriptivo(p.ingredientes, p.pasos, p.descripcion)) {
       p.titulo = tituloDescriptivo(p.ingredientes, p.pasos, p.descripcion);
+      tituloFuente = 'descriptivo';
       avisos.push(
         'La publicación no nombra el plato: el título describe lo ' +
         'que se ve hacer; cámbialo si quieres.',
@@ -2409,6 +2417,7 @@ function parcialABorrador(p: Parcial, transcripcion: string): Borrador {
     transcripcion,
     estado,
     avisos,
+    titulo_fuente: tituloFuente,
   };
 }
 
@@ -2501,7 +2510,11 @@ function borradorSoloEnlace(
 export async function importarReceta(
   urlEntrada: string,
   // saveapiKey: solo pruebas locales; en producción va del secreto.
-  opciones: { fetchImpl?: FetchImpl; saveapiKey?: string } = {},
+  opciones: { fetchImpl?: FetchImpl; saveapiKey?: string;
+    // v190: relectura ligera de descripcion para corregir el titulo
+    // de un acierto de cache completa. Sin video_versions, sin
+    // saveapi, sin transcripcion y sin reintentos caros.
+    soloTitulo?: boolean } = {},
 ): Promise<Borrador | ErrorImportacion> {
   const fetchImpl = opciones.fetchImpl;
   const url = validarUrlSegura(urlEntrada);
@@ -2558,7 +2571,8 @@ export async function importarReceta(
       if (!html) {
         p.avisos.push('Solo se pudo leer el título y la foto de YouTube, no la descripción.');
       }
-      const transcripcion = await completarConTranscripcion(p, fetchImpl);
+      const transcripcion = opciones.soloTitulo ? ''
+        : await completarConTranscripcion(p, fetchImpl);
       return parcialABorrador(p, transcripcion);
     }
 
@@ -2608,9 +2622,11 @@ export async function importarReceta(
           `Instagram respondió con un error (${res.status}) y no dejó leer ` +
           'la publicación; se guarda el enlace.',
         );
-        await intentarVideoVersionsPaginaPublica(
-          pError, res.urlFinal, opciones);
-        await aplicarRespaldoSaveapi(pError, res.urlFinal, opciones);
+        if (!opciones.soloTitulo) {
+          await intentarVideoVersionsPaginaPublica(
+            pError, res.urlFinal, opciones);
+          await aplicarRespaldoSaveapi(pError, res.urlFinal, opciones);
+        }
         return parcialABorrador(pError, '');
       }
       return borradorSoloEnlace(
@@ -2696,7 +2712,7 @@ export async function importarReceta(
       }
       // v107: primero video_versions de la página pública (gratis,
       // sin quemar saveapi) y solo si no hay MP4, respaldo saveapi.
-      if (plataforma === 'instagram') {
+      if (plataforma === 'instagram' && !opciones.soloTitulo) {
         await intentarVideoVersionsPaginaPublica(
           p, res.urlFinal, opciones);
         await aplicarRespaldoSaveapi(p, res.urlFinal, opciones);
@@ -2735,7 +2751,8 @@ export async function importarReceta(
     if (res.truncado && plataforma !== 'instagram' && plataforma !== 'facebook') {
       p.avisos.push('La página era muy grande y solo se leyó una parte; puede faltar texto.');
     }
-    const transcripcion = await completarConTranscripcion(p, fetchImpl);
+    const transcripcion = opciones.soloTitulo ? ''
+      : await completarConTranscripcion(p, fetchImpl);
     return parcialABorrador(p, transcripcion);
   } catch (e) {
     const mensaje = e instanceof Error ? e.message : 'No se pudo leer ese enlace.';
@@ -2747,9 +2764,11 @@ export async function importarReceta(
       pError.video_url = url.toString();
       pError.autor = autorDesdeUrlSocial(url.toString(), 'instagram');
       pError.avisos.push(`${mensaje} Se guarda el enlace.`);
-      await intentarVideoVersionsPaginaPublica(
-        pError, url.toString(), opciones);
-      await aplicarRespaldoSaveapi(pError, url.toString(), opciones);
+      if (!opciones.soloTitulo) {
+        await intentarVideoVersionsPaginaPublica(
+          pError, url.toString(), opciones);
+        await aplicarRespaldoSaveapi(pError, url.toString(), opciones);
+      }
       return parcialABorrador(pError, '');
     }
     if (plataformaInicial !== 'web' && plataformaInicial !== 'youtube') {
@@ -2903,7 +2922,9 @@ async function verificarPuertaPremium(req, funcion, deps) {
       modo, email, plan, esPremium, esAdmin };
   }
 
-  if (!esAdmin) {
+  // v190: deps.sinUso (relectura solo-titulo de un acierto de cache)
+  // salta el registro de uso; sesion/plan/modo intactos, como cache.
+  if (!esAdmin && !deps.sinUso) {
     let uso = null;
     try {
       const r = await hacerFetch(base +
@@ -2950,6 +2971,7 @@ export async function manejarPeticion(req: Request): Promise<Response> {
   }
   let urlEntrada = '';
   let modoEntrada = req.headers.get('x-namnam-modo') || 'una';
+  let soloTitulo = false;
   if (req.method === 'GET') {
     try {
       urlEntrada = new URL(req.url).searchParams.get('url') || '';
@@ -2961,6 +2983,7 @@ export async function manejarPeticion(req: Request): Promise<Response> {
       const cuerpo = await req.json() as Record<string, unknown>;
       urlEntrada = typeof cuerpo?.url === 'string' ? cuerpo.url : '';
       if (typeof cuerpo?.modo === 'string') modoEntrada = cuerpo.modo;
+      soloTitulo = cuerpo?.solo_titulo === true;
     } catch {
       urlEntrada = '';
     }
@@ -2976,7 +2999,7 @@ export async function manejarPeticion(req: Request): Promise<Response> {
     );
   }
   const puerta = await verificarPuertaPremium(req, 'importar-receta',
-    { modo: modoEntrada });
+    { modo: modoEntrada, sinUso: soloTitulo });
   if (!puerta.ok) {
     return respuestaJson(
       {
@@ -3003,7 +3026,8 @@ export async function manejarPeticion(req: Request): Promise<Response> {
     );
   }
   // Fallos de extracción: 200 con ok:false para que la app enseñe el aviso.
-  const resultado = await importarReceta(urlEntrada);
+  const resultado = await importarReceta(urlEntrada,
+    { soloTitulo });
   // TikTok bloquea algunos vídeos por región (10231 cross_border): si esta
   // ejecución cayó fuera de Europa y solo se pudo guardar el enlace, la
   // función se re-invoca a sí misma en una región europea (x-region), donde
@@ -3011,7 +3035,7 @@ export async function manejarPeticion(req: Request): Promise<Response> {
   // trajo la app; si el reintento no mejora, se devuelve el primer resultado.
   if (
     resultado.ok && resultado.plataforma === 'tiktok' &&
-    resultado.estado === 'solo-enlace' &&
+    resultado.estado === 'solo-enlace' && !soloTitulo &&
     !req.headers.get('x-namnam-reintento-region')
   ) {
     try {
@@ -3069,6 +3093,18 @@ export async function manejarPeticion(req: Request): Promise<Response> {
         }
       }
     } catch { /* se devuelve el resultado original */ }
+  }
+  if (soloTitulo && resultado.ok) {
+    // v190: solo titulo/autor de la descripcion fresca; nada de
+    // ingredientes/pasos/foto que pisen lo completo de la cache.
+    return respuestaJson({
+      ok: true,
+      plataforma: resultado.plataforma,
+      titulo: resultado.titulo,
+      titulo_fuente: resultado.titulo_fuente || 'sin-titulo',
+      autor: resultado.autor,
+      fuente_url: resultado.fuente_url,
+    }, 200);
   }
   return respuestaJson(resultado, 200);
 }
