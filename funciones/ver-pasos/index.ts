@@ -22,8 +22,8 @@ const MODELOS_OPENROUTER=[MODELO_OPENROUTER,"nvidia/nemotron-3.5-super-vl:free",
 const MODELO_RESERVA = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const MAX_FOTOGRAMAS = 12;
 const MAX_B64_POR_FOTO = 450000; // v114 fotogramas 640px
-const TOPE_DIA = 60;
-const TOPE_MINUTO = 6;
+const TOPE_DIA = 300; // v174: tope nuestro, no del proveedor
+const TOPE_MINUTO = 30; // v174: 6/min ahogaba portada+vision en paralelo
 
 let diaActual = "";
 let usosDia = 0;
@@ -304,7 +304,7 @@ Deno.serve(async (req) => {
   const pasada = [2,3].includes(Number((cuerpo.contexto || {}).pasada)) ? Number((cuerpo.contexto || {}).pasada) : 1;
   const segundosCache = (Array.isArray(cuerpo.fotogramas) ? cuerpo.fotogramas : []).map((f:any)=>Math.round(Number(f.segundo)||0)).join(",");
   const esPortada = (cuerpo.contexto || {}).tarea === "portada";
-  const claveCache = shortcode ? shortcode + (esPortada ? ":portada-v173" : ":p" + pasada) + (pasada===3 ? ":" + ((cuerpo.contexto||{}).faltan_cantidades||[]).join("|") + ":" + segundosCache : "") : "";
+  const claveCache = shortcode ? shortcode + (esPortada ? ":portada-v175" : ":p" + pasada) + (pasada===3 ? ":" + ((cuerpo.contexto||{}).faltan_cantidades||[]).join("|") + ":" + segundosCache : "") : "";
   if (claveCache && cache.has(claveCache)) {
     const c = cache.get(claveCache)!;
     if (Date.now() - c.cuando < 30 * 60 * 1000) {
@@ -372,7 +372,7 @@ Deno.serve(async (req) => {
       const r = await fetch(
         `https://api.cloudflare.com/client/v4/accounts/${cuenta}/ai/run/${modelo}`,
         {
-          method: "POST",
+          method: "POST", signal: AbortSignal.timeout(esPortada ? 25000 : 45000),
           headers: {
             "Authorization": "Bearer " + token,
             "Content-Type": "application/json",
@@ -425,7 +425,7 @@ Deno.serve(async (req) => {
         const r = await fetch(
           "https://generativelanguage.googleapis.com/v1beta/models/" +
           modeloGemini + ":generateContent",
-          { method: "POST",
+          { method: "POST", signal: AbortSignal.timeout(esPortada ? 25000 : 45000),
             headers: { "x-goog-api-key": claveGemini,
               "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -461,7 +461,7 @@ Deno.serve(async (req) => {
     const llamarOpenRouter = async (modeloOR = MODELO_OPENROUTER) => {
       const r = await fetch(
         "https://openrouter.ai/api/v1/chat/completions",
-        { method: "POST",
+        { method: "POST", signal: AbortSignal.timeout(esPortada ? 25000 : 45000),
           headers: { "Authorization": "Bearer " + claveOpenRouter,
             "Content-Type": "application/json",
             "X-Title": "NamNam Recetas" },
@@ -499,7 +499,7 @@ Deno.serve(async (req) => {
     const claveGroq = Deno.env.get("GROQ_API_KEY") || "";
     const llamarGroqVision = async () => {
       const r = await fetch("https://api.groq.com/openai/v1/chat/completions",
-        { method:"POST", headers:{"Authorization":"Bearer "+claveGroq,"Content-Type":"application/json"},
+        { method:"POST", signal:AbortSignal.timeout(esPortada?25000:45000), headers:{"Authorization":"Bearer "+claveGroq,"Content-Type":"application/json"},
           body:JSON.stringify({model:"qwen/qwen3.8-27b",messages:[{role:"system",content:sistema},{role:"user",content:contenido}],max_tokens:maxTokens,temperature:temperatura})});
       const datos=await r.json().catch(()=>null); const e=datos&&datos.choices&&datos.choices[0];
       const texto=(e&&e.message&&e.message.content)||"";

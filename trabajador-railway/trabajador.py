@@ -797,7 +797,9 @@ def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una", fracs=None
 
 
 def portada_receta_info(mp4, carpeta, dur, portada_https="",
-                        token="", apikey="", modo="una"):
+                        token="", apikey="", modo="una", codigo=""):
+    # v175: codigo faltaba en la firma; portada_receta pasaba 8
+    # argumentos y el hilo moria antes de llamar a proveedor.
     """v139: portada = foto del plato final, no la del video.
     Yani 22:54: la og:image trae el boton de play incrustado y la
     cara del creador; en la tarjeta parece un video que no existe.
@@ -2005,7 +2007,7 @@ class Manejador(BaseHTTPRequestHandler):
                 mini, origen = portada_receta_info(
                     mp4, carpeta, duracion(mp4), portada_https,
                     cuenta.get("token",""), cuenta.get("apikey",""),
-                    "una")
+                    "una", codigo)  # v175: codigo tambien aqui
             if not mini:
                 log(f"portada {codigo} sin-portada fuente={fuente}")
                 return self._json(422, {
