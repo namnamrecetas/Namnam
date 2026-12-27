@@ -955,10 +955,36 @@ def clasificar(lineas, audio=False):
 
 
 # ---------------------------------------------------------------- audio / visión
+
+# v181 (DQ2GWfuDaQP): linea de preparacion con verbo al principio
+# («Mezclamos el pollo...», «Rellenamos») nunca es ingrediente ni
+# principal sin cantidad: es paso. Espejo de importar-receta/app.
+_VERBO_INICIO = re.compile(
+    r"^(mezcl|rellen|cerr|molde|añad|anad|pon|ech|vert|cocin|horne|"
+    r"fre|bat|pel|cort|pic|troce|rall|calent|herv|remov|salte|dor|"
+    r"tap|repos|serv|emplat|escurr|rehog|sofr|amas|extend|unt|"
+    r"repart|incorpor|precalent|engras|enharin|reboz|marin|gratin|"
+    r"cuaj|fund|derret|aplast|desmenuz|coloc|agreg|junt|llev|volte|"
+    r"enroll|dobla|forma|haz|deja|mete|saca|retira|reserva|prueba|"
+    r"ajusta)(amos|áis|ais|ando|iendo|ar|er|ir|ad|ed|id|an|en|a|e)?$",
+    re.I)
+
+
+def es_linea_preparacion(linea):
+    palabras = re.findall(r"[A-Za-zÀ-ÿ]+", str(linea or ""))
+    if not palabras or not _VERBO_INICIO.match(palabras[0]):
+        return False
+    if len(palabras) >= 2 and palabras[1].lower() in ("de", "con", "para"):
+        return False
+    if re.search(r"(amos|áis|ais)$", palabras[0], re.I):
+        return True
+    return len(palabras) >= 3
+
+
 def ingrediente_sustancioso(linea):
     """Espejo de ingredienteSustancioso (app v109) + ganchos."""
     t = str(linea or "").strip()
-    if not t or es_basura(t):
+    if not t or es_basura(t) or es_linea_preparacion(t):
         return False
     letras = re.sub(r"[^A-Za-zÀ-ÿ]", "", t)
     if len(letras) < 3:
@@ -1637,6 +1663,14 @@ def procesar(trabajo):
                                             + sin_urls(e)})
     # Saneado final: basura fuera y un solo ejemplar por
     # ingrediente (v116), venga de donde venga.
+    # v181: pasos disfrazados de ingrediente (DQ2) pasan a pasos.
+    _prep = [i for i in borrador["ingredientes"]
+             if es_linea_preparacion(i)]
+    if _prep:
+        borrador["ingredientes"] = [
+            i for i in borrador["ingredientes"]
+            if not es_linea_preparacion(i)]
+        fusionar(borrador["pasos"], _prep)
     borrador["ingredientes"] = deduplicar_ingredientes(
         borrador["ingredientes"])
     if DECISIONES_FUSION:

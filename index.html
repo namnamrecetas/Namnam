@@ -7317,12 +7317,26 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
   var GENERICOS_ING = { hamburguesas: 1, hamburguesa: 1, pizza: 1,
     pasta: 1, ensalada: 1, sopa: 1, postre: 1, receta: 1,
     ingredientes: 1, preparacion: 1 };
+
+  /* v181 (DQ2GWfuDaQP): linea de preparacion con verbo al
+     principio («Mezclamos el pollo...», «Rellenamos») nunca es
+     ingrediente ni principal sin cantidad: es paso. */
+  function esLineaPreparacion(l) {
+    var palabras = texto(l).split(/\s+/).filter(Boolean);
+    if (!palabras.length) return false;
+    var primera = palabras[0].toLowerCase().replace(/[^a-záéíóúñü]/g, '');
+    if (!/^(mezcl|rellen|cerr|molde|añad|anad|pon|ech|vert|cocin|horne|fre|bat|pel|cort|pic|troce|rall|calent|herv|remov|salte|dor|tap|repos|serv|emplat|escurr|rehog|sofr|amas|extend|unt|repart|incorpor|precalent|engras|enharin|reboz|marin|gratin|cuaj|fund|derret|aplast|desmenuz|coloc|agreg|junt|llev|volte|enroll|dobla|forma|haz|deja|mete|saca|retira|reserva|prueba|ajusta)(amos|áis|ais|ando|iendo|ar|er|ir|ad|ed|id|an|en|a|e)?$/.test(primera)) return false;
+    if (palabras.length >= 2 && /^(de|con|para)$/i.test(palabras[1])) return false;
+    if (/(amos|áis|ais)$/.test(primera)) return true;
+    return palabras.length >= 3;
+  }
   function ingredienteSustancioso(l) {
     var s = texto(l);
     if (s.replace(/[^A-Za-zÀ-ÿ]/g, '').length < 3) return false;
     var letras = s.replace(/[^A-Za-zÀ-ÿ]/g, '');
     if (!/\d/.test(s) && letras === letras.toUpperCase() &&
         letras.length >= 4) return false;
+    if (esLineaPreparacion(s)) return false;
     var norm = s.toLowerCase().normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '').replace(/[^a-zñ ]/g, ' ')
       .replace(/\s+/g, ' ').trim();
@@ -7420,6 +7434,13 @@ nav.fixed.bottom-0>div>button{min-width:0 !important;width:auto !important;overf
      ingrediente, vengan de donde vengan. */
   function sanearBorrador(b) {
     if (!b) return b;
+    /* v181: pasos disfrazados de ingrediente pasan a pasos. */
+    var prep181 = lineas(b.ingredientes).filter(esLineaPreparacion);
+    if (prep181.length) {
+      b.pasos = lineas(b.pasos).concat(prep181.filter(function (l) {
+        return lineas(b.pasos).indexOf(l) === -1;
+      }));
+    }
     b.ingredientes = lineas(b.ingredientes).filter(function (l) {
       return !esGanchoSocial(l) && ingredienteSustancioso(l);
     });
