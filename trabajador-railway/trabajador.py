@@ -113,7 +113,7 @@ CANTIDAD_PALABRA = re.compile(
     r"\b(un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|"
     r"diez|once|doce|media|medio|cuarto|chorrito|chorro|pizca|"
     r"punado|puñado|nuez|vaso|taza|cucharada|cucharadita|bloques?|"
-    r"pegote|montoncito|poquito|poco|recipiente|cuencos?|lonchas?|fetas?|"
+    r"pegote|montoncito|poquito|poco|recipiente|cuencos?|platos?|sarten|lonchas?|fetas?|"
     r"taquitos?|dados?|tiras?|rebanadas?|dientes?|filetes?|"
     r"rodajas?|hasta casi cubrir|"
     r"hasta cubrir|en spray|aprox)", re.I)
@@ -848,7 +848,7 @@ def fotogramas_finales(mp4, carpeta, dur, prefijo="t", desplazamiento=0.0):
     if not dur:
         return fotogramas(mp4, carpeta, dur, maximo=12, prefijo=prefijo)
     salida=[]
-    for i,frac in enumerate((0.18,0.25,0.32,0.45,0.60,0.75,0.88,0.97)):
+    for i,frac in enumerate((0.12,0.20,0.28,0.36,0.45,0.54,0.62,0.70,0.78,0.85,0.91,0.97)):  # v164 rebozado/fritura
         frac=min(0.99,frac+desplazamiento)  # v157 2a mirada: otros fotogramas, no los mismos
         seg=max(0.0,min(dur-0.1,dur*frac))
         ruta=carpeta/f"{prefijo}{i:03d}.jpg"
