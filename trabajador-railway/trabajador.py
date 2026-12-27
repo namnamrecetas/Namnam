@@ -1019,7 +1019,7 @@ def _metricas_desde_ppm(ruta, frac):
                 if vecino in piel_suave_set:
                     piel_suave_set.remove(vecino); pila.append(vecino)
         area_comp = len(comp) / total
-        if not (0.008 <= area_comp <= 0.14):
+        if not (0.008 <= area_comp <= 0.40):
             continue
         xs = [k % ancho for k in comp]; ys = [k // ancho for k in comp]
         bw = (max(xs) - min(xs) + 1) / ancho
@@ -1028,13 +1028,22 @@ def _metricas_desde_ppm(ruta, frac):
         centro_x = sum(xs) / len(xs) / ancho
         centro_y = sum(ys) / len(ys) / alto
         aspecto = (bw * ancho) / max(1.0, bh * alto)
-        if not (0.07 <= bw <= 0.45 and 0.07 <= bh <= 0.45
-                and 0.35 <= aspecto <= 2.8
+        # v196: una cara grande en primer plano (DTOLawIFLxQ, foto
+        # guardada solo cara con 54,8) escapaba por los topes
+        # area<=0,14 y bw/bh<=0,45 pensados para cara/mano media.
+        cara_grande = (centro_y <= 0.50 and relleno >= 0.45
+                       and area_comp >= 0.03)
+        if not ((0.07 <= bw <= 0.45 and 0.07 <= bh <= 0.45)
+                or cara_grande):
+            continue
+        if not (0.35 <= aspecto <= 2.8
                 and 0.18 <= centro_x <= 0.82
                 and 0.08 <= centro_y <= 0.92):
             continue
         cara = centro_y <= 0.48 and relleno >= 0.52
         mano = centro_y >= 0.52 and relleno >= 0.50
+        if cara_grande and area_comp > 0.14:
+            cara = True
         if cara or mano:
             riesgo_piel = max(riesgo_piel, area_comp)
     # Proxy de texto: filas con muchisimas transiciones fuertes.
@@ -1128,6 +1137,11 @@ def _motivos_puertas_heuristica(m):
     if (m.get("calido_suave", 0) > 0.38
             and m.get("gradiente_calido", 1) < 0.045):
         motivos.append("liquido-proceso")
+    # v196: cara en primer plano sin plato (DTOLawIFLxQ guardada
+    # solo cara, 54,8): calidos 0,192; las 17 fotos buenas
+    # guardadas >=0,35. Sin mancha calida de comida no hay plato.
+    if m.get("calidos", 0) < 0.25:
+        motivos.append("sin-plato")
     return motivos
 
 
@@ -1191,7 +1205,7 @@ def _candidatos_portada_heuristica_sin_cerrojo(mp4, carpeta, dur, codigo=""):
                 # Nunca si falla liquido-proceso/nitidez/area/color.
                 if (set(motivos) <= {"piel", "texto-proxy",
                                      "centroide", "masa-centro",
-                                     "bordes"}
+                                     "bordes", "sin-plato"}
                         and (frac <= 0.13 or frac >= 0.68)):
                     m["puntos"] = _puntuar_portada_heuristica(m)
                     if m["puntos"] >= 50:
@@ -1362,6 +1376,8 @@ def _motivos_recorte_portada(m):
         motivos.append("nitidez")
     if m["texto_proxy"] > 0.16:
         motivos.append("texto-proxy")
+    if m.get("calidos", 0) < 0.25:  # v196, ver puertas fotograma
+        motivos.append("sin-plato")
     return motivos
 
 
