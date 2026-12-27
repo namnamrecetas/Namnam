@@ -677,15 +677,15 @@ def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una", fracs=None
     terminado en los fotogramas 97/92/85%. Devuelve (frac, filtro)
     o None: sin sesion, error, 429 o caja invalida -> el llamador
     cae a saliencia (caja_plato). Una sola llamada de vision."""
-    if not token or not dur:
+    if not token or not dur or time.time() < _CUOTA_IA_HASTA[0]:
         return None
-    fracs=fracs or (0.02,0.06,0.75,0.82,0.86,0.88,0.92,0.96,0.98,0.99)  # v160: plato emplatado tambien al principio
+    fracs=fracs or (0.02,0.06,0.82,0.88,0.94,0.98)  # v167: 6 fotogramas, cuota IA
     fotogramas=[]
     for i,frac in enumerate(fracs):
         ruta=carpeta/f"portada-vision{i}.jpg"
         try:
             ffmpeg("-ss",f"{max(0.0,dur*frac):.2f}","-i",str(mp4),
-                   "-frames:v","1","-vf","scale=960:-2","-q:v","3",str(ruta))
+                   "-frames:v","1","-vf","scale=640:-2","-q:v","3",str(ruta))
             fotogramas.append({"imagen":base64.b64encode(
                 ruta.read_bytes()).decode(),
                 "segundo":round(dur*frac)})
@@ -1047,6 +1047,21 @@ def _dichos(datos):
             if isinstance(s, dict) and str(s.get("text") or "").strip()]
 
 
+_CUOTA_IA_HASTA = [0.0]
+def _detalle_error_ia(resp, estado, funcion):
+    """v167: motivo exacto, nunca cloudflare (HTTP 200) a secas."""
+    error = resp.get("error") or f"http-{estado}"
+    if error == "cuota-ia":
+        _CUOTA_IA_HASTA[0] = time.time() + 1800
+        return (resp.get("detalle") or
+                "cuota diaria gratuita de IA agotada") + \
+               f" [codigo {resp.get('codigo')}]"
+    if error in ("sin-sesion", "sesion-no-valida"):
+        return "tu sesión caducó esperando en la cola"
+    extra = f" codigo {resp.get('codigo')}" if resp.get("codigo") else ""
+    msg = str(resp.get("mensaje_cf") or "")[:160]
+    return f"{funcion} respondió {error}{extra}" + (f": {msg}" if msg else "")
+
 def escuchar(trabajo, mp4, carpeta, codigo, borrador, faltan):
     """Fase audio en hilo de red. Devuelve (fase, fuente,
     ingredientes, pasos, titulo): NO toca el borrador compartido,
@@ -1099,9 +1114,9 @@ def escuchar(trabajo, mp4, carpeta, codigo, borrador, faltan):
     resp = ultimo_json_ndjson(datos) or {}
     if estado != 200 or not resp.get("ok"):
         error = resp.get("error") or f"http-{estado}"
-        detalle = ("tu sesión caducó esperando en la cola"
-                   if error in ("sin-sesion", "sesion-no-valida")
-                   else f"oir-receta respondió {error} (HTTP {estado})")
+        detalle = _detalle_error_ia(resp, estado, "oir-receta")
+        log(trabajo.get("id","?"), "audio-error", error,
+            resp.get("codigo"), str(resp.get("mensaje_cf") or "")[:160])
         return ({"fase": "audio",
                  "motivo": f"no he podido escuchar el audio: {detalle}; "
                            "siguen faltando " + " y ".join(falta_antes)},
@@ -1138,7 +1153,7 @@ def mirar(trabajo, frames, codigo, borrador, ocr_lineas, faltan,
                            + " y ".join(falta_antes)}, False, False,
                 f"{nombre}:sin-sesion", [], [], "")
     fotogramas_json = []
-    for ruta, segundo in frames[:12]:
+    for ruta, segundo in frames[:8]:  # v167 cuota IA
         fotogramas_json.append({
             "imagen": base64.b64encode(ruta.read_bytes()).decode(),
             "segundo": segundo})
@@ -1164,9 +1179,9 @@ def mirar(trabajo, frames, codigo, borrador, ocr_lineas, faltan,
     resp = ultimo_json_ndjson(datos) or {}
     if estado != 200 or not resp.get("ok"):
         error = resp.get("error") or f"http-{estado}"
-        detalle = ("tu sesión caducó esperando en la cola"
-                   if error in ("sin-sesion", "sesion-no-valida")
-                   else f"ver-pasos respondió {error} (HTTP {estado})")
+        detalle = _detalle_error_ia(resp, estado, "ver-pasos")
+        log(trabajo.get("id","?"), nombre + "-error", error,
+            resp.get("codigo"), str(resp.get("mensaje_cf") or "")[:160])
         return ({"fase": nombre,
                  "motivo": f"no he podido mirar los fotogramas: "
                            f"{detalle}; siguen faltando "
