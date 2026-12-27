@@ -677,7 +677,11 @@ def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una", fracs=None
     terminado en los fotogramas 97/92/85%. Devuelve (frac, filtro)
     o None: sin sesion, error, 429 o caja invalida -> el llamador
     cae a saliencia (caja_plato). Una sola llamada de vision."""
-    if not token or not dur or time.time() < _CUOTA_IA_HASTA[0]:
+    # v170: el cortocircuito de cuota (Cloudflare 4006, v167/v168)
+    # NO bloquea la portada: la cadena Gemini/OpenRouter de
+    # ver-pasos ya maneja la cuota por proveedor. Bloquearla 30 min
+    # dejo tortilla/pollo sin foto con la receta lista (03:14).
+    if not token or not dur:
         return None
     fracs=fracs or (0.02,0.06,0.82,0.88,0.94,0.98)  # v167: 6 fotogramas, cuota IA
     fotogramas=[]
