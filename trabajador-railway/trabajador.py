@@ -186,6 +186,7 @@ def titulo_descriptivo(ingredientes, pasos):
     ing = normalizar(" ".join(ingredientes or []))
     todo = normalizar(" ".join(list(ingredientes or []) + list(pasos or [])))
     rellenos = [r for r, clave in (
+        ("pulled pork", "pulled pork"), ("carne de cerdo", "carne de cerdo"),
         ("jamón", "jamon"), ("queso", "queso"), ("pollo", "pollo"),
         ("atún", "atun"), ("chorizo", "chorizo"), ("bacon", "bacon"),
         ("espinacas", "espinacas"), ("champiñones", "champinones"))
@@ -200,6 +201,14 @@ def titulo_descriptivo(ingredientes, pasos):
         forma = "Empanadillas"
     elif "tortilla" in todo:
         forma = "Tortilla"
+    elif re.search(r"\bpure\b", todo) and "patata" in todo:
+        forma = "Puré de patatas"
+    elif "patata" in ing:
+        forma = "Patatas"
+    elif "pasta" in ing or "macarron" in ing or "espagueti" in ing:
+        forma = "Pasta"
+    elif "arroz" in ing:
+        forma = "Arroz"
     else:
         return ""
     titulo = forma
