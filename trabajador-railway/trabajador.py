@@ -725,7 +725,8 @@ def caja_vision_portada(mp4, carpeta, dur, token, apikey, modo="una", fracs=None
         "caja", bool(resp.get("caja")),
         "candidatos", _diag.get("portada_candidatos"),
         "motivo", str(_diag.get("portada_motivo") or "")[:80],
-        "cadena", str(_diag.get("cadena_fallos") or "")[:160])
+        "cadena", str(_diag.get("cadena_fallos") or "")[:700],
+        "detalle", str(_diag.get("portada_detalle") or "")[:500])
     caja=filtro_caja_vision(resp.get("caja") or {})
     if not caja:
         return None

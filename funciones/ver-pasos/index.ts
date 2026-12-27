@@ -18,7 +18,7 @@ const MODELOS_GEMINI = [...new Set([
 const MODELO_OPENROUTER = Deno.env.get("OPENROUTER_MODELO") ||
   "google/gemma-4-31b-it:free";
 // v115: reserva probada en ver-despensa (foto de despensa en móvil).
-const MODELOS_OPENROUTER=[MODELO_OPENROUTER,"nvidia/nemotron-3.5-super-vl:free","google/gemma-4-26b-a4b-it:free"];
+const MODELOS_OPENROUTER=[MODELO_OPENROUTER,"openrouter/free","nvidia/nemotron-3.5-super-vl:free","nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free","google/gemma-4-26b-a4b-it:free"]; // v177 router+omni vision
 const MODELO_RESERVA = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const MAX_FOTOGRAMAS = 12;
 const MAX_B64_POR_FOTO = 450000; // v114 fotogramas 640px
@@ -48,7 +48,7 @@ function json(cuerpo: unknown, estado = 200) {
 const PROMPT_DIRIGIDA = `Mira los fotogramas de TODO el montaje de una receta, del principio al final. Buscas contar TODOS los ingredientes que faltan en el contexto, uno a uno, sin saltarte ninguno: unidades visibles (tapas, tiras/bastones de queso, lonchas de jamon/queso, rebanadas de pan de molde, rodajas/lonchas de tomate, huevos cascados/enteros; si solo se ve huevo batido en cuenco y no el numero de huevos, devuelve "huevo, 1 cuenco de huevo batido (contado)", nunca infieras 1 huevo) y gesto de echar por encima. Cuenta tambien lo que se monta al principio (la base: pan, tomate) y lo del final (huevo batido para rebozar/pintar). ESTACION DE REBOZADO: si se pasa cada pieza por huevo y pan rallado/harina, cuenta los recipientes vistos aunque la mano tape: "huevo batido, 1 cuenco de huevo batido (contado)" y "pan rallado, 1 plato de pan rallado (contado)" usando el nombre exacto del contexto; no exijas ver el cuenco entero si se ve la pieza entrando/saliendo del rebozado. FRITURA: si las piezas se frien en sarten con aceite visible/burbujeando, "aceite, 1 sarten con aceite para freir (contado)" (nombre exacto del contexto); nunca ml. Si el contexto pide "mas tomate" y se ve una cucharada extra de tomate/tomate frito sobre cada pieza, devuelvelo con ese nombre exacto: "mas tomate, una cucharada sobre cada pieza (contado)". Devuelve SOLO JSON: {"pasos":[],"ingredientes":["nombre exacto del contexto, gesto contado"],"cantidades_contadas":true}
 Si en los fotogramas del montaje se ve el ingrediente espolvoreado/echado por encima de cada unidad (ej. queso rallado visible sobre cada pastelito antes del horno), eso ES el gesto visto: devuelve "queso rallado, un punado generoso por pastelito (contado)". Igual chorro/hilo de aceite visible: "aove, un chorro breve (contado)". No exijas ver la mano: el ingrediente visible por encima en el montaje final cuenta como visto, no inventado. Ejemplos: "pan de molde, 3 rebanadas (contado)", "huevo, 1 huevo (contado)", "tapas de empanada rotiseras, 5 tapas (contado)" usando el nombre exacto del contexto. Base a granel visible (patatas, pasta, arroz, pure): "nombre exacto, una base abundante (contado)"; queso/ingrediente echado en capa: "nombre exacto, un punado generoso en capa (contado)"; salsa echada: "nombre exacto, una cucharada generosa (contado)". Si no se ve ni gesto ni unidades, lista vacia. Nunca gramos ni ml.`;
 const PROMPT_PORTADA = `Mira TODOS los fotogramas de una receta y puntua cada uno como portada del plato TERMINADO. Devuelve SOLO JSON: {"candidatos":[{"fotograma":0,"caja":{"x_min":0,"y_min":0,"x_max":1000,"y_max":1000},"foco_y":500,"vertical":false,"completo":true,"plato_visible":true,"fraccion_plato":0.5,"nitidez":5,"mano":false,"cara":false,"mano_fuera":false,"cara_fuera":false,"texto":false}]}
-Un candidato por fotograma con plato terminado visible; si no lo hay, candidatos vacio. caja = plato/comida completa, coordenadas 0-1000, sin mesa ni decoracion: incluye TODAS las piezas y el borde entero de la bandeja/tabla/plato, nunca una sola pieza ni la caja cortando piezas. foco_y = centro vertical 0-1000 de la banda horizontal 16:9 a todo el ancho mas reconocible: debe contener los componentes principales del plato (p. ej. las yemas y las patatas en huevos rotos), nunca centrada en una sola loncha o pieza plana grande que llene media banda; si esa pieza esta abajo, sube el foco a los componentes de arriba. Evita mano, cara, texto y envases. completo=false si el plato esta crudo, a medias o tapado. plato_visible=false si no se ve comida terminada (cocina vacia, encimera, electrodomestico, persona hablando/comiendo sin plato protagonista). fraccion_plato = fraccion 0-1 del fotograma que ocupa la comida terminada. cara/mano=true SOLO si aparecen DENTRO de la caja del plato (el recorte final los mostraria): esos se descartan. Si la cara/mano esta fuera de la caja, cara_fuera/mano_fuera=true y el fotograma VALE porque el recorte vertical a la caja los deja fuera; en ese caso vertical=true siempre. nitidez 1-5. mano/cara/texto=true si aparecen dentro de la banda. vertical=true si una banda horizontal 16:9 cortaria cualquier pieza o borde del plato por arriba o por abajo, aunque la caja sea casi cuadrada (bandeja de tequenos, tabla de sandwiches); en ese caso caja = plato entero. Solo vertical=false si el plato completo cabe en la banda sin cortar nada. Prefiere fotograma sin mano aunque sea anterior al final; nunca el ultimo por defecto.`;
+fotograma = el NUMERO DE INDICE etiquetado como «Fotograma N» antes de cada imagen (0,1,2...), NUNCA el segundo. Un candidato por fotograma con plato terminado visible; si no lo hay, candidatos vacio. caja = plato/comida completa, coordenadas 0-1000, sin mesa ni decoracion: incluye TODAS las piezas y el borde entero de la bandeja/tabla/plato, nunca una sola pieza ni la caja cortando piezas. foco_y = centro vertical 0-1000 de la banda horizontal 16:9 a todo el ancho mas reconocible: debe contener los componentes principales del plato (p. ej. las yemas y las patatas en huevos rotos), nunca centrada en una sola loncha o pieza plana grande que llene media banda; si esa pieza esta abajo, sube el foco a los componentes de arriba. Evita mano, cara, texto y envases. completo=false si el plato esta crudo, a medias o tapado. plato_visible=false si no se ve comida terminada (cocina vacia, encimera, electrodomestico, persona hablando/comiendo sin plato protagonista). fraccion_plato = fraccion 0-1 del fotograma que ocupa la comida terminada. cara/mano=true SOLO si aparecen DENTRO de la caja del plato (el recorte final los mostraria): esos se descartan. Si la cara/mano esta fuera de la caja, cara_fuera/mano_fuera=true y el fotograma VALE porque el recorte vertical a la caja los deja fuera; en ese caso vertical=true siempre. nitidez 1-5. mano/cara/texto=true si aparecen dentro de la banda. vertical=true si una banda horizontal 16:9 cortaria cualquier pieza o borde del plato por arriba o por abajo, aunque la caja sea casi cuadrada (bandeja de tequenos, tabla de sandwiches); en ese caso caja = plato entero. Solo vertical=false si el plato completo cabe en la banda sin cortar nada. Prefiere fotograma sin mano aunque sea anterior al final; nunca el ultimo por defecto.`;
 const PROMPT = `Mira los fotogramas en orden de una receta y el contexto cerrado. Devuelve SOLO JSON, sin explicaciones:
 {"titulo":"nombre del plato SOLO si esta escrito en pantalla o en el contexto; si no, vacio","pasos":[{"texto":"accion visible en infinitivo","segundo":0,"confianza":"alta"}],"ingredientes":["nombre exacto del contexto, cantidad contada"],"cantidades_contadas":true}
 Cuenta lo visible: lonchas, piezas, huevos, tapas, cucharadas, punados, pegotes, chorros y ratio por unidad (ej. "1 loncha de queso por pastelito", "2 huevos", "1 pegote de queso crema por pastelito"). Si hay comida visible, las listas no pueden ir vacias. Describe cada accion de montaje/coccion que se vea, aunque no haya texto ni voz. Ignora precios, supermercado, envases y marcas. Titulo: nombre literal si consta; si no, titulo descriptivo breve SOLO con base e ingredientes visibles/contexto (ej. «Patatas con carne y queso»), nunca gancho generico ni autor. No inventes gramos, ml, tiempos ni temperaturas; cantidad escrita en contexto/pantalla, tal cual. "al gusto" solo sal/especias/condimentos. Cada ingrediente devuelto lleva cantidad: cuenta unidades, recipientes, capas, punados, cucharadas o base abundante visible; si no puedes contar uno, omitelo en vez de devolverlo pelado. cantidades_contadas=true si alguna cantidad sale de contar lo visible.`;
@@ -304,7 +304,7 @@ Deno.serve(async (req) => {
   const pasada = [2,3].includes(Number((cuerpo.contexto || {}).pasada)) ? Number((cuerpo.contexto || {}).pasada) : 1;
   const segundosCache = (Array.isArray(cuerpo.fotogramas) ? cuerpo.fotogramas : []).map((f:any)=>Math.round(Number(f.segundo)||0)).join(",");
   const esPortada = (cuerpo.contexto || {}).tarea === "portada";
-  const claveCache = shortcode ? shortcode + (esPortada ? ":portada-v176" : ":p" + pasada) + (pasada===3 ? ":" + ((cuerpo.contexto||{}).faltan_cantidades||[]).join("|") + ":" + segundosCache : "") : "";
+  const claveCache = shortcode ? shortcode + (esPortada ? ":portada-v177" : ":p" + pasada) + (pasada===3 ? ":" + ((cuerpo.contexto||{}).faltan_cantidades||[]).join("|") + ":" + segundosCache : "") : "";
   if (claveCache && cache.has(claveCache)) {
     const c = cache.get(claveCache)!;
     if (Date.now() - c.cuando < 30 * 60 * 1000) {
@@ -348,16 +348,19 @@ Deno.serve(async (req) => {
     "\n\nFotogramas en orden (segundo aproximado de cada uno):";
   contenido.push({ type: "text", text: contextoTexto });
   for (const f of fotogramas) {
-    const b64 = String(f.imagen || "");
-    if (!b64 || b64.length > MAX_B64_POR_FOTO || !/^[A-Za-z0-9+/=]+$/.test(b64)) {
+    const b64v = String(f.imagen || "");
+    if (!b64v || b64v.length > MAX_B64_POR_FOTO || !/^[A-Za-z0-9+/=]+$/.test(b64v)) {
       return respuestaNdjson({ ok: false, error: "fotograma-invalido" }, 400);
     }
-    contenido.push({ type: "text", text: "Segundo " + Math.round(Number(f.segundo) || 0) + ":" });
+  }
+  fotogramas.forEach((f:any, i:number) => {
+    const b64 = String(f.imagen || "");
+    contenido.push({ type: "text", text: "Fotograma " + i + " (segundo " + Math.round(Number(f.segundo) || 0) + "):" });
     contenido.push({
       type: "image_url",
       image_url: { url: "data:image/jpeg;base64," + b64 },
     });
-  }
+  });
 
   usosDia++; usosMinuto.push(ahora);
   return respuestaStreaming(async () => {
@@ -415,11 +418,11 @@ Deno.serve(async (req) => {
     // Gemini: generateContent con inline_data jpeg por fotograma.
     const llamarGemini = async (soloModelo = "") => {
       const partes: unknown[] = [{ text: contextoTexto }];
-      for (const f of fotogramas) {
-        partes.push({ text: "Segundo " + Math.round(Number(f.segundo) || 0) + ":" });
+      fotogramas.forEach((f:any, i:number) => {
+        partes.push({ text: "Fotograma " + i + " (segundo " + Math.round(Number(f.segundo) || 0) + "):" });
         partes.push({ inline_data: { mime_type: "image/jpeg",
           data: String(f.imagen || "") } });
-      }
+      });
       let ultimo: any = null;
       for (const modeloGemini of (soloModelo ? [soloModelo] : MODELOS_GEMINI)) {
         const r = await fetch(
@@ -497,10 +500,30 @@ Deno.serve(async (req) => {
       l.estado >= 500;
 
     const claveGroq = Deno.env.get("GROQ_API_KEY") || "";
+    // v177: Groq Qwen vision admite MAXIMO 3 imagenes por peticion
+    // (docs Groq) y cada una cuenta 2048 tokens; le mandabamos 6
+    // en portada (10 en segunda mirada) y 12 en vision receta:
+    // Groq moria siempre antes de mirar. Subconjunto de 3 con
+    // indices originales etiquetados (primero, tramo final y
+    // ultimo: el plato terminado suele estar al principio o al
+    // final), reasoning none y JSON mode.
+    const contenidoGroq = (() => {
+      const idx = [...new Set([0,
+        Math.floor((fotogramas.length - 1) * 0.75),
+        fotogramas.length - 1])];
+      const partes: unknown[] = [{ type: "text", text: contextoTexto }];
+      for (const i of idx) {
+        partes.push({ type: "text", text: "Fotograma " + i +
+          " (segundo " + Math.round(Number(fotogramas[i].segundo) || 0) + "):" });
+        partes.push({ type: "image_url", image_url: {
+          url: "data:image/jpeg;base64," + String(fotogramas[i].imagen || "") } });
+      }
+      return partes;
+    })();
     const llamarGroqVision = async () => {
       const r = await fetch("https://api.groq.com/openai/v1/chat/completions",
         { method:"POST", signal:AbortSignal.timeout(esPortada?25000:45000), headers:{"Authorization":"Bearer "+claveGroq,"Content-Type":"application/json"},
-          body:JSON.stringify({model:"qwen/qwen3.8-27b",messages:[{role:"system",content:sistema},{role:"user",content:contenido}],max_tokens:maxTokens,temperature:temperatura})});
+          body:JSON.stringify({model:"qwen/qwen3.8-27b",messages:[{role:"system",content:sistema},{role:"user",content:contenidoGroq}],max_completion_tokens:maxTokens,temperature:temperatura,reasoning_effort:"none",response_format:{type:"json_object"}})});
       const datos=await r.json().catch(()=>null); const e=datos&&datos.choices&&datos.choices[0];
       const texto=(e&&e.message&&e.message.content)||"";
       return {okHttp:r.ok&&!!String(texto).trim(),estado:r.status,codigo:(datos&&datos.error&&datos.error.code)||r.status,mensaje_cf:String((datos&&datos.error&&datos.error.message)||"").slice(0,240),texto:typeof texto==="string"?texto:JSON.stringify(texto),finish:String((e&&e.finish_reason)||""),razonamiento:0,uso:(datos&&datos.usage)||null,modelo:"groq:qwen/qwen3.8-27b"};
@@ -509,8 +532,45 @@ Deno.serve(async (req) => {
     // escala a modelo/proveedor mas fuerte y fusiona lo mejor.
     const parsear=(texto:any)=>{try{const m=String(texto||"").match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:"{}")}catch{return{}}};
     const conCantidad=(x:any)=>/\d|un[ao]?\s|punado|cucharad|chorro|loncha|rebanada|tapa|tira|cuenco|plato|bolsa|envase|base abundante|capa|al gusto|media|medio/i.test(String(x&&x.cantidad||x||""));
+    // v177: normalizar candidatos portada. Modelos devuelven a
+    // veces caja 0-1 o 0-100 en vez de 0-1000, fraccion en %,
+    // booleanos como texto y fotograma como SEGUNDO en vez de
+    // indice; todo eso moria en la puerta sin escalar bien.
+    const boolDe=(v:any)=>v===true||v==="true"||v===1;
+    const normalizarCandidatos=(lista:any[])=>lista.map((x:any)=>{
+      if(!x||typeof x!=="object")return x;
+      const c2=x.caja||{};let nums=[c2.x_min,c2.y_min,c2.x_max,c2.y_max].map(Number);
+      const maximo=Math.max(...nums.filter((n:number)=>Number.isFinite(n)),0);
+      const escala=maximo<=1.5?1000:maximo<=100?10:1;
+      nums=nums.map((n:number)=>Math.round(n*escala));
+      let fi=Math.round(Number(x.fotograma));
+      if(!(fi>=0&&fi<fotogramas.length)){
+        // ¿segundo en vez de indice? fotograma mas cercano.
+        let mejor=-1,dist=1e9;
+        fotogramas.forEach((f:any,i:number)=>{const dd=Math.abs((Number(f.segundo)||0)-fi);
+          if(dd<dist){dist=dd;mejor=i;}});
+        if(mejor>=0&&dist<=3)fi=mejor;
+        else if(fi===fotogramas.length)fi=fotogramas.length-1; // 1-based
+      }
+      let fraccion=Number(x.fraccion_plato);
+      if(Number.isFinite(fraccion)&&fraccion>1&&fraccion<=100)fraccion=fraccion/100;
+      if(!Number.isFinite(fraccion)&&nums.every((n:number)=>Number.isFinite(n)))
+        fraccion=Math.max(0,(nums[2]-nums[0])*(nums[3]-nums[1])/1000000);
+      let nitidez=Number(x.nitidez);
+      if(Number.isFinite(nitidez)&&nitidez>5&&nitidez<=10)nitidez=Math.round(nitidez/2);
+      let foco=Number(x.foco_y);
+      if(Number.isFinite(foco)&&foco<=1.5)foco=Math.round(foco*1000);
+      else if(Number.isFinite(foco)&&foco<=100)foco=Math.round(foco*10);
+      return {...x,fotograma:fi,fraccion_plato:fraccion,nitidez,
+        foco_y:foco,completo:!(x.completo===false||x.completo==="false"),
+        plato_visible:!(x.plato_visible===false||x.plato_visible==="false"),
+        cara:boolDe(x.cara),mano:boolDe(x.mano),texto:boolDe(x.texto),
+        vertical:boolDe(x.vertical),cara_fuera:boolDe(x.cara_fuera),
+        mano_fuera:boolDe(x.mano_fuera),
+        caja:{x_min:nums[0],y_min:nums[1],x_max:nums[2],y_max:nums[3]}};});
     const puntuar=(l:any)=>{const d=parsear(l.texto);
-      if(esPortada){const c=Array.isArray(d.candidatos)?d.candidatos:[];
+      if(esPortada){const c=normalizarCandidatos(Array.isArray(d.candidatos)?d.candidatos:[]);
+        d.candidatos=c;
         // v176: puntuar con la MISMA puerta que la seleccion final.
         // v175: Gemini Lite pasaba puntuar (plato visible) y cortaba
         // la cadena, pero su candidato moria despues (caja pequena/
@@ -534,13 +594,19 @@ Deno.serve(async (req) => {
     // error de un proveedor pasa al siguiente; solo si TODOS
     // fallan se devuelve cuota-ia con el detalle de cada uno.
     const proveedores: Array<[string, () => Promise<any>]> = [];
-    if (claveGemini) {
+    // v177 orden: Groq (30/min, 1000/dia gratis) antes que
+    // Gemini Flash (5/min, ~20/dia: 429 en logs 04:52) y que
+    // OpenRouter :free (50/dia: 429/503 en logs). Gemini 3.1
+    // Flash-Lite entra tambien como reserva con cuota propia.
+    if (claveGemini)
       proveedores.push(["Gemini Lite", () => llamarGemini("gemini-3.5-flash-lite")]);
+    if (claveGroq) proveedores.push(["Groq Qwen vision", llamarGroqVision]);
+    if (claveGemini)
       proveedores.push(["Gemini Flash", () => llamarGemini("gemini-3.8-flash")]);
-    }
     if (claveOpenRouter) for (const m of MODELOS_OPENROUTER)
       proveedores.push(["OpenRouter "+m, () => llamarOpenRouter(m)]);
-    if (claveGroq) proveedores.push(["Groq Qwen vision", llamarGroqVision]);
+    if (claveGemini)
+      proveedores.push(["Gemini Lite31", () => llamarGemini("gemini-3.1-flash-lite")]);
     if (cuenta && token) proveedores.push(["Cloudflare Gemma4",
       () => llamar(MODELO)]);
     let llamada: any = null;
@@ -606,7 +672,7 @@ Deno.serve(async (req) => {
     const textoModelo = llamada.texto;
     const diagnostico = {
       modelo: llamada.modelo,
-      cadena_fallos: fallos.join("; ").slice(0, 240),
+      cadena_fallos: fallos.join("; ").slice(0, 700),
       finish_reason: llamada.finish,
       content_len: llamada.texto.length,
       reasoning_len: llamada.razonamiento,
@@ -665,8 +731,8 @@ Deno.serve(async (req) => {
       try {
         const m2 = String(textoModelo).match(/\{[\s\S]*\}/);
         const p2 = JSON.parse(m2 ? m2[0] : "{}");
-        const lista = Array.isArray(p2.candidatos) ? p2.candidatos :
-          (p2.caja ? [{ fotograma: p2.fotograma, caja: p2.caja }] : []);
+        const lista = normalizarCandidatos(Array.isArray(p2.candidatos) ? p2.candidatos :
+          (p2.caja ? [{ fotograma: p2.fotograma, caja: p2.caja }] : []));
         let mejor: any = null;
         for (const cand of lista) {
           const c2 = cand.caja || {};
@@ -713,6 +779,18 @@ Deno.serve(async (req) => {
         } catch { return -1; } })();
       (diagnostico as any).portada_motivo = cajaPortada ? "ok" :
         "sin-candidato-valido(caja/nitidez/fraccion/cara/mano)";
+      // v177: detalle por candidato para no diagnosticar a ciegas.
+      (diagnostico as any).portada_detalle = (() => {
+        try { const p4 = JSON.parse((String(textoModelo).match(/\{[\s\S]*\}/) || ["{}"])[0]);
+          const lista4 = normalizarCandidatos(Array.isArray(p4.candidatos) ? p4.candidatos : []);
+          return lista4.slice(0, 6).map((x:any) => {
+            const c4 = x.caja || {};
+            return "f" + x.fotograma + " caja" + (c4.x_max-c4.x_min) + "x" + (c4.y_max-c4.y_min) +
+              " frac" + (Number.isFinite(x.fraccion_plato) ? x.fraccion_plato.toFixed(2) : "?") +
+              " nit" + x.nitidez + (x.cara ? " cara" : "") + (x.mano ? " mano" : "") +
+              (x.completo === false ? " incompleto" : "") +
+              (x.plato_visible === false ? " sinplato" : ""); }).join(" | ").slice(0, 500);
+        } catch { return "detalle-error"; } })();
     }
     if (claveCache && ((pasos.length || ingredientes.length) || cajaPortada) && !(pasada===3 && !ingredientes.length)) { // v126 vacio dirigido no cachea
       cache.set(claveCache, { cuando: Date.now(), pasos, ingredientes, titulo,
