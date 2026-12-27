@@ -876,6 +876,7 @@ def _metricas_desde_ppm(ruta, frac):
     luma = [0.0] * total
     saliencia = [0.0] * total
     piel = [False] * total
+    calido_fuerte = [False] * total
     suma_luma = suma_sat = suma_color = 0.0
     negros = blancos = calidos = 0
     for k in range(total):
@@ -893,6 +894,10 @@ def _metricas_desde_ppm(ruta, frac):
         calido = rf > gf > bf and sat > 0.16 and 0.12 < y < 0.88
         verde_comida = gf >= rf and gf > bf and sat > 0.18
         calidos += bool(calido or verde_comida)
+        # v188: superficie calida saturada (salsa/liquido) para
+        # distinguir plato con piezas de proceso en batidora/olla.
+        calido_fuerte[k] = bool(rf > gf > bf and sat > 0.25
+                                and 0.15 < y < 0.90)
         piel[k] = _piel_probable(r, g, b)
         saliencia[k] = sat * 0.62 + (0.34 if calido else 0.0) \
             + (0.22 if verde_comida else 0.0)
@@ -912,6 +917,13 @@ def _metricas_desde_ppm(ruta, frac):
                 lap = (4 * luma[k] - luma[k-1] - luma[k+1]
                        - luma[k-ancho] - luma[k+ancho])
                 suma_lap2 += lap * lap; cuenta_lap += 1
+    calido_suave = calido_total = 0
+    suma_grad_calido = 0.0
+    for k in range(total):
+        if calido_fuerte[k]:
+            calido_total += 1
+            suma_grad_calido += gradiente[k]
+            calido_suave += gradiente[k] < 0.03
     piel_suave = piel_centro = centro_total = 0
     piel_suave_set = set()
     masa_centro = masa_total = 0.0
@@ -1026,6 +1038,9 @@ def _metricas_desde_ppm(ruta, frac):
         "piel_suave": piel_suave / total, "riesgo_piel": riesgo_piel,
         "piel_centro": piel_centro / max(1, centro_total),
         "masa_centro": masa_centro / max(0.0001, masa_total),
+        "calido_suave": calido_suave / total,
+        "gradiente_calido": (suma_grad_calido / calido_total
+                              if calido_total else 0.0),
         "area": area, "caja": caja, "centroide": centroide,
         "bordes": bordes, "texto_proxy": filas_texto / alto,
         "firma": firma,
@@ -1063,6 +1078,10 @@ def _puntuar_portada_heuristica(m):
     puntos -= min(6.0, max(0.0, m["piel_suave"] - 0.25) * 24)
     puntos -= min(18.0, max(0.0, m["texto_proxy"] - 0.05) * 130)
     puntos -= max(0, m["bordes"] - 2) * 5
+    # v188: liquido uniforme (brava v187: calido_suave 0,598 y
+    # gradiente_calido 0,028; aprobadas <=0,272 y >=0,064).
+    if m.get("calido_suave", 0) > 0.38:
+        puntos -= min(35.0, (m["calido_suave"] - 0.38) * 120)
     return round(max(0.0, min(100.0, puntos)), 1)
 
 
@@ -1084,6 +1103,12 @@ def _motivos_puertas_heuristica(m):
     if m.get("riesgo_piel", 0.0) > 0.012: motivos.append("piel")
     if m["saturacion"] < 0.10 and m["calidos"] < 0.16: motivos.append("color")
     if m["texto_proxy"] > 0.16: motivos.append("texto-proxy")
+    # v188 puerta dura anti-proceso: una superficie de salsa/
+    # liquido lisa ocupando el fotograma (batidora, olla, bol de
+    # salsa en primer plano) no es el plato final apetecible.
+    if (m.get("calido_suave", 0) > 0.38
+            and m.get("gradiente_calido", 1) < 0.045):
+        motivos.append("liquido-proceso")
     return motivos
 
 
@@ -1126,6 +1151,7 @@ def _candidatos_portada_heuristica_sin_cerrojo(mp4, carpeta, dur, codigo=""):
     extra = (0.01, 0.05, 0.08, 0.13,
              0.68, 0.71, 0.77, 0.79, 0.85, 0.90, 0.94, 0.98)
     candidatos = []
+    rescatables = []
     rechazos = {}
     for pasada, lista in enumerate((fracs, extra)):
         if pasada and sum(1 for m in candidatos
@@ -1140,6 +1166,19 @@ def _candidatos_portada_heuristica_sin_cerrojo(mp4, carpeta, dur, codigo=""):
             if motivos:
                 for motivo in motivos:
                     rechazos[motivo] = rechazos.get(motivo, 0) + 1
+                # v188 rescate: fotograma final/apertura rechazado
+                # solo por cara/mano/texto/centro (creador sujetando
+                # el plato) puede dar un recorte limpio del plato.
+                # Nunca si falla liquido-proceso/nitidez/area/color.
+                if (set(motivos) <= {"piel", "texto-proxy",
+                                     "centroide", "masa-centro",
+                                     "bordes"}
+                        and (frac <= 0.13 or frac >= 0.68)):
+                    m["puntos"] = _puntuar_portada_heuristica(m)
+                    if m["puntos"] >= 50:
+                        m["rescate"] = True
+                        m["motivos_rescate"] = motivos
+                        rescatables.append(m)
                 continue
             m["puntos"] = _puntuar_portada_heuristica(m)
             if m["puntos"] >= 55:
@@ -1161,6 +1200,18 @@ def _candidatos_portada_heuristica_sin_cerrojo(mp4, carpeta, dur, codigo=""):
         cand.pop("firma", None)
         finales.append(cand)
     finales.sort(key=lambda m: m["puntos"], reverse=True)
+    # v188: rescatables tras las candidatas limpias, maximo 4,
+    # con la misma estabilidad; solo se renderizan como recorte
+    # y deben pasar las puertas otra vez ya recortados.
+    rescatables.sort(key=lambda m: m["puntos"], reverse=True)
+    for cand in rescatables[:4]:
+        diferencia = _estabilidad_portada_heuristica(
+            mp4, carpeta, cand, dur)
+        cand["diferencia"] = round(diferencia, 4)
+        if diferencia > 0.22:
+            continue
+        cand.pop("firma", None)
+        finales.append(cand)
     if finales:
         mejor = finales[0]
         log("portada-heuristica", codigo or "?", "candidatas",
@@ -1170,6 +1221,12 @@ def _candidatos_portada_heuristica_sin_cerrojo(mp4, carpeta, dur, codigo=""):
             "riesgo_piel", round(mejor.get("riesgo_piel", 0.0), 3),
             "gradiente", round(mejor["gradiente"], 3),
             "diferencia", mejor.get("diferencia"),
+            "calido_suave", round(mejor.get("calido_suave", 0), 3),
+            "gradiente_calido",
+            round(mejor.get("gradiente_calido", 0), 3),
+            "rescates", ",".join(
+                f"{m['frac']:.3f}:{m['puntos']}" for m in finales
+                if m.get("rescate")),
             "todas", ",".join(f"{m['frac']:.3f}:{m['puntos']}"
                                for m in finales),
             "rechazos", ",".join(f"{k}={v}" for k, v in
@@ -1253,6 +1310,70 @@ def _ocr_portada_heuristica(ruta, segundo):
     return lineas
 
 
+def _metricas_imagen_portada(ruta, frac):
+    """v188: metricas del recorte YA renderizado. La puerta del
+    fotograma completo no basta: el recorte puede quedarse con
+    la batidora, la mano o el texto que el fotograma repartia."""
+    ppm = ruta.with_suffix(".ppm")
+    try:
+        ffmpeg("-i", str(ruta), "-vf", "scale=128:-2", str(ppm),
+               timeout=30)
+    except Exception:
+        return None
+    return _metricas_desde_ppm(ppm, frac)
+
+
+def _motivos_recorte_portada(m):
+    if not m:
+        return ["sin-metricas"]
+    motivos = []
+    if (m.get("calido_suave", 0) > 0.38
+            and m.get("gradiente_calido", 1) < 0.045):
+        motivos.append("liquido-proceso")
+    if m.get("riesgo_piel", 0.0) > 0.012:
+        motivos.append("piel")
+    if m["area"] < 0.10:  # v188: sandwiches aprobada 0,11
+        motivos.append("area")
+    if not (0.30 <= m["centroide"][0] <= 0.70
+            and 0.26 <= m["centroide"][1] <= 0.74):
+        motivos.append("centroide")
+    if m["masa_centro"] < 0.42:
+        motivos.append("masa-centro")
+    if m["gradiente"] < 0.014 or m["lap_var"] < 0.00028:
+        motivos.append("nitidez")
+    if m["texto_proxy"] > 0.16:
+        motivos.append("texto-proxy")
+    return motivos
+
+
+def _filtros_rescate_portada(mp4, cand):
+    """v188: recortes de rescate cuando el creador sujeta el
+    plato (cara/mano/texto fuera del plato). Cada recorte debe
+    pasar despues _motivos_recorte_portada + OCR limpio."""
+    ancho, alto = _dimensiones_video(mp4, cand)
+    cajas = (("rescate-inferior", 0.04, 0.42, 0.96, 1.00),
+             ("rescate-centro-bajo", 0.08, 0.48, 0.92, 0.94),
+             ("rescate-superior", 0.04, 0.00, 0.96, 0.58),
+             ("rescate-centro", 0.10, 0.30, 0.90, 0.78),
+             ("rescate-izquierda", 0.00, 0.30, 0.72, 0.92),
+             ("rescate-derecha", 0.28, 0.30, 1.00, 0.92))
+    variantes = []
+    for nombre, x0, y0, x1, y1 in cajas:
+        cw, ch = x1 - x0, y1 - y0
+        salida_w = min(720, int(cw * ancho)) // 2 * 2
+        salida_h = max(120, int(round(
+            salida_w * (ch * alto) / (cw * ancho) / 2) * 2))
+        if salida_h > 960:
+            salida_w = int(round(salida_w * 960 / salida_h / 2) * 2)
+            salida_h = 960
+        filtro = (f"crop=trunc(iw*{cw:.4f}/2)*2:"
+                  f"trunc(ih*{ch:.4f}/2)*2:iw*{x0:.4f}:ih*{y0:.4f},"
+                  f"scale={salida_w}:{salida_h}:flags=lanczos")
+        variantes.append((filtro, (salida_w, salida_h),
+                          salida_h > salida_w, nombre))
+    return variantes
+
+
 def _filtros_portada_heuristica(mp4, cand):
     """v187: variantes de recorte del mismo fotograma. Si el OCR
     rechaza el principal por texto encima (brava v186: 216
@@ -1315,9 +1436,10 @@ def _filtros_portada_heuristica(mp4, cand):
     return variantes
 
 
-def _renderizar_portada_heuristica(mp4, carpeta, dur, cand, codigo=""):
-    for filtro, salida, vertical, variante in \
-            _filtros_portada_heuristica(mp4, cand):
+def _renderizar_portada_heuristica(mp4, carpeta, dur, cand, codigo="",
+                                   variantes=None):
+    for filtro, salida, vertical, variante in (
+            variantes or _filtros_portada_heuristica(mp4, cand)):
         for escala, calidad in ((1.0, "3"), (1.0, "4"), (1.0, "5"),
                                 (0.875, "5"), (0.75, "6")):
             ancho = max(60, int(round(salida[0] * escala / 2) * 2))
@@ -1335,6 +1457,15 @@ def _renderizar_portada_heuristica(mp4, carpeta, dur, cand, codigo=""):
                 continue
             if not (0 < len(datos) <= 140000):
                 continue
+            # v188: re-chequeo del recorte final (liquido/mano/
+            # texto/centro). Sin metricas no se acepta a ciegas.
+            motivos_recorte = _motivos_recorte_portada(
+                _metricas_imagen_portada(ruta, cand["frac"]))
+            if motivos_recorte:
+                log("portada-heuristica", codigo or "?",
+                    "rechazada-recorte", round(cand["frac"], 3),
+                    variante, ",".join(motivos_recorte))
+                break  # siguiente variante de recorte
             lineas = _ocr_portada_heuristica(
                 ruta, round(dur * cand["frac"]))
             if lineas is None:
@@ -1377,8 +1508,8 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
             mp4, carpeta, dur, codigo=codigo)
         probadas = set()
         for cand in heuristicas[:2]:
-            if cand["puntos"] < 78:
-                break
+            if cand.get("rescate") or cand["puntos"] < 78:
+                continue
             probadas.add(cand["frac"])
             resultado = _renderizar_portada_heuristica(
                 mp4, carpeta, dur, cand, codigo=codigo)
@@ -1437,7 +1568,14 @@ def portada_receta_info(mp4, carpeta, dur, portada_https="",
         # v187: reserva >=55 (antes 60): las puertas duras y el
         # OCR limpio no cambian; brava v186 tenia una segunda
         # candidata 55-59 que se saltaba en silencio.
-        for cand in heuristicas[:6]:
+        for cand in heuristicas[:10]:
+            if cand.get("rescate"):
+                resultado = _renderizar_portada_heuristica(
+                    mp4, carpeta, dur, cand, codigo=codigo,
+                    variantes=_filtros_rescate_portada(mp4, cand))
+                if resultado:
+                    return resultado
+                continue
             if cand["puntos"] < 55 or cand["frac"] in probadas:
                 log("portada-heuristica", codigo or "?", "saltada",
                     round(cand["frac"], 3), cand["puntos"])
@@ -1909,9 +2047,11 @@ def guardar_en_cache(trabajo, resultado):
                        "Content-Type": "application/json"},
             cuerpo=cuerpo, timeout=30)
         resp = ultimo_json_ndjson(datos) or {}
-        ok = estado == 200 and bool(resp.get("ok", True))
+        # v188: ok HTTP no es guardada; el log dice la verdad.
+        ok = estado == 200 and bool(resp.get("guardada"))
         log(trabajo.get("id", "?"), "cache_guardada", ok,
-            "http", estado, resp.get("error") or "")
+            "http", estado, resp.get("error") or
+            resp.get("motivo") or "")
         return ok
     except Exception:
         return False
