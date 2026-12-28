@@ -1,4 +1,4 @@
-const CACHE = 'namnam-v210';
+const CACHE = 'namnam-v211';
 const CORE = ['/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', e => {
   // v209/v210: reutilizar el index ya guardado de la versión anterior en vez
