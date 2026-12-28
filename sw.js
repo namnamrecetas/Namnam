@@ -1,25 +1,7 @@
-const CACHE = 'namnam-v212';
-const CORE = ['/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
+const CACHE = 'namnam-v213';
+const CORE = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', e => {
-  // v212 (Yani 2026-12-28 01:52, "sigue tardando"): el atasco real no
-  // era pintar, era descargar. El script de registro era de la v117 y
-  // borraba la caché actual en cada apertura, y la navegación v210
-  // además re-descargaba el index entero (2,6 MB gzip) en segundo
-  // plano en CADA apertura, compitiendo con las recetas.
-  // Ahora el index nuevo se descarga UNA sola vez, al instalar la
-  // versión nueva (con ?v=212 para saltar la caché del CDN), y las
-  // navegaciones se sirven de la copia guardada sin tocar la red.
-  e.waitUntil((async () => {
-    const c = await caches.open(CACHE);
-    try {
-      const res = await fetch('/index.html?v=212', { cache: 'reload' });
-      if (res && res.ok) await c.put('/index.html', res.clone());
-    } catch (err) {}
-    await Promise.all(CORE
-      .filter(u => u !== '/index.html')
-      .map(u => c.add(u).catch(()=>{})));
-    await self.skipWaiting();
-  })());
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).catch(()=>{})).then(()=>self.skipWaiting()));
 });
 self.addEventListener('message', e => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -68,18 +50,11 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // v212: copia guardada al instante y SIN re-descargar el index en
-    // segundo plano. La actualización llega por el service worker:
-    // al publicar una versión nueva, su install descarga el index
-    // nuevo una vez y la página se recarga sola una vez.
-    e.respondWith((async () => {
-      const guardada = await caches.match('/index.html');
-      if (guardada) return guardada;
-      const res = await fetch(req);
+    e.respondWith(fetch(req).then(res => {
       const copy = res.clone();
-      caches.open(CACHE).then(c => c.put('/index.html', copy)).catch(()=>{});
+      caches.open(CACHE).then(c => c.put('/index.html', copy));
       return res;
-    })());
+    }).catch(() => caches.match('/index.html')));
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
