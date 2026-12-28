@@ -1,14 +1,22 @@
-const CACHE = 'namnam-v211';
+const CACHE = 'namnam-v212';
 const CORE = ['/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', e => {
-  // v209/v210: reutilizar el index ya guardado de la versión anterior en vez
-  // de descargarlo otra vez (2,6 MB) en cada actualización.
+  // v212 (Yani 2026-12-28 01:52, "sigue tardando"): el atasco real no
+  // era pintar, era descargar. El script de registro era de la v117 y
+  // borraba la caché actual en cada apertura, y la navegación v210
+  // además re-descargaba el index entero (2,6 MB gzip) en segundo
+  // plano en CADA apertura, compitiendo con las recetas.
+  // Ahora el index nuevo se descarga UNA sola vez, al instalar la
+  // versión nueva (con ?v=212 para saltar la caché del CDN), y las
+  // navegaciones se sirven de la copia guardada sin tocar la red.
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    const previa = await caches.match('/index.html');
-    if (previa) await c.put('/index.html', previa.clone());
+    try {
+      const res = await fetch('/index.html?v=212', { cache: 'reload' });
+      if (res && res.ok) await c.put('/index.html', res.clone());
+    } catch (err) {}
     await Promise.all(CORE
-      .filter(u => u !== '/index.html' || !previa)
+      .filter(u => u !== '/index.html')
       .map(u => c.add(u).catch(()=>{})));
     await self.skipWaiting();
   })());
@@ -60,22 +68,17 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // v210 (Yani 2026-12-28 01:41): ~3 s en blanco al abrir. La v209
-    // aún esperaba 900 ms a la red antes de usar la copia guardada.
-    // Ahora la copia guardada se sirve al instante y la página nueva
-    // se descarga detrás para la siguiente apertura. Sin copia
-    // guardada (primera vez), va a la red y la pantalla de arranque
-    // del propio index se pinta en cuanto llega el principio.
+    // v212: copia guardada al instante y SIN re-descargar el index en
+    // segundo plano. La actualización llega por el service worker:
+    // al publicar una versión nueva, su install descarga el index
+    // nuevo una vez y la página se recarga sola una vez.
     e.respondWith((async () => {
-      const red = fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put('/index.html', copy)).catch(()=>{});
-        return res;
-      });
       const guardada = await caches.match('/index.html');
-      if (!guardada) return red;
-      e.waitUntil(red.catch(()=>{}));
-      return guardada;
+      if (guardada) return guardada;
+      const res = await fetch(req);
+      const copy = res.clone();
+      caches.open(CACHE).then(c => c.put('/index.html', copy)).catch(()=>{});
+      return res;
     })());
     return;
   }
