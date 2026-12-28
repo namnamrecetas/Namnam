@@ -1,7 +1,7 @@
-const CACHE = 'namnam-v209';
+const CACHE = 'namnam-v210';
 const CORE = ['/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', e => {
-  // v209: reutilizar el index ya guardado de la versión anterior en vez
+  // v209/v210: reutilizar el index ya guardado de la versión anterior en vez
   // de descargarlo otra vez (2,6 MB) en cada actualización.
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
@@ -60,10 +60,12 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // v209: antes cada apertura esperaba a descargar el index entero
-    // (2,6 MB) aunque ya estuviera guardado. Ahora: si la red tarda
-    // más de 900 ms y hay copia guardada, se abre con la copia y la
-    // nueva se guarda en segundo plano para la siguiente apertura.
+    // v210 (Yani 2026-12-28 01:41): ~3 s en blanco al abrir. La v209
+    // aún esperaba 900 ms a la red antes de usar la copia guardada.
+    // Ahora la copia guardada se sirve al instante y la página nueva
+    // se descarga detrás para la siguiente apertura. Sin copia
+    // guardada (primera vez), va a la red y la pantalla de arranque
+    // del propio index se pinta en cuanto llega el principio.
     e.respondWith((async () => {
       const red = fetch(req).then(res => {
         const copy = res.clone();
@@ -71,12 +73,7 @@ self.addEventListener('fetch', e => {
         return res;
       });
       const guardada = await caches.match('/index.html');
-      if (!guardada) return red.catch(() => caches.match('/index.html'));
-      const rapida = await Promise.race([
-        red.then(r => ({ r })).catch(() => null),
-        new Promise(res => setTimeout(() => res(null), 900))
-      ]);
-      if (rapida && rapida.r) return rapida.r;
+      if (!guardada) return red;
       e.waitUntil(red.catch(()=>{}));
       return guardada;
     })());
