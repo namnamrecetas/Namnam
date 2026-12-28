@@ -1,7 +1,17 @@
-const CACHE = 'namnam-v208';
-const CORE = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
+const CACHE = 'namnam-v209';
+const CORE = ['/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).catch(()=>{})).then(()=>self.skipWaiting()));
+  // v209: reutilizar el index ya guardado de la versión anterior en vez
+  // de descargarlo otra vez (2,6 MB) en cada actualización.
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    const previa = await caches.match('/index.html');
+    if (previa) await c.put('/index.html', previa.clone());
+    await Promise.all(CORE
+      .filter(u => u !== '/index.html' || !previa)
+      .map(u => c.add(u).catch(()=>{})));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('message', e => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -50,11 +60,26 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put('/index.html', copy));
-      return res;
-    }).catch(() => caches.match('/index.html')));
+    // v209: antes cada apertura esperaba a descargar el index entero
+    // (2,6 MB) aunque ya estuviera guardado. Ahora: si la red tarda
+    // más de 900 ms y hay copia guardada, se abre con la copia y la
+    // nueva se guarda en segundo plano para la siguiente apertura.
+    e.respondWith((async () => {
+      const red = fetch(req).then(res => {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put('/index.html', copy)).catch(()=>{});
+        return res;
+      });
+      const guardada = await caches.match('/index.html');
+      if (!guardada) return red.catch(() => caches.match('/index.html'));
+      const rapida = await Promise.race([
+        red.then(r => ({ r })).catch(() => null),
+        new Promise(res => setTimeout(() => res(null), 900))
+      ]);
+      if (rapida && rapida.r) return rapida.r;
+      e.waitUntil(red.catch(()=>{}));
+      return guardada;
+    })());
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
